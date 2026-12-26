@@ -1,5 +1,6 @@
 alias b := bench
 alias c := compare
+alias cc := compare-configs
 alias co := compare-outputs
 alias v := verify
 
@@ -21,6 +22,10 @@ bench: verify
 # Check that both tools agree on real libraries. `just compare --help` shows how to run a part of it
 compare *args:
     bun compare/compare.ts {{ args }}
+
+# Check that both tools treat config files and sources the same, on random ones
+compare-configs *args:
+    python3 compare-configs/compare.py {{ args }}
 
 # Check that `tj test` and `oj test` accept the same outputs, on random ones
 compare-outputs *args:

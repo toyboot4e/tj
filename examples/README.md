@@ -7,6 +7,7 @@ A small C++ library to verify with `tj`, and scripts that compare `tj` with [`oj
 | `lib`, `verify` | The library and its verification files |
 | `.verify-helper/config.toml` | Compiler options for the library |
 | `compare` | Compares `tj verify` with `oj-verify` on real libraries |
+| `compare-configs` | Compares how `tj verify` and `oj-verify` treat random config files and sources |
 | `compare-outputs` | Compares `tj test` with `oj test` on random outputs |
 
 `nix develop` in this directory provides both tools and everything else that the recipes need.
@@ -16,8 +17,15 @@ just verify                      # verify the library with both tools
 just bench                       # measure the time of both tools
 just compare                     # every library
 just compare detect drken1215    # one step, on chosen libraries
+just compare-configs              # `--seed` tries the same cases again
 just compare-outputs
 ```
+
+## Comparing on random projects
+
+`just compare-configs` generates small projects with a config file and sources in several languages. For each file that `oj-verify` can verify, both tools must agree on whether it is found, its attributes, the environments, and the commands to compile and run it. `tj` must also know every dependency that `oj-verify` knows. The commands aren't run.
+
+`compare-configs/compare.py` lists what differs on purpose. Rust, C# and the deprecated `$CXX` and `$CXXFLAGS` aren't covered.
 
 ## Comparing on real libraries
 
