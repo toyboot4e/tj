@@ -134,7 +134,7 @@ enum Command {
     #[command(visible_alias = "s")]
     Submit(submit::Submit),
 
-    /// Wait for the verdict on the latest submission to Codeforces
+    /// Wait for the verdict on the latest submission to AtCoder or Codeforces
     #[command(visible_alias = "w")]
     Watch(watch::Watch),
 

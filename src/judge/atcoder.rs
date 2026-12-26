@@ -1,3 +1,8 @@
+use std::{
+    fmt, thread,
+    time::{Duration, Instant},
+};
+
 use scraper::{ElementRef, Html, Selector};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -9,6 +14,7 @@ use crate::{
 };
 
 const ORIGIN: &str = "https://atcoder.jp";
+const POLL_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -33,6 +39,14 @@ pub enum Error {
     InvalidTask(String),
     #[error("no samples found in the statement")]
     NoSamples,
+    #[error("AtCoder shows submissions only with a login: run `tj login`")]
+    NotLoggedIn,
+    #[error("no submissions to {0}")]
+    NoSubmissions(String),
+    #[error("a submission has no {0}")]
+    MalformedSubmission(&'static str),
+    #[error("timed out")]
+    TimedOut,
     #[error(transparent)]
     Http(#[from] http::Error),
     #[error(transparent)]
@@ -62,6 +76,40 @@ pub struct Task {
     pub label: String,
     pub title: String,
     pub url: String,
+}
+
+/// A row of the submission list of a contest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Submission {
+    task: String,
+    language: String,
+    /// The label on the page, such as `AC`, `WJ` or `2/7 WA`.
+    status: String,
+    is_judged: bool,
+    /// The execution time and the memory, which are missing for compile errors.
+    usage: Vec<String>,
+}
+
+impl Submission {
+    #[must_use]
+    pub const fn is_judged(&self) -> bool {
+        self.is_judged
+    }
+
+    #[must_use]
+    pub fn is_accepted(&self) -> bool {
+        self.is_judged && self.status == "AC"
+    }
+}
+
+impl fmt::Display for Submission {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} ({}): {}", self.task, self.language, self.status)?;
+        if !self.usage.is_empty() {
+            write!(f, " ({})", self.usage.join(", "))?;
+        }
+        Ok(())
+    }
 }
 
 impl Problem {
@@ -147,6 +195,64 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>, Error> {
     Ok(tasks)
 }
 
+/// Waits for the verdict on the latest submission of the user to a contest.
+///
+/// # Errors
+///
+/// Fails without a login, if the page is not available, if there is nothing to wait for, or if
+/// `timeout` passes first.
+pub fn wait_for_verdict(
+    client: &Client,
+    contest: &str,
+    timeout: Duration,
+) -> Result<Submission, Error> {
+    let start = Instant::now();
+    let mut shown = String::new();
+    loop {
+        let submission = latest_submission(client, contest)?
+            .ok_or_else(|| Error::NoSubmissions(contest.to_owned()))?;
+        if submission.is_judged() {
+            return Ok(submission);
+        }
+        let status = submission.to_string();
+        if status != shown {
+            eprintln!("{status}");
+            shown = status;
+        }
+        if start.elapsed() >= timeout {
+            return Err(Error::TimedOut);
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn latest_submission(client: &Client, contest: &str) -> Result<Option<Submission>, Error> {
+    if !is_id(contest) {
+        return Err(Error::InvalidContest(contest.to_owned()));
+    }
+    if client.session().atcoder.is_none() {
+        return Err(Error::NotLoggedIn);
+    }
+    let url = format!("{}/submissions/me", contest_url(contest));
+    let parsed = parse_url(&url)?;
+    let response = client.get_once(&parsed)?;
+    match response.status {
+        200 => {}
+        // An expired session redirects to the login page.
+        300..=399 => return Err(Error::NotLoggedIn),
+        status => {
+            return Err(http::Error::Status {
+                url: parsed,
+                status,
+            }
+            .into());
+        }
+    }
+    let html =
+        String::from_utf8(response.body).map_err(|source| http::Error::NotUtf8 { url, source })?;
+    parse_latest_submission(&html)
+}
+
 /// Tells whether the saved session works.
 ///
 /// # Errors
@@ -199,6 +305,35 @@ fn parse_tasks(html: &str) -> Result<Vec<Task>, Error> {
         });
     }
     Ok(tasks)
+}
+
+fn parse_latest_submission(html: &str) -> Result<Option<Submission>, Error> {
+    let html = Html::parse_document(html);
+    let rows = selector("table > tbody > tr")?;
+    let score = selector("td.submission-score")?;
+    let row = html
+        .select(&rows)
+        .find(|row| row.select(&score).next().is_some());
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let find = |css, name| {
+        let element = row.select(&selector(css)?).next();
+        let element = element.ok_or(Error::MalformedSubmission(name))?;
+        Ok::<_, Error>(text(element).trim().to_owned())
+    };
+    let usage = row
+        .select(&selector("td")?)
+        .map(|cell| text(cell).trim().to_owned())
+        .filter(|cell| cell.ends_with(" ms") || cell.ends_with(" KB"))
+        .collect();
+    Ok(Some(Submission {
+        task: find("a[href*='/tasks/']", "task")?,
+        language: find("a[href*='f.Language=']", "language")?,
+        status: find("span.label", "status")?,
+        is_judged: row.select(&selector("td.waiting-judge")?).next().is_none(),
+        usage,
+    }))
 }
 
 fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {

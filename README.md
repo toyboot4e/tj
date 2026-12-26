@@ -36,7 +36,7 @@ Commands:
   generate-input   Generate random inputs, or look for one that breaks a solution [alias: g/i]
   generate-output  Generate the missing outputs with a reference solution [alias: g/o]
   submit           Submit a solution [alias: s]
-  watch            Wait for the verdict on the latest submission to Codeforces [alias: w]
+  watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
@@ -76,7 +76,7 @@ Implemented but not tested against the real thing:
 - Submitting to yukicoder and Codeforces
 - `listen` with the real extension
 - Downloading system test cases of yukicoder, which needs an API key
-- Anything that needs a login, such as running contests of AtCoder
+- Anything that needs a login, such as running contests of AtCoder and `watch` there
 
 - Windows, apart from the tests under Wine
 
@@ -99,9 +99,10 @@ tj new abc300                 # create a directory with samples for each task
 cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
 tj submit main.cpp
+tj watch                      # wait for the verdict
 ```
 
-AtCoder accepts logins and submissions only from browsers. `submit` copies the code to the clipboard and opens the page to paste it.
+AtCoder accepts logins and submissions only from browsers. `submit` copies the code to the clipboard and opens the page to paste it. After pasting, `watch` waits for the verdict on your latest submission to the contest. Outside of its directory, use `tj watch -c abc300`.
 
 For yukicoder, Aizu Online Judge and Library Checker, download samples by URL:
 
@@ -140,7 +141,7 @@ tj submit main.cpp            # paste the code in the browser
 
 `listen` stops when all the problems have arrived. Outside of a contest directory, it saves samples to `<problem name>/test`. Use it that way for gyms, as `new` does not support them.
 
-With `codeforces_handle = "<your handle>"` in `config.toml`, `submit` waits for the verdict. `tj watch [handle]` shows the verdict on the latest submission.
+With `codeforces_handle = "<your handle>"` in `config.toml`, `submit` waits for the verdict. `tj watch [handle]` shows the verdict on the latest submission. In the directory of an AtCoder contest, it needs the handle.
 
 ## Verifying a library
 

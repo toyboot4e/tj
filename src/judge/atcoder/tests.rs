@@ -85,3 +85,63 @@ fn contest_pages() {
     );
     assert!(parse_tasks(&row("/contests/abc300/tasks/..")).is_err());
 }
+
+fn latest_submission(status: &str) -> Submission {
+    let row = |task: &str, status: &str| {
+        format!(
+            "<tr><td class='no-break'><time>2025-04-24 19:15:34+0900</time></td>\
+             <td><a href='/contests/abc300/tasks/abc300_a'>{task}</a></td>\
+             <td><a href='/users/me'>me</a></td>\
+             <td><a href='/contests/abc300/submissions/me?f.Language=5055'>Python</a></td>\
+             <td class='text-right submission-score' data-id='1'>0</td>\
+             <td class='text-right'>265 Byte</td>{status}\
+             <td><a href='/contests/abc300/submissions/1'>Detail</a></td></tr>"
+        )
+    };
+    let rows = row("A - New", status) + &row("B - Old", JUDGED);
+    parse_latest_submission(&format!("<table><tbody>{rows}</tbody></table>"))
+        .unwrap()
+        .unwrap()
+}
+
+const JUDGED: &str = "<td class='text-center'><span class='label label-success'>AC</span></td>\
+                      <td class='text-right'>10 ms</td><td class='text-right'>8932 KB</td>";
+
+#[test]
+fn verdicts() {
+    let waiting = |label: &str| {
+        format!(
+            "<td colspan='3' class='text-center waiting-judge' data-id='1'>\
+             <span class='label label-default'>{label}</span></td>"
+        )
+    };
+    let wrong = JUDGED.replace("AC", "WA");
+    let compile_error = "<td colspan='3'><span class='label label-warning'>CE</span></td>";
+    for (status, is_judged, is_accepted, expected) in [
+        (JUDGED, true, true, "AC (10 ms, 8932 KB)"),
+        (&wrong, true, false, "WA (10 ms, 8932 KB)"),
+        (compile_error, true, false, "CE"),
+        (&waiting("WJ"), false, false, "WJ"),
+        (&waiting("2/7 WA"), false, false, "2/7 WA"),
+        (&waiting("AC"), false, false, "AC"),
+    ] {
+        let submission = latest_submission(status);
+        assert_eq!(submission.is_judged(), is_judged, "{expected}");
+        assert_eq!(submission.is_accepted(), is_accepted, "{expected}");
+        assert_eq!(
+            submission.to_string(),
+            format!("A - New (Python): {expected}")
+        );
+    }
+}
+
+#[test]
+fn no_submissions() {
+    let filters = "<table><tbody><tr><td>Task</td></tr></tbody></table>";
+    assert_eq!(parse_latest_submission(filters).unwrap(), None);
+    let broken = "<table><tbody><tr><td class='submission-score'>0</td></tr></tbody></table>";
+    assert!(matches!(
+        parse_latest_submission(broken),
+        Err(Error::MalformedSubmission("task"))
+    ));
+}
