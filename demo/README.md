@@ -386,16 +386,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Mn0hRO/a.out double.test.cpp
-✅ AC 1.in  0.192 s · 1 MB
-✅ AC 2.in  0.192 s · 1 MB
-✅ AC 3.in  0.192 s · 1 MB
-━━ AC  AC × 3 · max 0.192 s · 1 MB · double.test.cpp
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-q2FsqV/a.out double.test.cpp
+✅ AC 1.in  0.072 s · 1 MB
+✅ AC 2.in  0.073 s · 1 MB
+✅ AC 3.in  0.002 s · 1 MB
+━━ AC  AC × 3 · max 0.073 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-nCngEP/a.out double_int.test.cpp
-✅ AC 1.in  0.192 s · 1 MB
-✅ AC 2.in  0.192 s · 1 MB
-❌ WA 3.in  0.003 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rIbz01/a.out double_int.test.cpp
+✅ AC 1.in  0.072 s · 1 MB
+✅ AC 2.in  0.072 s · 1 MB
+❌ WA 3.in  0.072 s · 1 MB
 ── input
 4
 1
@@ -408,15 +408,36 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-nCngEP/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.192 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.072 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run
 
-$ # Files that passed are skipped until they or their dependencies change
-$ tj verify double.test.cpp
-1 verified (1 passed before), 0 failed, 0 ignored, 0 not run
+$ # Runs the failed file again, but not the one that passed, as nothing it depends on changed
+$ tj verify
+━━ verify: double_int.test.cpp ━━
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-D03QPL/a.out double_int.test.cpp
+✅ AC 1.in  0.068 s · 1 MB
+✅ AC 2.in  0.068 s · 1 MB
+❌ WA 3.in  0.068 s · 1 MB
+── input
+4
+1
+5
+2000000000
+7
+── diff  - expected  + output
+  2
+  10
+- 4000000000
++ -294967296
+  14
+━━ WA  AC × 2, WA × 1 · max 0.068 s · 1 MB · double_int.test.cpp
+error: double_int.test.cpp: the solution is not accepted
+━━ summary: tj verify ━━
+failed: double_int.test.cpp
+1 verified (1 passed before), 1 failed, 0 ignored, 0 not run
 ```
 
 ## languages

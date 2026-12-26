@@ -28,7 +28,7 @@ Competitive programming tools in one binary
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <picture><img src="demo/verify.svg" alt="tj verify testing the files of a library, and skipping one that passed before" width="100%"></picture><br>
+      <picture><img src="demo/verify.svg" alt="tj verify testing the files of a library, and running only the failed one again" width="100%"></picture><br>
       📚 <b><a href="#verifying-a-library"><code>tj verify</code></a></b><br>
       Tests a library on problems of online judges, and skips the files that didn't change.
     </td>
