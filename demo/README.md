@@ -362,14 +362,14 @@ Processes
 ```console
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
-verify: double.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-un15bA/a.out double.test.cpp
-✅ AC 1 (0.019 s, 1 MB)
+━━ verify: double.test.cpp ━━
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-r8HSL8/a.out double.test.cpp
+✅ AC 1 (0.021 s, 1 MB)
 ✅ AC 2 (0.001 s, 1 MB)
 ✅ AC 3 (0.001 s, 1 MB)
-━━ AC 3/3 (double.test.cpp) ━━ max 0.019 s, 1 MB ━━
-verify: double_int.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-wrnunI/a.out double_int.test.cpp
+━━ AC 3/3 (double.test.cpp) ━━ max 0.021 s, 1 MB ━━
+━━ verify: double_int.test.cpp ━━
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jjcNxK/a.out double_int.test.cpp
 ✅ AC 1 (0.019 s, 1 MB)
 ✅ AC 2 (0.002 s, 1 MB)
 ❌ WA 3 (0.001 s, 1 MB)

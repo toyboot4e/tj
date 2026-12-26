@@ -222,7 +222,8 @@ impl Verifier<'_> {
     }
 
     fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
-        log(&format!("verify: {}\n", path.display()));
+        let title = style::bold(&format!("━━ verify: {} ━━", path.display()));
+        log(&format!("{title}\n"));
         match self.verify_file(path, log) {
             Ok(true) => Outcome::Verified,
             Ok(false) => {

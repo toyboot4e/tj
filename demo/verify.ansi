@@ -1,13 +1,13 @@
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
-verify: double.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-un15bA/a.out double.test.cpp
-✅ [1;32mAC[0m 1 (0.019 s, 1 MB)
+[1m━━ verify: double.test.cpp ━━[0m
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-r8HSL8/a.out double.test.cpp
+✅ [1;32mAC[0m 1 (0.021 s, 1 MB)
 ✅ [1;32mAC[0m 2 (0.001 s, 1 MB)
 ✅ [1;32mAC[0m 3 (0.001 s, 1 MB)
-[1;32m━━ AC 3/3 (double.test.cpp) ━━ max 0.019 s, 1 MB ━━[0m
-verify: double_int.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-wrnunI/a.out double_int.test.cpp
+[1;32m━━ AC 3/3 (double.test.cpp) ━━ max 0.021 s, 1 MB ━━[0m
+[1m━━ verify: double_int.test.cpp ━━[0m
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jjcNxK/a.out double_int.test.cpp
 ✅ [1;32mAC[0m 1 (0.019 s, 1 MB)
 ✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
 ❌ [1;31mWA[0m 3 (0.001 s, 1 MB)

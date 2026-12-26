@@ -586,7 +586,7 @@ fn splits_files() {
             let stderr = crate::project::stderr(&output);
             let files = stderr
                 .lines()
-                .filter_map(|line| line.strip_prefix("verify: "));
+                .filter_map(|line| line.strip_prefix("━━ verify: ")?.strip_suffix(" ━━"));
             files.map(str::to_owned).collect::<Vec<_>>()
         })
         .collect();
