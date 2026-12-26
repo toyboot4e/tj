@@ -1,0 +1,15 @@
+# `src/http.rs` sends every request with ureq, following `src/etiquette.rs`.
+[bans]
+multiple-versions = "allow"
+deny = [
+  { crate = "ureq", wrappers = ["tj"] },
+  { crate = "attohttpc", use-instead = "crate::http::Client" },
+  { crate = "awc", use-instead = "crate::http::Client" },
+  { crate = "curl", use-instead = "crate::http::Client" },
+  { crate = "ehttp", use-instead = "crate::http::Client" },
+  { crate = "hyper", use-instead = "crate::http::Client" },
+  { crate = "isahc", use-instead = "crate::http::Client" },
+  { crate = "minreq", use-instead = "crate::http::Client" },
+  { crate = "reqwest", use-instead = "crate::http::Client" },
+  { crate = "surf", use-instead = "crate::http::Client" },
+]

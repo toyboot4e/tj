@@ -2,6 +2,10 @@ use std::{string::FromUtf8Error, time::Duration};
 
 use serde::de::DeserializeOwned;
 use thiserror::Error;
+use ureq::{
+    AsSendBody,
+    http::{Request, request},
+};
 use url::Url;
 
 use self::limiter::Limiter;
@@ -130,12 +134,7 @@ impl Client {
     ///
     /// Fails if the server cannot be reached. An error status is not a failure.
     pub fn get_once(&self, url: &Url) -> Result<Response, Error> {
-        let mut request = self.agent.get(url.as_str());
-        if let Some((name, value)) = credentials(&self.session, url) {
-            request = request.header(name, value);
-        }
-        self.wait(url);
-        into_response(request.call(), url)
+        self.send(Request::get(url.as_str()), url, ())
     }
 
     /// Sends a POST request without following redirects.
@@ -144,16 +143,26 @@ impl Client {
     ///
     /// Fails if the server cannot be reached. An error status is not a failure.
     pub fn post(&self, url: &Url, content_type: &str, body: &[u8]) -> Result<Response, Error> {
-        let mut request = self.agent.post(url.as_str()).content_type(content_type);
+        let request = Request::post(url.as_str()).header("Content-Type", content_type);
+        self.send(request, url, body)
+    }
+
+    /// Sends a request. Nothing else may use the agent, so that [`crate::etiquette`] always holds.
+    fn send(
+        &self,
+        mut request: request::Builder,
+        url: &Url,
+        body: impl AsSendBody,
+    ) -> Result<Response, Error> {
         if let Some((name, value)) = credentials(&self.session, url) {
             request = request.header(name, value);
         }
-        self.wait(url);
-        into_response(request.send(body), url)
-    }
-
-    fn wait(&self, url: &Url) {
         self.limiter.wait(url.host_str().unwrap_or_default());
+        let response = request
+            .body(body)
+            .map_err(ureq::Error::from)
+            .and_then(|request| self.agent.run(request));
+        into_response(response, url)
     }
 }
 

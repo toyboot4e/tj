@@ -16,6 +16,10 @@ local linters = new Mapping<String, Step> {
     glob = List("**/*.rs", "sgconfig.yml", "ast-grep/**")
     check = "ast-grep scan && ast-grep test --skip-snapshot-tests"
   }
+  ["cargo-deny"] = new Step {
+    glob = List("deny.toml", "Cargo.toml", "Cargo.lock")
+    check = "cargo deny check bans"
+  }
   // Every file directly under `tests` is a crate of its own, which slows down builds.
   ["integration-tests"] = new Step {
     glob = List("tests/*.rs")

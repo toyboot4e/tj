@@ -27,6 +27,7 @@
             biome
             bun
             cargo
+            cargo-deny
             cargo-mutants
             clippy
             gh-actions-lock
