@@ -46,6 +46,39 @@ test-colors $CLICOLOR_FORCE="1":
 test-doc:
     cargo test --doc
 
+# Run recipes such as `check` and `test`, skipping those that passed on the same files in any worktree
+once +recipes:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    passed="$(git rev-parse --path-format=absolute --git-common-dir)/tj-passed"
+    mkdir -p "$passed"
+    find "$passed" -type f -mtime +30 -delete
+    key() {
+        # No test reads these. `demo/README.md` is not here, as a test compares it.
+        local ignored=()
+        [ "$1" != test ] || ignored=(':!README.md' ':!AGENTS.md' ':!tools/README.md' ':!examples/README.md' ':!.claude' ':!.github')
+        local files
+        files=$(git ls-files -co --exclude-standard -- . ${ignored[@]+"${ignored[@]}"} | sort -u |
+            while IFS= read -r file; do if [ -f "$file" ]; then printf '%s\n' "$file"; fi; done)
+        {
+            rustc --version
+            printf '%s\n' "$files"
+            git hash-object --stdin-paths <<< "$files"
+            # Some linters look only at tracked files.
+            [ "$1" = test ] || git ls-files -o --exclude-standard
+        } | git hash-object --stdin
+    }
+    for recipe in {{ recipes }}; do
+        before=$(key "$recipe")
+        if [ -e "$passed/$recipe-$before" ]; then
+            echo "$recipe: passed before on the same files"
+            continue
+        fi
+        {{ quote(just_executable()) }} "$recipe"
+        # Files that changed meanwhile may not be what passed.
+        [ "$(key "$recipe")" != "$before" ] || touch "$passed/$recipe-$before"
+    done
+
 # Show the recorded output of `tj` in this terminal, all or that of the given commands
 demo *commands:
     cargo run -q -- demo {{ commands }}

@@ -3,12 +3,12 @@
 ## Git
 
 - Commit your changes when they are done and checked, without being asked, unless the user says not to.
-- Commit in good units: one purpose each, and each passes `just test`. The commit hook runs the linters on what changed, so `just check` is needed only before landing.
+- Commit in good units: one purpose each, and each passes `just once test`. The commit hook runs the linters on what changed, so `just check` is needed only before landing.
 - Work in your own git worktree, on its own branch. Never edit files in the main checkout, which is only for landing.
 - Start from the newer of `origin/main` and the local `main`. Claude Code creates worktrees from `origin/main`, which lacks what is landed but not pushed, so run `git merge --ff-only main` in it before anything else. This changes nothing if `origin/main` is newer. If it fails, the two have diverged, so tell the user.
 - Land your work on `main` when it is committed, without being asked:
   1. Run `git rebase main` in your worktree, and resolve any conflicts so that both sides keep their intent.
-  2. Run `just check` and `just test` again, even if the rebase was clean.
+  2. Run `just once test check`, even if the rebase was clean. It skips what passed before on the same files.
   3. Leave the worktree but keep it, as sessions isolated in a worktree cannot run Git elsewhere. In Claude Code, this is `ExitWorktree` with `keep`, and these instructions are the request for it.
   4. In the main checkout, the first entry of `git worktree list`, run `git merge --ff-only <your branch>`.
   5. Then drop what you landed, also from there: `git worktree remove <your worktree>` and `git branch -d <your branch>`. Never add `--force` or `-D`, and leave the worktrees of other sessions alone.
