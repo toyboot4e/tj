@@ -6,7 +6,10 @@ use std::{
     time::{Duration, SystemTime, TryFromFloatSecsError},
 };
 
-use clap::{Args, Parser, Subcommand};
+use clap::{
+    Args, Parser, Subcommand,
+    builder::styling::{AnsiColor, Styles},
+};
 use thiserror::Error;
 
 use crate::{
@@ -120,8 +123,13 @@ enum SecondsError {
     Range(#[from] TryFromFloatSecsError),
 }
 
+const HELP_STYLES: Styles = Styles::styled()
+    .literal(AnsiColor::Cyan.on_default().bold())
+    .placeholder(AnsiColor::Cyan.on_default())
+    .context(AnsiColor::Magenta.on_default());
+
 #[derive(Debug, Parser)]
-#[command(version, about)]
+#[command(version, about, styles = HELP_STYLES)]
 pub struct Cli {
     #[command(subcommand)]
     command: Command,
