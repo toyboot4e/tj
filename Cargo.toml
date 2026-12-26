@@ -40,6 +40,11 @@ proptest = "1"
 name = "stub"
 path = "src/testing/stub.rs"
 
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
 [lints.rust]
 unsafe_code = "forbid"
 unused = { level = "warn", priority = -1 }
