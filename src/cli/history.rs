@@ -18,14 +18,16 @@ use crate::{
 const DAY: i64 = 24 * 60 * 60;
 /// The offset of Japan, where the days of AtCoder start.
 const JST: i64 = 9 * 60 * 60;
-/// How many days to show, including today.
-const DAYS: i64 = 28;
 const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 #[derive(Debug, Args)]
 pub(super) struct History {
     /// User on AtCoder [default: you, with a login]
     user: Option<String>,
+
+    /// Number of days to show, including today
+    #[arg(short, long, default_value_t = 28, value_parser = clap::value_parser!(u16).range(1..))]
+    days: u16,
 }
 
 /// The problems solved on each day, which is counted from the Unix epoch in Japan.
@@ -41,13 +43,16 @@ impl History {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         let today = day(now.as_secs().try_into().unwrap_or_default());
-        let since = (today - DAYS + 1) * DAY - JST;
+        let since = (today - i64::from(self.days) + 1) * DAY - JST;
         let cache = paths::resolve(paths::ATCODER_SUBMISSIONS)?;
         let submissions =
             atcoder::history(client, &user, since, &cache).map_err(judge::Error::from)?;
         let solved = solved(&submissions);
         if solved.is_empty() {
-            eprintln!("{user} solved nothing in the last {DAYS} days, or doesn't exist");
+            eprintln!(
+                "{user} solved nothing in the last {} days, or doesn't exist",
+                self.days
+            );
         } else {
             print!("{}", table(&solved));
         }

@@ -145,7 +145,7 @@ enum Command {
     Watch(watch::Watch),
     /// Follow the standings of a contest of AtCoder, with your favorite users
     Standings(standings::ShowStandings),
-    /// Show what a user solved on AtCoder in the last 4 weeks
+    /// Show what a user solved on AtCoder, day by day
     History(history::History),
 
     /// Save a session cookie (AtCoder) or an API key (yukicoder)

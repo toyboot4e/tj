@@ -38,7 +38,7 @@ Commands:
   submit           Submit a solution [alias: s]
   watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
   standings        Follow the standings of a contest of AtCoder, with your favorite users
-  history          Show what a user solved on AtCoder in the last 4 weeks
+  history          Show what a user solved on AtCoder, day by day
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
@@ -95,7 +95,7 @@ g++ -O2 main.cpp && tj test   # run ./a.out on the samples
 tj submit main.cpp            # copy the code and open the submission page
 tj watch                      # wait for the verdict
 tj standings                  # follow the standings, with your favorite users
-tj history                    # show what you solved in the last 4 weeks
+tj history                    # show what you solved in the last 4 weeks, or `--days 90`
 ```
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.

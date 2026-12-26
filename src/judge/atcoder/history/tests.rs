@@ -52,11 +52,16 @@ fn asks_only_for_latest_submissions() {
 
     let found = history(&client, "Me", 20 * DAY, dir.path()).unwrap();
     assert_eq!(found, latest);
-    assert_eq!(*requests.lock().unwrap(), [18 * DAY, 20 * DAY]);
+    assert_eq!(*requests.lock().unwrap(), [18 * DAY, 19 * DAY]);
+
+    // The shorter range has left the older submissions in the cache.
+    let found = history(&client, "Me", 5 * DAY, dir.path()).unwrap();
+    assert_eq!(found.len(), 3);
+    assert_eq!(requests.lock().unwrap().last(), Some(&(19 * DAY)));
 
     // The cache lacks what is older than its start.
-    history(&client, "Me", 19 * DAY, dir.path()).unwrap();
-    assert_eq!(requests.lock().unwrap().last(), Some(&(19 * DAY)));
+    history(&client, "Me", 4 * DAY, dir.path()).unwrap();
+    assert_eq!(requests.lock().unwrap().last(), Some(&(4 * DAY)));
 }
 
 #[test]

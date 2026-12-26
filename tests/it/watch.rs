@@ -19,6 +19,7 @@ fn chooses_judge() {
         (&empty, &["watch", "-c", "1900"], "unsupported contest"),
         (&empty, &["watch", "-c", "abc300", "me"], "cannot be used"),
         (&empty, &["history"], "tj login"),
+        (&empty, &["history", "me", "--days", "0"], "invalid value"),
         (&empty, &["history", "../me"], "invalid user name"),
         (&empty, &["standings"], "--contest"),
         (&codeforces, &["standings"], "--contest"),

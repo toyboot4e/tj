@@ -53,26 +53,37 @@ pub fn history(
         return Err(Error::InvalidUser(user.to_owned()));
     }
     let path = cache_dir.join(format!("{}.json", user.to_lowercase()));
-    let mut submissions = load(&path, since);
+    let Cache {
+        since: start,
+        mut submissions,
+    } = load(&path, since);
     let last = submissions.iter().map(|s| s.epoch_second).max();
-    let from = last.map_or(since, |last| since.max(last - OVERLAP));
-    submissions.retain(|s| (since..from).contains(&s.epoch_second));
+    let from = last.map_or(start, |last| start.max(last - OVERLAP));
+    submissions.retain(|s| s.epoch_second < from);
     submissions.extend(fetch(client, user, from)?);
     submissions.sort_by_key(|s| (s.epoch_second, s.id));
     submissions.dedup_by_key(|s| s.id);
 
-    let cache = Cache { since, submissions };
+    // A shorter range must not make the next longer one start over.
+    let mut cache = Cache {
+        since: start,
+        submissions,
+    };
     files::write_atomically(&path, &serde_json::to_vec(&cache).map_err(Error::Encode)?)?;
+    cache.submissions.retain(|s| s.epoch_second >= since);
     Ok(cache.submissions)
 }
 
-/// Reads the cache, which is useless if it is broken or starts too late.
-fn load(path: &Path, since: i64) -> Vec<PastSubmission> {
+/// Reads the cache, or returns an empty one if it is broken or starts too late.
+fn load(path: &Path, since: i64) -> Cache {
     files::read(path)
         .ok()
         .and_then(|json| serde_json::from_slice::<Cache>(&json).ok())
         .filter(|cache| cache.since <= since)
-        .map_or_default(|cache| cache.submissions)
+        .unwrap_or(Cache {
+            since,
+            submissions: vec![],
+        })
 }
 
 fn fetch(client: &Client, user: &str, mut from: i64) -> Result<Vec<PastSubmission>, Error> {
