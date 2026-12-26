@@ -1,10 +1,59 @@
 # toy-verify
 
-Verifies competitive programming libraries against online judges. A reimplementation of the `oj-verify run` command from [verification-helper](https://github.com/online-judge-tools/verification-helper) in Rust.
+Command line tools for competitive programming in one binary, without Python or Node.js: the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli) and [`aclogin`](https://github.com/key-moon/aclogin).
 
-It downloads the system test cases of a problem, builds your solution and runs it on them, using [`oj`](https://github.com/online-judge-tools/oj) for both downloading and judging.
+```sh
+nix run github:toyboot4e/toy-verify -- help    # or `cargo install --path .`
+```
 
-## Usage
+| Judge | Samples | System cases | Submit |
+|---|---|---|---|
+| AtCoder | yes | no longer published | through the browser |
+| yukicoder | yes | with an API key | yes |
+| Aizu Online Judge | yes | yes | through the browser |
+| Library Checker | yes | generated locally | through the browser |
+| Codeforces and others | `listen` | no | no |
+
+Linux and macOS are supported.
+
+## Solving problems
+
+```sh
+toy-verify login                      # paste a session cookie, for running contests
+toy-verify new abc300                 # create a directory with samples for each task
+cd abc300/a
+g++ -O2 main.cpp && toy-verify test   # run ./a.out on the samples
+toy-verify submit main.cpp
+```
+
+AtCoder accepts logins and submissions only from browsers. `submit` copies the code to the clipboard and opens the page to paste it.
+
+For other judges:
+
+```sh
+toy-verify download https://yukicoder.me/problems/no/9000
+toy-verify listen                     # receive samples from Competitive Companion
+```
+
+[Competitive Companion](https://github.com/jmerle/competitive-companion) is a browser extension that reads problems of Codeforces and many other judges.
+
+To find a case that breaks a solution:
+
+```sh
+toy-verify generate-input 'python3 gen.py {seed}' -c ./naive --hack ./a.out
+```
+
+`contest.acc.json` and templates are compatible with `acc`. `toy-verify config-dir` shows where to put `templates/<name>/template.json` and `config.toml`:
+
+```toml
+template = "cpp"
+task_choice = "all"                   # inquire, all, none, rest or next
+contest_dirname_format = "{ContestID}"
+task_dirname_format = "{tasklabel}"
+test_dirname_format = "tests"
+```
+
+## Verifying a library
 
 Name a file `*.test.*` and point it at a problem:
 
@@ -14,38 +63,37 @@ Name a file `*.test.*` and point it at a problem:
 ```
 
 ```sh
-nix run github:toyboot4e/toy-verify -- run                     # every *.test.* file
-nix run github:toyboot4e/toy-verify -- run a.test.cpp -j 4     # chosen files
+toy-verify verify                     # every verification file
+toy-verify verify a.test.cpp -j 4     # chosen files
 ```
 
-Without Nix, install `oj` yourself (`pip install online-judge-tools`) and run `cargo install --path .`.
-
-Every run tests every file: dependencies are not tracked, so nothing is skipped as already verified. Test cases are cached in `.verify-helper/cache`.
+Every run tests every file: dependencies are not tracked, so nothing is skipped as already verified. Documents are not generated either. Test cases are cached in `.verify-helper/cache`. AtCoder problems are tested only with samples.
 
 | Attribute | Meaning |
 |---|---|
 | `PROBLEM <url>` | The problem to test against |
+| `STANDALONE` | Only run the program and check its exit status |
 | `ERROR <tolerance>` | Compare floating point numbers with this absolute or relative error |
+| `TLE <seconds>` | Time limit |
+| `MLE <megabytes>` | Memory limit |
 | `IGNORE` | Skip the file |
 | `IGNORE_IF_GCC`, `IGNORE_IF_CLANG` | Skip the file for that compiler |
 
-C++ files without any such comment can use `#define PROBLEM "<url>"` and so on instead.
+`competitive-verifier:` works as well as `verification-helper:`. C++ files without any such comment can use `#define PROBLEM "<url>"` and so on instead.
 
-AtCoder needs `$DROPBOX_TOKEN` and yukicoder needs `$YUKICODER_TOKEN`.
+yukicoder needs an API key: run `toy-verify login yukicoder` or set `$YUKICODER_TOKEN`.
 
-## Configuration
-
-`.verify-helper/config.toml`:
+C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. Rust files must be binaries or examples of a Cargo package. `.verify-helper/config.toml` changes how to run them and adds languages:
 
 ```toml
-# C++ is built in. The default is every one of g++ and clang++ in $PATH.
+# The default is every one of g++ and clang++ in $PATH.
 [[languages.cpp.environments]]
 CXX = "g++"
 CXXFLAGS = ["-std=c++20", "-O2"]
 
 # Any other language, by file extension. `compile` is optional.
-[languages.rs]
-compile = "rustc -O -o {tempdir}/a.out {path}"
+[languages.d]
+compile = "dmd -of={tempdir}/a.out {path}"
 execute = "{tempdir}/a.out"
 ```
 
@@ -53,4 +101,8 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
 ## Development
 
-`nix develop` provides the tools. Run `just setup` once to install the Git hooks, and `just` to lint and test.
+`nix develop` provides the tools. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, and `just mutants` looks for untested code.
+
+## License
+
+[CC0](LICENSE). This is a rewrite in Rust, and the tools above are the work of their authors.
