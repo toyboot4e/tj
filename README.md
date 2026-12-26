@@ -1,6 +1,6 @@
 # tj
 
-Command line tools for competitive programming in one binary. Targets the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli) and [`aclogin`](https://github.com/key-moon/aclogin). Also creates contest directories and shows submission results for Codeforces.
+Command line tools for competitive programming in one binary. Targets the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli) and [`aclogin`](https://github.com/key-moon/aclogin). Also creates contest directories for Codeforces, and shows submission results for AtCoder and Codeforces.
 
 > [!WARNING]
 > `tj` is not mature yet. Commands, options and file formats may change without notice, and some features have never been tested against the real judges.
@@ -61,14 +61,14 @@ Options:
 
 ## Supported online judges
 
-| Judge                 | Samples  | System cases        | Submit              |
-|-----------------------|----------|---------------------|---------------------|
-| AtCoder               | yes      | no longer published | through the browser |
-| yukicoder             | yes      | with an API key     | yes                 |
-| Aizu Online Judge     | yes      | yes                 | through the browser |
-| Library Checker       | yes      | generated locally   | through the browser |
-| Codeforces            | `listen` | not published       | through the browser |
-| Others                | `listen` | no                  | no                  |
+| Judge                 | Samples  | System cases        | Submit              | Result  |
+|-----------------------|----------|---------------------|---------------------|---------|
+| AtCoder               | yes      | no longer published | through the browser | `watch` |
+| yukicoder             | yes      | with an API key     | yes                 | no      |
+| Aizu Online Judge     | yes      | yes                 | through the browser | no      |
+| Library Checker       | yes      | generated locally   | through the browser | no      |
+| Codeforces            | `listen` | not published       | through the browser | `watch` |
+| Others                | `listen` | no                  | no                  | no      |
 
 Implemented but not tested against the real thing:
 
