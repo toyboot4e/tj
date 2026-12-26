@@ -1,0 +1,4 @@
+[global]
+# Paragraphs are single lines, and only HTML can fold sections.
+disable = ["MD013", "MD033"]
+cache = false

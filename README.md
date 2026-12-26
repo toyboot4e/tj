@@ -26,9 +26,9 @@ nix run --accept-flake-config github:toyboot4e/tj
 <details>
 <summary>All commands</summary>
 
-<!-- `$ cargo run -q -- --help` -->
+<!-- `$ cargo run -q -- --help` as text -->
 
-```
+```text
 Command line tools for competitive programming
 
 Usage: tj <COMMAND>

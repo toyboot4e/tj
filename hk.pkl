@@ -45,6 +45,12 @@ local linters = new Mapping<String, Step> {
     fix = "mdsh"
     stage = List("README.md")
   }
+  // Moving or deleting any file can break a link to it, so this has no glob.
+  ["rumdl"] = new Step {
+    check = "rumdl check $(git ls-files '*.md')"
+    fix = "rumdl check --fix $(git ls-files '*.md')"
+    stage = List("**/*.md")
+  }
   ["ruff"] = Builtins.ruff
   ["ruff-format"] = Builtins.ruff_format
   ["ty"] = Builtins.ty

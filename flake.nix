@@ -59,6 +59,7 @@
                 mdsh
                 nixfmt
                 ruff
+                rumdl
                 rust-analyzer
                 rustc
                 rustfmt
