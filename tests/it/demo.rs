@@ -173,6 +173,31 @@ fn mouse_moves_scroll_bar() {
 }
 
 #[test]
+fn browses_until_quit() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    for name in ["a", "b"] {
+        write(&project, &format!("home/test/{name}.in"), "");
+        write(&project, &format!("home/test/{name}.out"), "");
+    }
+    script(
+        &project,
+        "home/a.out",
+        "head -c 2000000 /dev/zero | tr '\\0' x",
+    );
+    let root = project.path("").canonicalize().unwrap();
+    // This goes to the second case, and drags the scroll bar to the end.
+    let keys = "j\x1b[<0;80;15M\x1b[<0;80;15mq";
+    let dir = root.join("home");
+    let output = run_in_terminal(&project, &root, &dir, 80, "tj test -i", keys, |output| {
+        output.contains("accepted")
+    });
+    let output = console::strip_ansi_codes(&output);
+    assert!(output.contains("> WA  b"), "{output}");
+    assert!(output.contains("(the rest is not shown)"), "{output}");
+}
+
+#[test]
 fn asks_before_submission() {
     let project = Project::new(&[]);
     prepare(&project, "submit");

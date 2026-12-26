@@ -47,6 +47,7 @@ fn timed_jobs_leave_cpus_free() {
     let jobs = timed_jobs();
     assert!((1..=8).contains(&jobs));
     assert!(jobs == 1 || jobs * 2 <= cpus);
+    assert_eq!(jobs == 1, cpus < 4);
 }
 
 #[test]
