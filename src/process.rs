@@ -2,7 +2,7 @@ use std::{
     env::{self, consts::EXE_SUFFIX},
     io::{self, PipeReader, PipeWriter, Read, Write as _},
     path::PathBuf,
-    process::{Command, ExitStatus, Stdio},
+    process::{Command, ExitStatus, Output, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
@@ -88,11 +88,32 @@ impl Execution {
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run(argv: &[String]) -> Result<(), Error> {
     eprintln!("$ {}", join(argv)?);
-    let status = command(argv)?
-        .stdin(Stdio::null())
-        .status()
-        .map_err(Error::start(argv))?;
+    let (mut child, _group) =
+        Group::spawn(command(argv)?.stdin(Stdio::null())).map_err(Error::start(argv))?;
+    let status = child.wait().map_err(Error::lost(argv))?;
     check(status, || Ok(argv[0].clone()))
+}
+
+/// Does the same as [`run`] for a program that may ask for a password.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started or exits with a non-zero status.
+pub fn run_attached(argv: &[String]) -> Result<(), Error> {
+    eprintln!("$ {}", join(argv)?);
+    let status = wait_attached(command(argv)?.stdin(Stdio::null())).map_err(Error::start(argv))?;
+    check(status, || Ok(argv[0].clone()))
+}
+
+/// Runs a command that can use the terminal, and waits for it. When we end first, it is asked to
+/// stop instead of killed, as it can have files to clean up.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started.
+pub fn wait_attached(command: &mut Command) -> io::Result<ExitStatus> {
+    let (mut child, _group) = Group::spawn_attached(command)?;
+    child.wait()
 }
 
 /// Does the same as [`run`], but passes the command and what it prints to `log`.
@@ -102,10 +123,7 @@ pub fn run(argv: &[String]) -> Result<(), Error> {
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<(), Error> {
     log(&format!("$ {}\n", join(argv)?));
-    let output = command(argv)?
-        .stdin(Stdio::null())
-        .output()
-        .map_err(Error::start(argv))?;
+    let output = wait_with_output(argv, command(argv)?.stderr(Stdio::piped()))?;
     log(&String::from_utf8_lossy(&output.stdout));
     log(&String::from_utf8_lossy(&output.stderr));
     check(output.status, || Ok(argv[0].clone()))
@@ -117,13 +135,15 @@ pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<(), Er
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn output(argv: &[String]) -> Result<String, Error> {
-    let output = command(argv)?
-        .stdin(Stdio::null())
-        .stderr(Stdio::inherit())
-        .output()
-        .map_err(Error::start(argv))?;
+    let output = wait_with_output(argv, &mut command(argv)?)?;
     check(output.status, || join(argv))?;
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn wait_with_output(argv: &[String], command: &mut Command) -> Result<Output, Error> {
+    command.stdin(Stdio::null()).stdout(Stdio::piped());
+    let (child, _group) = Group::spawn(command).map_err(Error::start(argv))?;
+    child.wait_with_output().map_err(Error::lost(argv))
 }
 
 /// Runs a command and captures its output. Kills it after the time limit, and in any case the
@@ -352,7 +372,7 @@ fn find_orphans(list: &str, own_pid: u32) -> Vec<Orphan> {
 }
 
 /// Makes Ctrl-C and the end of the process that started us stop the programs under test too, before
-/// `cleanup`. Windows doesn't tell about the end of that process.
+/// `cleanup`.
 ///
 /// # Errors
 ///
@@ -373,7 +393,7 @@ pub fn kill_children_on_interrupt(cleanup: fn()) -> Result<(), Error> {
     Ok(())
 }
 
-/// Stops the programs that [`execute`] and [`interact`] still run, and exits.
+/// Stops the programs that still run, and exits.
 pub fn kill_children_and_exit(code: i32) -> ! {
     Group::kill_all_and_exit(code, || {})
 }

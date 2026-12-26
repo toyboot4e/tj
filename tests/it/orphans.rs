@@ -1,7 +1,8 @@
 //! Checks that `tj` leaves no process behind, however it ends.
 
 use std::{
-    fs::{self, File},
+    fs::{self, File, Permissions},
+    os::unix::fs::PermissionsExt as _,
     path::Path,
     process::{Child, Command, Stdio},
     thread,
@@ -48,6 +49,10 @@ fn start(command: &mut Command) -> Child {
 /// Sends a signal to `tj` alone, and checks that the programs that it runs end.
 fn check_signal(args: &[&str], programs: &[&str], signal: Signal) {
     let project = Project::new(&[("test/a.in", "")]);
+    check_signal_in(&project, args, programs, signal);
+}
+
+fn check_signal_in(project: &Project, args: &[&str], programs: &[&str], signal: Signal) {
     let mut tj = start(&mut project.command_in(&project.work(), args));
     let pids: Vec<_> = programs
         .iter()
@@ -74,6 +79,39 @@ fn interactive_programs_end_with_tj() {
     let args = ["test-reactive", "-c", STUCK, STUCK_JUDGE];
     for signal in [Signal::TERM, Signal::KILL] {
         check_signal(&args, &["solution", "judge"], signal);
+    }
+}
+
+#[test]
+fn compilers_end_with_tj() {
+    for jobs in ["1", "2"] {
+        let project = Project::new(&[]);
+        let url = project.cache_problem();
+        let config = "[languages.x]\nexecute = 'true'\n\
+                      compile = \"sh -c 'echo $$ > compiler; sleep 60; :'\"\n";
+        project.write(".verify-helper/config.toml", config);
+        project.write(
+            "a.test.x",
+            &format!("# verification-helper: PROBLEM {url}\n"),
+        );
+        let args = ["verify", "-j", jobs];
+        check_signal_in(&project, &args, &["compiler"], Signal::KILL);
+    }
+}
+
+#[test]
+fn git_cleans_up_when_tj_ends() {
+    for signal in [Signal::TERM, Signal::KILL] {
+        let project = Project::new(&[]);
+        let git = project.path("bin/git");
+        fs::create_dir_all(git.parent().unwrap()).unwrap();
+        let script = "#!/bin/sh\nsleep 60 &\n\
+                      trap 'kill $!; echo > cleaned; exit 1' TERM\necho $$ > git\nwait\n";
+        fs::write(&git, script).unwrap();
+        fs::set_permissions(&git, Permissions::from_mode(0o755)).unwrap();
+        let args = ["download", "https://judge.yosupo.jp/problem/aplusb"];
+        check_signal_in(&project, &args, &["git"], signal);
+        assert!(project.work().join("cleaned").exists());
     }
 }
 

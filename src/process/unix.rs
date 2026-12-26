@@ -9,50 +9,93 @@ use std::{
 };
 
 use rustix::process::{
-    Pid, Resource, Rlimit, Signal, getppid, getrlimit, kill_process_group, setrlimit,
+    Pid, Resource, Rlimit, Signal, getppid, getrlimit, kill_process, kill_process_group, setrlimit,
 };
 
-/// Process groups to kill when the user interrupts us, as they don't get the signal themselves.
-static RUNNING: Mutex<Vec<Pid>> = Mutex::new(Vec::new());
+/// What to stop when we end, as it doesn't get our signals.
+static RUNNING: Mutex<Vec<Target>> = Mutex::new(Vec::new());
 
 static GUARD_PIPE: LazyLock<Option<PipeWriter>> = LazyLock::new(|| start_guard().ok());
 
 /// How often to look whether our parent is still there.
 const PARENT_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Reads the groups that start and end.
+/// Reads the targets that start and end. Groups are negative, like for `kill`.
 const GUARD: &str = r#"
 trap '' HUP INT TERM
-groups=' '
-while read -r sign group; do
+targets=' '
+while read -r sign target; do
     case $sign in
-        +) groups="$groups$group " ;;
-        -) groups="${groups%% $group *} ${groups#* $group }" ;;
+        +) targets="$targets$target " ;;
+        -) targets="${targets%% $target *} ${targets#* $target }" ;;
     esac
 done
-for group in $groups; do kill -9 -- "-$group"; done
+for target in $targets; do
+    case $target in
+        -*) kill -9 -- "$target" ;;
+        *) kill "$target" ;;
+    esac
+done
 "#;
 
-/// A program along with every process it starts.
-pub(super) struct Group(Pid);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    /// A program along with every process it starts.
+    Group(Pid),
+    /// A program in our own group, as the terminal suspends those of others that read from it.
+    Attached(Pid),
+}
+
+impl Target {
+    fn stop(self) {
+        // This fails if every process is gone, which is fine.
+        let _ = match self {
+            Self::Group(pid) => kill_process_group(pid, Signal::KILL),
+            Self::Attached(pid) => kill_process(pid, Signal::TERM),
+        };
+    }
+
+    /// Tells the guard that this starts or ends.
+    fn tell_guard(self, sign: char) {
+        if let Some(mut pipe) = GUARD_PIPE.as_ref() {
+            let target = match self {
+                Self::Group(pid) => -pid.as_raw_nonzero().get(),
+                Self::Attached(pid) => pid.as_raw_nonzero().get(),
+            };
+            // Without the guard, only a `SIGKILL` leaves programs behind.
+            let _ = pipe.write_all(format!("{sign} {target}\n").as_bytes());
+        }
+    }
+}
+
+/// Programs that must not outlive us.
+pub(super) struct Group(Target);
 
 impl Group {
     pub(super) fn spawn(command: &mut Command) -> io::Result<(Child, Self)> {
+        Self::spawn_as(command.process_group(0), Target::Group)
+    }
+
+    /// Starts a program that can use the terminal.
+    pub(super) fn spawn_attached(command: &mut Command) -> io::Result<(Child, Self)> {
+        Self::spawn_as(command, Target::Attached)
+    }
+
+    fn spawn_as(command: &mut Command, target: fn(Pid) -> Target) -> io::Result<(Child, Self)> {
         // The guard takes a while to start, so it must not be behind the program.
         LazyLock::force(&GUARD_PIPE);
-        // Lock before spawning, so that an interrupt doesn't miss the new group.
+        // Lock before spawning, so that an interrupt doesn't miss the new program.
         let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-        let child = command.process_group(0).spawn()?;
-        let pid = Pid::from_child(&child);
-        running.push(pid);
-        tell_guard('+', pid);
+        let child = command.spawn()?;
+        let target = target(Pid::from_child(&child));
+        running.push(target);
+        target.tell_guard('+');
         drop(running);
-        Ok((child, Self(pid)))
+        Ok((child, Self(target)))
     }
 
     pub(super) fn kill(&self) {
-        // This fails if every process in the group is gone, which is fine.
-        let _ = kill_process_group(self.0, Signal::KILL);
+        self.0.stop();
     }
 
     #[expect(
@@ -61,8 +104,8 @@ impl Group {
     )]
     pub(super) fn kill_all_and_exit(code: i32, cleanup: impl FnOnce()) -> ! {
         let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-        for &group in &*running {
-            let _ = kill_process_group(group, Signal::KILL);
+        for target in &*running {
+            target.stop();
         }
         cleanup();
         std::process::exit(code)
@@ -74,20 +117,13 @@ impl Drop for Group {
         RUNNING
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .retain(|&pid| pid != self.0);
-        tell_guard('-', self.0);
+            .retain(|&target| target != self.0);
+        self.0.tell_guard('-');
     }
 }
 
-/// Tells the guard that a process group starts or ends.
-fn tell_guard(sign: char, group: Pid) {
-    if let Some(mut pipe) = GUARD_PIPE.as_ref() {
-        // Without the guard, only a `SIGKILL` leaves programs behind.
-        let _ = pipe.write_all(format!("{sign} {}\n", group.as_raw_nonzero()).as_bytes());
-    }
-}
-
-/// Starts a process that kills the remaining groups when its input ends, which happens however we die.
+/// Starts a process that stops the remaining targets when its input ends, which happens however we
+/// die.
 fn start_guard() -> io::Result<PipeWriter> {
     let (input, pipe) = io::pipe()?;
     shell(GUARD)

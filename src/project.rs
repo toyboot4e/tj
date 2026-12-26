@@ -450,12 +450,12 @@ impl Template {
             return Ok(());
         };
         eprintln!("$ {command}");
-        let status = process::shell(command)
+        let mut shell = process::shell(command);
+        shell
             .current_dir(dir)
             .env("TEMPLATE_DIR", &self.dir)
-            .envs(variables.iter().map(|(key, value)| (key, value)))
-            .status()
-            .map_err(Error::Start)?;
+            .envs(variables.iter().map(|(key, value)| (key, value)));
+        let status = process::wait_attached(&mut shell).map_err(Error::Start)?;
         if status.success() {
             Ok(())
         } else {

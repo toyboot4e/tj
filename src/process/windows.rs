@@ -27,6 +27,12 @@ impl Group {
         Ok((child, Self(Mutex::new(Some(job)))))
     }
 
+    /// Starts a program that can use the terminal. It outlives us, as there is no way to ask it to
+    /// stop, and killing `git` would leave its lock files.
+    pub(super) fn spawn_attached(command: &mut Command) -> io::Result<(Child, Self)> {
+        Ok((command.spawn()?, Self(Mutex::new(None))))
+    }
+
     pub(super) fn kill(&self) {
         drop(self.0.lock().unwrap_or_else(PoisonError::into_inner).take());
     }
