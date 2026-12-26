@@ -127,7 +127,7 @@ pub(super) struct Test {
     #[command(flatten)]
     cases: CaseArgs,
 
-    /// Names of the test cases to run [default: all]
+    /// Names of the test cases to run, such as sample-1 or sample-1.in [default: all]
     names: Vec<String>,
 
     #[arg(short = 'm', long, value_enum, default_value_t)]
@@ -187,12 +187,12 @@ impl Test {
         if let Some(name) = self
             .names
             .iter()
-            .find(|name| cases.iter().all(|c| c.name != **name))
+            .find(|name| cases.iter().all(|c| c.name != **name && c.file != **name))
         {
             return Err(Error::CaseNotFound(name.clone()));
         }
         if !self.names.is_empty() {
-            cases.retain(|case| self.names.contains(&case.name));
+            cases.retain(|case| self.names.contains(&case.name) || self.names.contains(&case.file));
         }
         let mode = if self.ignore_spaces {
             Mode::IgnoreSpaces
@@ -439,7 +439,8 @@ fn save(
     if !has_output {
         files::remove(&dir.join(format.path(&case.name, "out")))?;
     }
-    eprintln!("📥 saved {}", case.name);
+    let input = dir.join(format.path(&case.name, "in"));
+    eprintln!("📥 saved {}", input.display());
     Ok(())
 }
 

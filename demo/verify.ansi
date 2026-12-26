@@ -1,16 +1,16 @@
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 [1;36m━━ verify: double.test.cpp ━━[0m
-[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-VBsLC4/a.out double.test.cpp[0m
-✅ [1;32mAC[0m 1  [2m0.190 s · 1 MB[0m
-✅ [1;32mAC[0m 2  [2m0.002 s · 1 MB[0m
-✅ [1;32mAC[0m 3  [2m0.002 s · 1 MB[0m
-[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 3[0m [2m· max 0.190 s · 1 MB · double.test.cpp[0m
+[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-7CfxDS/a.out double.test.cpp[0m
+✅ [1;32mAC[0m 1.in  [2m0.124 s · 1 MB[0m
+✅ [1;32mAC[0m 2.in  [2m0.002 s · 1 MB[0m
+✅ [1;32mAC[0m 3.in  [2m0.002 s · 1 MB[0m
+[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 3[0m [2m· max 0.124 s · 1 MB · double.test.cpp[0m
 [1;36m━━ verify: double_int.test.cpp ━━[0m
-[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-dp0vIR/a.out double_int.test.cpp[0m
-✅ [1;32mAC[0m 1  [2m0.185 s · 1 MB[0m
-✅ [1;32mAC[0m 2  [2m0.002 s · 1 MB[0m
-❌ [1;31mWA[0m 3  [2m0.001 s · 1 MB[0m
+[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jLzXYL/a.out double_int.test.cpp[0m
+✅ [1;32mAC[0m 1.in  [2m0.026 s · 1 MB[0m
+✅ [1;32mAC[0m 2.in  [2m0.002 s · 1 MB[0m
+❌ [1;31mWA[0m 3.in  [2m0.002 s · 1 MB[0m
 [2m──[0m [1minput[0m
 4
 1
@@ -23,7 +23,7 @@ $ tj verify
 [38;5;255;48;5;52m- [0m[38;5;255;48;5;52m4000000000[0m
 [38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m-294967296[0m
   14
-[1;31m━━[0m[1;7;31m WA [0m [1;32mAC × 2[0m, [1;31mWA × 1[0m [2m· max 0.185 s · 1 MB · double_int.test.cpp[0m
+[1;31m━━[0m[1;7;31m WA [0m [1;32mAC × 2[0m, [1;31mWA × 1[0m [2m· max 0.026 s · 1 MB · double_int.test.cpp[0m
 [1;31merror:[0m double_int.test.cpp: the solution is not accepted
 [1;31mfailed:[0m double_int.test.cpp
 [1;32m1 verified[0m, [1;31m1 failed[0m, [2m0 ignored[0m, [2m0 not run[0m, [2m0 unchanged[0m

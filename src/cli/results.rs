@@ -214,7 +214,7 @@ impl<'a> View<'a> {
     fn draw(&mut self, size: (usize, usize)) -> Vec<String> {
         let selected = self.selected();
         let list = List {
-            names: self.cases.iter().map(|case| case.name.as_str()).collect(),
+            names: self.cases.iter().map(|case| case.file.as_str()).collect(),
             label_width: LABEL_WIDTH,
             selected,
         };
@@ -256,7 +256,7 @@ impl<'a> View<'a> {
     }
 
     fn headline(&self, i: usize) -> String {
-        let name = &self.cases[i].name;
+        let name = &self.cases[i].file;
         match &self.states[i] {
             State::Waiting => format!("{name} is waiting"),
             State::Running => format!("{name} is running"),

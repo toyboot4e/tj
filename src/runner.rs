@@ -288,7 +288,7 @@ impl Runner {
     }
 
     fn report(&self, case: &CaseFiles, outcome: &Outcome) -> Result<String, files::Error> {
-        let mut report = outcome.headline(&case.name) + "\n";
+        let mut report = outcome.headline(&case.file) + "\n";
         if self.silent {
             return Ok(report);
         }

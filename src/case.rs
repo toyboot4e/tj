@@ -46,6 +46,9 @@ pub struct Case {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaseFiles {
     pub name: String,
+    /// The path of the input relative to the directory of the test cases, which stands for the test
+    /// case in the output.
+    pub file: String,
     pub input: PathBuf,
     pub output: Option<PathBuf>,
 }
@@ -129,6 +132,7 @@ impl Format {
             .into_iter()
             .map(|(name, input)| CaseFiles {
                 output: outputs.remove(&name),
+                file: self.path(&name, "in"),
                 name,
                 input,
             })

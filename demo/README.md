@@ -127,15 +127,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1  0.040 s · 2 MB
-✅ AC sample-2  0.040 s · 2 MB
-✅ AC sample-3  0.039 s · 2 MB
-━━ AC  AC × 3 · max 0.040 s · 2 MB · ./a.out
+✅ AC sample-1.in  0.125 s · 2 MB
+✅ AC sample-2.in  0.125 s · 2 MB
+✅ AC sample-3.in  0.126 s · 2 MB
+━━ AC  AC × 3 · max 0.126 s · 2 MB · ./a.out
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1  0.021 s · 2 MB
-💥 RE sample-2  0.022 s · 2 MB
+✅ AC sample-1.in  0.020 s · 2 MB
+💥 RE sample-2.in  0.021 s · 2 MB
 ── input
 0
 ── output
@@ -144,47 +144,47 @@ $ tj test -c ./wrong
 0
 ── note
 exit status: 1
-❌ WA sample-3  0.022 s · 2 MB
+❌ WA sample-3.in  0.020 s · 2 MB
 ── input
 2000000000
 ── output
 -294967296
 ── expected
 4000000000
-━━ RE  AC × 1, WA × 1, RE × 1 · max 0.022 s · 2 MB · ./wrong
+━━ RE  AC × 1, WA × 1, RE × 1 · max 0.021 s · 2 MB · ./wrong
 
 $ # `-i` browses the results while others still run, which are `WJ`. `n` goes to the next failure
 $ tj test -i -c ./naive
 2/3 finished, 1 failed
-╭────────────────┬── 💥 RE sample-2  0.184 s · 2 MB ───────────────────────────╮
-│   AC  sample-1 │ ── input                                                    │
-│ ❯ RE  sample-2 │ 0                                                           │
-│   WJ  sample-3 │ ── output                                                   │
-│                │ ── expected                                                 │
-│                │ 0                                                           │
-│                │ ── note                                                     │
-│                │ exit status: 1                                              │
-│                │                                                             │
-│                │                                                             │
-│                │                                                             │
-│                │                                                             │
-│                │                                                             │
-│                │                                                             │
+╭───────────────────┬── 💥 RE sample-2.in  0.023 s · 2 MB ─────────────────────╮
+│   AC  sample-1.in │ ── input                                                 │
+│ ❯ RE  sample-2.in │ 0                                                        │
+│   WJ  sample-3.in │ ── output                                                │
+│                   │ ── expected                                              │
+│                   │ 0                                                        │
+│                   │ ── note                                                  │
+│                   │ exit status: 1                                           │
+│                   │                                                          │
+│                   │                                                          │
+│                   │                                                          │
+│                   │                                                          │
+│                   │                                                          │
+│                   │                                                          │
 ╰─ j/k case  n/N failure  d diff  q quit  space/^B page  ^D/^U half  g/G ends ─╯
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ WA sample-3  0.005 s · 2 MB
+❌ WA sample-3.in  0.006 s · 2 MB
 ── input
 2000000000
 ── diff  - expected  + output
 - 4000000000
 + -294967296
-━━ WA  WA × 1 · max 0.005 s · 2 MB · ./wrong
+━━ WA  WA × 1 · max 0.006 s · 2 MB · ./wrong
 
 $ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ WA sample  0.025 s · 2 MB
+❌ WA sample.in  0.028 s · 2 MB
 ── input
 9
 ── diff  - expected  + output
@@ -199,28 +199,28 @@ $ tj test -c ./multiply -d table
 + 7 14 21 28 35 42 49 54 63
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-━━ WA  WA × 1 · max 0.025 s · 2 MB · ./multiply
+━━ WA  WA × 1 · max 0.028 s · 2 MB · ./multiply
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1  0.024 s · 2 MB
+✅ AC sample-1.in  0.026 s · 2 MB
 ── stderr
 n = 3
-✅ AC sample-2  0.024 s · 2 MB
+✅ AC sample-2.in  0.026 s · 2 MB
 ── stderr
 n = 0
-━━ AC  AC × 2 · max 0.024 s · 2 MB · ./debug
+━━ AC  AC × 2 · max 0.026 s · 2 MB · ./debug
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1  0.203 s · 2 MB
+⏰ TLE sample-1.in  0.207 s · 2 MB
 ── input
 3
 ── output
 
 ── expected
 6
-━━ TLE  TLE × 1 · max 0.203 s · 2 MB · ./slow
+━━ TLE  TLE × 1 · max 0.207 s · 2 MB · ./slow
 ```
 
 ## submit
@@ -253,22 +253,22 @@ $ tj test-reactive ./judge
 ```console
 $ # Looks for an input where ./a.out differs from the naive solution
 $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
-📥 saved hack-000
+📥 saved test/hack-000.in
 
 $ tj test hack-000
-❌ WA hack-000  0.006 s · 2 MB
+❌ WA hack-000.in  0.005 s · 2 MB
 ── input
 21
 ── output
 43
 ── expected
 42
-━━ WA  WA × 1 · max 0.006 s · 2 MB · ./a.out
+━━ WA  WA × 1 · max 0.005 s · 2 MB · ./a.out
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
-📥 saved random-000
-📥 saved random-001
+📥 saved test/random-000.in
+📥 saved test/random-001.in
 
 $ # Fills in the missing outputs
 $ tj generate-output -c ./naive
@@ -386,16 +386,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-VBsLC4/a.out double.test.cpp
-✅ AC 1  0.190 s · 1 MB
-✅ AC 2  0.002 s · 1 MB
-✅ AC 3  0.002 s · 1 MB
-━━ AC  AC × 3 · max 0.190 s · 1 MB · double.test.cpp
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-7CfxDS/a.out double.test.cpp
+✅ AC 1.in  0.124 s · 1 MB
+✅ AC 2.in  0.002 s · 1 MB
+✅ AC 3.in  0.002 s · 1 MB
+━━ AC  AC × 3 · max 0.124 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-dp0vIR/a.out double_int.test.cpp
-✅ AC 1  0.185 s · 1 MB
-✅ AC 2  0.002 s · 1 MB
-❌ WA 3  0.001 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jLzXYL/a.out double_int.test.cpp
+✅ AC 1.in  0.026 s · 1 MB
+✅ AC 2.in  0.002 s · 1 MB
+❌ WA 3.in  0.002 s · 1 MB
 ── input
 4
 1
@@ -408,7 +408,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-dp0vIR/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.185 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.026 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged

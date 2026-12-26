@@ -54,16 +54,16 @@ fn shows_progress_and_the_first_failure() {
     view.states[0] = State::Running;
     let screen = draw(&mut view, (20, 80));
     assert_eq!(screen[0], "0/3 finished, 0 failed");
-    assert!(screen[1].contains("┬── a is running ─"), "{screen:?}");
-    assert!(screen[2].starts_with("│ ❯ WJ  a │ "), "{screen:?}");
+    assert!(screen[1].contains("┬── a.in is running ─"), "{screen:?}");
+    assert!(screen[2].starts_with("│ ❯ WJ  a.in │ "), "{screen:?}");
 
     finish(&mut view, 2);
     assert_eq!(view.selected(), 2);
     finish(&mut view, 1);
     let screen = draw(&mut view, (20, 80));
     assert_eq!(screen[0], "2/3 finished, 2 failed");
-    assert!(screen[3].starts_with("│ ❯ WA  b │ "), "{screen:?}");
-    assert!(screen[1].contains("┬── ❌ WA b  "), "{screen:?}");
+    assert!(screen[3].starts_with("│ ❯ WA  b.in │ "), "{screen:?}");
+    assert!(screen[1].contains("┬── ❌ WA b.in  "), "{screen:?}");
     let text: Vec<_> = screen[2..screen.len() - 1]
         .iter()
         .map(|line| {
@@ -211,7 +211,7 @@ fn cuts_long_texts() {
 fn list_leaves_room_and_centers_the_chosen_case() {
     let dir = tempfile::tempdir().unwrap();
     let mut cases = cases(dir.path(), &[""; 20]);
-    cases[0].name = "long".repeat(20);
+    cases[0].file = "long".repeat(20);
     let runner = Runner::default();
     let mut view = View::new(&runner, &cases);
     view.chosen = Some(10);

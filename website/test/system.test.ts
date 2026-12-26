@@ -121,7 +121,7 @@ it("shows diffs", () => {
 it("finds counterexamples", () => {
   const command =
     "tj generate-input 'python3 gen.py {seed}' -c 'python3 main.py' --hack 'python3 wrong.py'";
-  expect(run("cd contest-demo/a", command).text).toContain("saved hack-000");
+  expect(run("cd contest-demo/a", command).text).toContain("saved tests/hack-000.in");
 });
 
 it("shows standings and history", () => {
