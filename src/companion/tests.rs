@@ -26,7 +26,9 @@ fn rejects_requests() {
     assert!(request("GET", "", BODY.len()).is_err());
     assert!(request("POST", "Origin: https://example.com\r\n", BODY.len()).is_err());
     assert!(request("POST", "", 10).is_err());
-    assert!(request("POST", "", usize::MAX).is_err());
+    let limit = usize::try_from(BODY_LIMIT).unwrap();
+    assert!(request("POST", "", limit).is_ok());
+    assert!(request("POST", "", limit + 1).is_err());
     assert!(read_problem(&b"POST / HTTP/1.1\r\nA: b\r\n"[..]).is_err());
     assert!(read_problem(&b"POST / HTTP/1.1\r\n\r\n{}"[..]).is_err());
 }

@@ -1,4 +1,7 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use super::*;
+use crate::session::Session;
 
 fn samples(statement: &str) -> Vec<(String, String)> {
     parse_samples(&format!("<div id='task-statement'>{statement}</div>"))
@@ -86,7 +89,7 @@ fn contest_pages() {
     assert!(parse_tasks(&row("/contests/abc300/tasks/..")).is_err());
 }
 
-fn latest_submission(status: &str) -> Submission {
+fn submissions_page(status: &str) -> String {
     let row = |task: &str, status: &str| {
         format!(
             "<tr><td class='no-break'><time>2025-04-24 19:15:34+0900</time></td>\
@@ -99,9 +102,7 @@ fn latest_submission(status: &str) -> Submission {
         )
     };
     let rows = row("A - New", status) + &row("B - Old", JUDGED);
-    parse_latest_submission(&format!("<table><tbody>{rows}</tbody></table>"))
-        .unwrap()
-        .unwrap()
+    format!("<table><tbody>{rows}</tbody></table>")
 }
 
 const JUDGED: &str = "<td class='text-center'><span class='label label-success'>AC</span></td>\
@@ -125,7 +126,8 @@ fn verdicts() {
         (&waiting("2/7 WA"), false, false, "2/7 WA"),
         (&waiting("AC"), false, false, "AC"),
     ] {
-        let submission = latest_submission(status);
+        let page = submissions_page(status);
+        let submission = parse_latest_submission(&page).unwrap().unwrap();
         assert_eq!(submission.is_judged(), is_judged, "{expected}");
         assert_eq!(submission.is_accepted(), is_accepted, "{expected}");
         assert_eq!(
@@ -144,4 +146,84 @@ fn no_submissions() {
         parse_latest_submission(broken),
         Err(Error::MalformedSubmission("task"))
     ));
+}
+
+fn session() -> Session {
+    Session {
+        atcoder: Some("x".into()),
+        yukicoder: None,
+    }
+}
+
+#[test]
+fn downloads() {
+    let client = Client::fake(Session::default(), |url| {
+        let page = match url {
+            "https://atcoder.jp/contests/abc300" => "<title>ABC 300 - AtCoder</title>",
+            "https://atcoder.jp/contests/abc300/tasks" => {
+                "<div id='main-div'><table><tbody><tr><td><a href='/x/abc300_a'>A</a></td>\
+                 <td><a href='/x/abc300_a'>Choice</a></td></tr></tbody></table></div>"
+            }
+            "https://atcoder.jp/contests/empty/tasks" => "",
+            "https://atcoder.jp/contests/abc300/tasks/abc300_a" => {
+                "<div id='task-statement'><h3>Sample Input 1</h3><pre>1</pre>\
+                 <h3>Sample Output 1</h3><pre>2</pre></div>"
+            }
+            _ => return None,
+        };
+        Some(page.to_owned())
+    });
+    assert_eq!(contest(&client, "abc300").unwrap().title, "ABC 300");
+    assert!(matches!(
+        contest(&client, "../x"),
+        Err(Error::InvalidContest(_))
+    ));
+    assert_eq!(tasks(&client, "abc300").unwrap()[0].id, "abc300_a");
+    assert!(matches!(tasks(&client, "empty"), Err(Error::NoTasks(_))));
+    assert!(matches!(
+        tasks(&client, "../x"),
+        Err(Error::InvalidContest(_))
+    ));
+    let problem = Problem {
+        contest: "abc300".into(),
+        task: "abc300_a".into(),
+    };
+    let samples = problem.samples(&client).unwrap();
+    assert_eq!(
+        (&*samples[0].input, &*samples[0].output),
+        (&b"1\n"[..], &b"2\n"[..])
+    );
+}
+
+#[test]
+fn login_shows_the_page_to_submit() {
+    let is_logged_in = |page: Option<&'static str>| {
+        let client = Client::fake(session(), move |url| {
+            assert_eq!(url, "https://atcoder.jp/contests/abc001/submit");
+            page.map(str::to_owned)
+        });
+        is_logged_in(&client).unwrap()
+    };
+    assert!(is_logged_in(Some("")));
+    assert!(!is_logged_in(None));
+}
+
+#[test]
+fn gives_up_waiting() {
+    let waiting = submissions_page(
+        "<td colspan='3' class='waiting-judge'><span class='label'>WJ</span></td>",
+    );
+    let judged = submissions_page(JUDGED);
+    let is_first = AtomicBool::new(true);
+    let client = Client::fake(session(), move |_| {
+        let page = if is_first.swap(false, Ordering::SeqCst) {
+            &waiting
+        } else {
+            &judged
+        };
+        Some(page.clone())
+    });
+    let wait = || wait_for_verdict(&client, "abc300", Duration::ZERO);
+    assert!(matches!(wait(), Err(Error::TimedOut)));
+    assert!(wait().unwrap().is_accepted());
 }

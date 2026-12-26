@@ -71,3 +71,6 @@ pub(super) fn watch(
     println!("{submission}");
     Ok(submission.is_accepted())
 }
+
+#[cfg(test)]
+mod tests;

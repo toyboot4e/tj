@@ -41,7 +41,11 @@ fn urls() {
         "ftp://atcoder.jp/contests/abc300/tasks/abc300_a",
         "https://atcoder.jp/contests/abc300",
         "https://atcoder.jp/contests/abc300/tasks",
+        "https://atcoder.jp/contests/abc300/tasks/a.b",
+        "https://atcoder.jp/contests/a.b/tasks/abc300_a",
         "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp",
+        "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=",
+        "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=a.b",
         "https://onlinejudge.u-aizu.ac.jp/home",
         "https://yukicoder.me/problems/no/x",
         "https://yukicoder.me/contests/276",
@@ -51,6 +55,34 @@ fn urls() {
     ] {
         assert!(Problem::from_url(url).is_err(), "{url}");
     }
+}
+
+#[test]
+fn contest_urls_need_valid_ids() {
+    assert!(ContestId::parse("https://atcoder.jp/contests/abc300/tasks").is_ok());
+    assert!(ContestId::parse("https://atcoder.jp/contests/a.b").is_err());
+}
+
+#[test]
+fn cache_needs_checker_of_library_checker() {
+    let dir = tempfile::tempdir().unwrap();
+    let aoj = Problem::from_url("https://onlinejudge.u-aizu.ac.jp/problems/0423").unwrap();
+    let library_checker = Problem::from_url("https://judge.yosupo.jp/problem/aplusb").unwrap();
+    let is_cached = |problem| super::is_cached(dir.path(), problem);
+    assert!(!is_cached(&aoj) && !is_cached(&library_checker));
+    files::create_dir(&dir.path().join(TEST_DIR)).unwrap();
+    assert!(is_cached(&aoj) && !is_cached(&library_checker));
+    files::write(&dir.path().join(TEST_DIR).join(CHECKER), "").unwrap();
+    assert!(is_cached(&library_checker));
+}
+
+#[test]
+fn only_missing_directories_need_no_deletion() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a");
+    remove_dir_if_exists(&path).unwrap();
+    files::write(&path, "").unwrap();
+    assert!(remove_dir_if_exists(&path).is_err());
 }
 
 #[test]

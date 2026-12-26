@@ -1,4 +1,7 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use super::*;
+use crate::session::Session;
 
 fn problem(path: &str) -> Option<Problem> {
     Problem::from_path(&path.split('/').collect::<Vec<_>>())
@@ -54,13 +57,16 @@ fn api_errors() {
 }
 
 fn submission(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> Submission {
+    serde_json::from_str(&submission_json(id, index, verdict, testset)).unwrap()
+}
+
+fn submission_json(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> String {
     let verdict = verdict.map_or_else(String::new, |v| format!(r#""verdict": "{v}","#));
-    let body = format!(
+    format!(
         r#"{{"id": {id}, "contestId": 1900, "problem": {{"index": "{index}", "name": "Water"}},
             {verdict} "programmingLanguage": "C++20", "testset": "{testset}",
             "passedTestCount": 2, "timeConsumedMillis": 15, "memoryConsumedBytes": 2097152}}"#
-    );
-    serde_json::from_str(&body).unwrap()
+    )
 }
 
 #[test]
@@ -108,4 +114,37 @@ fn selects_new_submission_to_problem() {
     assert_eq!(id(None), Some(4));
     assert_eq!(id(Some((&problem, 2))), Some(3));
     assert_eq!(id(Some((&problem, 3))), None);
+}
+
+#[test]
+fn gives_up_waiting() {
+    let page = |id: u64, verdict: Option<&str>| {
+        let submission = submission_json(id, "A", verdict, "TESTS");
+        format!(r#"{{"status": "OK", "result": [{submission}]}}"#)
+    };
+    let client = |first: String| {
+        let accepted = page(3, Some("OK"));
+        let is_first = AtomicBool::new(true);
+        Client::fake(Session::default(), move |url| {
+            assert!(url.contains("/api/user.status?handle=me&"), "{url}");
+            let is_first = is_first.swap(false, Ordering::SeqCst);
+            Some(if is_first { &first } else { &accepted }.clone())
+        })
+    };
+    let problem = problem("contest/1900/problem/A").unwrap();
+    let newer_than = Some((&problem, 2));
+    for (first, newer_than) in [
+        (page(3, None), None),
+        (page(3, None), newer_than),
+        (page(2, Some("OK")), newer_than),
+    ] {
+        let client = client(first);
+        let wait = || wait_for_verdict(&client, "me", newer_than, Duration::ZERO);
+        assert!(matches!(wait(), Err(Error::TimedOut)));
+        assert_eq!(wait().unwrap().id, 3);
+    }
+
+    let client = client(r#"{"status": "OK", "result": []}"#.to_owned());
+    let outcome = wait_for_verdict(&client, "me", None, Duration::ZERO);
+    assert!(matches!(outcome, Err(Error::NoSubmissions(_))));
 }

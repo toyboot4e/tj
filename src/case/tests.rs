@@ -45,6 +45,18 @@ fn ignores_unrelated_files() {
 }
 
 #[test]
+fn ignores_backups_whatever_the_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let format = Format::new("%e/%s").unwrap();
+    for name in ["a", "#b", "c#", "d~", "#e#", ".f"] {
+        files::write(&dir.path().join("in").join(name), "").unwrap();
+    }
+    let found = format.find(dir.path()).unwrap();
+    let names: Vec<_> = found.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["#b", "a", "c#"]);
+}
+
+#[test]
 fn rejects_bad_formats_and_names() {
     for format in ["%s", "%e", "%s%s.%e", "a"] {
         assert!(Format::new(format).is_err(), "{format}");

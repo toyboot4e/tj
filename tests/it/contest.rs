@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::project::Project;
+use crate::project::{Project, stderr};
 
 const PROJECT: &str = r#"{"contest": {"id": "abc300", "title": "ABC 300", "url": "u"}, "tasks": [
     {"id": "abc300_a", "label": "A", "title": "Choice", "url": "ua", "directory": {"path": "a"}},
@@ -17,6 +17,70 @@ fn shows_current_contest() {
         .unwrap();
     assert_eq!(output.stdout, b"abc300_a\tA\tChoice\tua\n");
     project.fail(&["task"]);
+    let output = project
+        .command_in(&project.work().join("a/tests"), &["contest"])
+        .output()
+        .unwrap();
+    assert_eq!(output.stdout, b"abc300\tABC 300\tu\n");
+}
+
+/// Adds tasks of Codeforces, which needs no network.
+#[test]
+fn adds_tasks() {
+    let contest = r#"{"contest": {"id": "1900", "title": "Round",
+        "url": "https://codeforces.com/contest/1900"}, "tasks": [
+        {"id": "1900A", "label": "A", "title": "One",
+         "url": "https://codeforces.com/contest/1900/problem/A"}]}"#;
+    let create = || Project::new(&[("contest.acc.json", contest)]);
+    let add = |project: &Project, args: &[&str]| {
+        let output = project.run(&[&["add", "--choice", "all"], args].concat());
+        assert!(output.status.success(), "{}", stderr(&output));
+        stderr(&output)
+    };
+
+    let project = create();
+    let message = add(&project, &[]);
+    assert!(message.contains("run `tj listen`"), "{message}");
+    assert!(!message.contains("warning"), "{message}");
+    assert!(project.work().join("a").is_dir());
+    let saved = project.read("contest.acc.json");
+    assert!(saved.contains(r#""testdir": "tests""#), "{saved}");
+
+    let project = create();
+    let message = add(&project, &["--no-tests"]);
+    assert!(!message.contains("run `tj listen`"), "{message}");
+    assert!(!project.read("contest.acc.json").contains(r#""tests""#));
+
+    let project = create();
+    project.write("a/x", "");
+    let message = project.fail(&["add", "--choice", "all"]);
+    assert!(message.contains("already exists"), "{message}");
+    add(&project, &["--force"]);
+
+    Project::new(&[]).fail(&["add"]);
+}
+
+#[test]
+fn chooses_template() {
+    let project = Project::new(&[("contest.acc.json", PROJECT)]);
+    let add = ["add", "--choice", "none"];
+    project.succeed(&add);
+    project.fail(&[&add[..], &["--template", "missing"]].concat());
+    project.write("../home/.config/tj/config.toml", "template = 'missing'\n");
+    project.fail(&add);
+    project.succeed(&[&add[..], &["--no-template"]].concat());
+    project.succeed(&[&add[..], &["--template", ""]].concat());
+}
+
+#[test]
+fn reports_broken_files_of_user() {
+    let project = Project::new(&[("contest.acc.json", PROJECT)]);
+    project.write("../home/.config/tj/config.toml", "unknown = 1\n");
+    let message = project.fail(&["add", "--choice", "none"]);
+    assert!(message.contains("failed to parse"), "{message}");
+    project.write("../home/.local/share/tj/session.json", "{");
+    let message = project.fail(&["contest"]);
+    assert!(message.contains("failed to parse"), "{message}");
 }
 
 #[test]
@@ -35,6 +99,8 @@ fn shows_urls_offline() {
         "https://codeforces.com/contest/1900/problem/A\n"
     );
     project.fail(&["url", "../x"]);
+    project.fail(&["url", "abc300", "../x"]);
+    project.fail(&["format", "{ContestID}", "../x"]);
 }
 
 #[test]

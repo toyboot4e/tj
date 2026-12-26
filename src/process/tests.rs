@@ -116,3 +116,11 @@ fn runs_shell() {
     let words = String::from_utf8(output.stdout).unwrap();
     assert_eq!(words.replace('"', "").split_whitespace().count(), 3);
 }
+
+#[test]
+fn failures_are_errors() {
+    assert_eq!(output(&stub("write a")).unwrap(), "a");
+    assert!(output(&stub("exit 1")).is_err());
+    assert!(run(&stub("exit 1")).is_err());
+    assert!(run_logged(&stub("exit 1"), &|_| {}).is_err());
+}

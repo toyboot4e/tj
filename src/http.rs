@@ -81,6 +81,32 @@ impl Client {
         }
     }
 
+    /// Creates a client that never accesses the network. `respond` returns the page at a URL, or
+    /// `None` for an error status.
+    #[cfg(test)]
+    pub(crate) fn fake(
+        session: Session,
+        respond: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        let answer = move |request: Request<ureq::SendBody<'_>>,
+                           _: ureq::middleware::MiddlewareNext<'_>| {
+            let page = respond(&request.uri().to_string());
+            let status = if page.is_some() { 200 } else { 404 };
+            let body = ureq::Body::builder().data(page.unwrap_or_default());
+            Ok(ureq::http::Response::builder().status(status).body(body)?)
+        };
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .middleware(answer)
+            .build()
+            .into();
+        Self {
+            agent,
+            session,
+            limiter: Limiter::new(|_| Duration::ZERO),
+        }
+    }
+
     #[must_use]
     pub const fn session(&self) -> &Session {
         &self.session

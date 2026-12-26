@@ -80,6 +80,7 @@ fn reports() {
     for word in ["WA a", "question", "wrong", "right"] {
         assert!(report.contains(word), "{report}");
     }
+    assert!(report.contains("expected:\nright"), "{report}");
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert!(report.contains("-right\n+wrong"), "{report}");
@@ -91,6 +92,20 @@ fn reports() {
     let (status, report) = verdict(&runner, "question\n", None);
     assert_eq!(status, Verdict::Accepted);
     assert!(report.contains("output:\nwrong"), "{report}");
+}
+
+#[test]
+fn shows_long_texts_in_full_only_if_asked() {
+    let input = "x".repeat(LINE_LENGTH + 1);
+    for (display, is_full) in [(Display::Summary, false), (Display::All, true)] {
+        let runner = Runner {
+            command: stub("print wrong"),
+            display,
+            ..Runner::default()
+        };
+        let (_, report) = verdict(&runner, &input, Some("right\n"));
+        assert_eq!(report.contains(&input), is_full, "{report}");
+    }
 }
 
 #[test]

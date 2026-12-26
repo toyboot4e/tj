@@ -45,6 +45,8 @@ fn ignore_by_compiler() {
     assert!(ignored("clang++", "IGNORE_IF_CLANG"));
     assert!(!ignored("clang++", "IGNORE_IF_GCC"));
     assert!(ignored("clang++", "IGNORE"));
+    assert!(!ignored("c++", "IGNORE_IF_GCC"));
+    assert!(!ignored("c++", "IGNORE_IF_CLANG"));
 }
 
 fn detect(config: &str, path: &str) -> Result<Language, Error> {
@@ -83,6 +85,52 @@ fn detects_languages() {
         ("[languages.py]\nlist_attributes = 'x'", "a.test.py"),
     ] {
         assert!(detect(config, path).is_err(), "{config} {path}");
+    }
+}
+
+#[test]
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "placeholders of command templates"
+)]
+fn default_commands() {
+    for (path, expected) in [
+        ("a.test.go", "go run {path}"),
+        ("a.test.hs", "runghc {path}"),
+        ("a.test.rb", "ruby {path}"),
+        ("a.test.ruby", "ruby {path}"),
+    ] {
+        assert!(
+            matches!(detect("", path), Ok(Language::Templates { execute, .. }) if execute == expected),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn settings_tell_languages_apart() {
+    let settings = |config: &str, path: &str| detect(config, path).unwrap().settings();
+    let cpp = |flag: &str| {
+        let config = format!("[[languages.cpp.environments]]\nCXX = 'x'\nCXXFLAGS = ['{flag}']");
+        settings(&config, "a.test.cpp")
+    };
+    assert!(cpp("-O1").contains("-O1"));
+    assert_ne!(cpp("-O1"), cpp("-O2"));
+    assert_ne!(settings("", "a.test.py"), settings("", "a.test.rb"));
+    assert_ne!(settings("", "a.test.rs"), settings("", "a_test.java"));
+}
+
+#[test]
+fn related_extensions() {
+    for (a, b, expected) in [
+        ("cpp", "hpp", true),
+        ("rb", "ruby", true),
+        ("xyz", "xyz", true),
+        ("cpp", "py", false),
+        ("xyz", "cpp", false),
+    ] {
+        assert_eq!(rules::is_same_language(a, b), expected, "{a} {b}");
+        assert_eq!(rules::is_same_language(b, a), expected, "{b} {a}");
     }
 }
 
@@ -146,6 +194,9 @@ fn java_classes() {
     let (compile, execute) = commands("", "a/b/C_test.java").remove(0);
     assert_eq!(compile[..3], ["javac", "-d", "temp"]);
     assert_eq!(execute.last().unwrap(), "a.b.C_test");
+    let class_path: Vec<_> = env::split_paths(&execute[2]).collect();
+    assert_eq!(class_path[0], Path::new("temp"));
+    assert!(class_path.iter().all(|path| !path.as_os_str().is_empty()));
     let (compile, execute) = commands("", "a.test.java").remove(0);
     assert_eq!(compile, Vec::<String>::new());
     assert_eq!(execute.len(), 2);
@@ -204,4 +255,34 @@ fn make_rules() {
     let expected = ["a.test.cpp", r"C:\lib\b.hpp", "C:/c.hpp"];
     assert_eq!(parse_make_rule(rule).unwrap(), expected.map(PathBuf::from));
     assert!(parse_make_rule("").is_err());
+}
+
+#[test]
+fn cargo_dependencies() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        "Cargo.toml",
+        "Cargo.lock",
+        "README.md",
+        "src/main.rs",
+        "src/a.txt",
+    ] {
+        files::write(&dir.path().join(name), "").unwrap();
+    }
+    let target = Target {
+        attributes: Attributes::new(),
+        builder: Builder::Cargo(CargoTarget {
+            manifest: String::new(),
+            option: "--bin",
+            name: String::new(),
+            executable: String::new(),
+        }),
+        list_dependencies: None,
+    };
+    let mut found = target
+        .dependencies(Path::new("src/main.rs"), dir.path())
+        .unwrap();
+    found.sort();
+    let expected = ["Cargo.lock", "Cargo.toml", "src/main.rs"];
+    assert_eq!(found, expected.map(|name| dir.path().join(name)));
 }

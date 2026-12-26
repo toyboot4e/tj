@@ -32,3 +32,11 @@ fn try_map_stops_after_a_failure() {
 fn zero_slots_do_not_block() {
     assert_eq!(Slots::new(0).run(|| 1), 1);
 }
+
+#[test]
+fn default_jobs_follow_cpus() {
+    let cpus = thread::available_parallelism().unwrap().get();
+    let jobs = default_jobs();
+    assert!((1..=8).contains(&jobs));
+    assert_eq!(jobs == 1, cpus == 1);
+}

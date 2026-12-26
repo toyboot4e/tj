@@ -149,6 +149,17 @@ fn config_file_is_optional_unless_given() {
 }
 
 #[test]
+fn ignores_cache_in_git() {
+    let project = Project::new(&[]);
+    let path = ".verify-helper/.gitignore";
+    project.succeed(&["verify"]);
+    assert_eq!(project.read(path), ".gitignore\ncache/\n");
+    project.write(path, "mine\n");
+    project.succeed(&["verify"]);
+    assert_eq!(project.read(path), "mine\n");
+}
+
+#[test]
 fn files_run_in_parallel_without_mixing_output() {
     let names: Vec<_> = (0..8).map(|i| format!("{i}.test.steps")).collect();
     let sources: Vec<_> = (0..8).map(|i| solution(2 + i % 2)).collect();
@@ -196,6 +207,12 @@ fn skips_unchanged_files() {
     expect(
         &[],
         "0 verified, 1 failed, 0 ignored, 0 not run, 1 unchanged",
+    );
+    assert!(
+        project
+            .work()
+            .join(".verify-helper/cache/verified")
+            .is_dir()
     );
     project.write("README", "changed");
     expect(

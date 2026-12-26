@@ -48,6 +48,11 @@ fn hands_code_over_to_browser() {
         "https://codeforces.com/contest/1900/submit?submittedProblemIndex=A"
     );
 
+    let settings = "codeforces_handle = 'me'\n";
+    project.write("../home/.config/tj/config.toml", settings);
+    let args = ["main.cpp", "-u", url, "--no-watch"];
+    assert!(submit(&project, &args).status.success());
+
     let url = "https://judge.yosupo.jp/problem/aplusb";
     assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
     assert_eq!(read("opened"), url);
@@ -66,5 +71,11 @@ fn refuses_without_code_or_credentials() {
         assert!(!output.status.success());
         assert!(stderr(&output).contains(message), "{}", stderr(&output));
     }
+    let output = project
+        .command_in(&project.work(), &["submit", "a/main.cpp", "-u", url, "-y"])
+        .env("YUKICODER_TOKEN", "")
+        .output()
+        .unwrap();
+    assert!(stderr(&output).contains("login yukicoder"));
     assert!(!project.path("home/opened").exists());
 }

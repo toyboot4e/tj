@@ -31,6 +31,15 @@ fn records_expire() {
 }
 
 #[test]
+fn failure_to_forget_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let records = Records::new(dir.path().into());
+    let path = Path::new("a");
+    fs::create_dir(records.location(path)).unwrap();
+    assert!(records.remove(path).is_err());
+}
+
+#[test]
 fn leading_dot_does_not_matter() {
     let records = Records::new("x".into());
     assert_eq!(

@@ -164,8 +164,12 @@ fn receives_samples_of_current_contest() {
 #[test]
 fn codeforces_needs_browser() {
     let url = "https://codeforces.com/contest/1900/problem/A";
-    let stderr = Project::new(&[]).fail(&["download", url]);
+    let project = Project::new(&[("test/unrelated", "")]);
+    let stderr = project.fail(&["download", url]);
     assert!(stderr.contains("use `tj listen`"), "{stderr}");
+    project.write("test/a.in", "");
+    let stderr = project.fail(&["download", url]);
+    assert!(stderr.contains("already has test cases"), "{stderr}");
     let stderr = Project::new(&[]).fail(&["new", "https://codeforces.com/gym/100001"]);
     assert!(stderr.contains("use `tj listen`"), "{stderr}");
 }

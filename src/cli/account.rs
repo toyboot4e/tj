@@ -124,3 +124,6 @@ fn read_secret(prompt: &str) -> Result<String, Error> {
     }
     Ok(secret.to_owned())
 }
+
+#[cfg(test)]
+mod tests;
