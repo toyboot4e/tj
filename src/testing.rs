@@ -10,7 +10,7 @@ pub(crate) fn stub(steps: &str) -> Vec<String> {
         .ancestors()
         .map(|dir| dir.join(&name))
         .find(|path| path.is_file())
-        .expect("run `cargo test` without choosing targets, to build examples");
+        .expect("run `cargo build --examples` first");
     let mut argv = vec![stub.display().to_string()];
     argv.extend(steps.split_whitespace().map(str::to_owned));
     argv

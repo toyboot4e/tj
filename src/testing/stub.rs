@@ -17,10 +17,13 @@ use anyhow::{Context, Result, bail};
 fn main() -> Result<ExitCode> {
     let executable = env::current_exe()?;
     let mut steps: VecDeque<_> = env::args().skip(1).collect();
-    // Copies of this program under these names replace the clipboard and the browser.
+    // Copies of this program under these names replace the clipboard and other programs.
     match executable.file_stem().and_then(|name| name.to_str()) {
         Some("pbcopy") => steps.push_front("save-stdin".into()),
         Some("browser") => steps.push_front("save-url".into()),
+        // This is `a.out` or `a.exe`.
+        Some("a") => steps.extend(["multiply".into(), "2".into()]),
+        Some("checker") => steps = ["exit".into(), "0".into()].into(),
         _ => {}
     }
 

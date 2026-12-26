@@ -219,7 +219,7 @@ Not included:
 
 ## Development
 
-`nix develop` provides the tools. With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once to load them whenever you enter the directory. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, and `just mutants` looks for untested code.
+`nix develop` provides the tools. With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once to load them whenever you enter the directory. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, `just test-system` needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard, and `just mutants` looks for untested code.
 
 On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just check` come from Nix, so run them in WSL.
 

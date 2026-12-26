@@ -1,6 +1,6 @@
 use std::{env::consts::EXE_SUFFIX, fs, process::Output};
 
-use crate::project::{Project, stderr, stub};
+use crate::project::{Project, stderr};
 
 const PROJECT: &str = r#"{"contest": {"id": "abc300", "title": "ABC 300", "url": "u"}, "tasks": [
     {"id": "abc300_a", "label": "A", "title": "Choice",
@@ -13,9 +13,8 @@ fn project() -> Project {
         ("a/main.cpp", "int main() {}\n"),
         ("a/empty.cpp", ""),
     ]);
-    fs::create_dir(project.path("bin")).unwrap();
     for name in ["pbcopy", "browser"] {
-        fs::copy(stub(), project.path(&format!("bin/{name}{EXE_SUFFIX}"))).unwrap();
+        project.copy_stub(&format!("bin/{name}{EXE_SUFFIX}"));
     }
     project
 }

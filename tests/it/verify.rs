@@ -6,15 +6,12 @@ compile = "stub copy {path} {tempdir}/solution"
 execute = "stub run {tempdir}/solution"
 "#;
 const URL: &str = "https://onlinejudge.u-aizu.ac.jp/problems/TEST";
-/// The SHA-256 of `URL`.
-const CACHE: &str = "75fa9e6e7849c512fa774a71cd0a886462601874daade8d4bcceaf5ceb66f766";
 
 /// Creates a project whose cached problem asks for the input doubled.
 fn project(files: &[(&str, &str)]) -> Project {
     let project = Project::new(files);
     project.write(".verify-helper/config.toml", CONFIG);
-    project.write(&format!(".verify-helper/cache/{CACHE}/test/a.in"), "21\n");
-    project.write(&format!(".verify-helper/cache/{CACHE}/test/a.out"), "42\n");
+    assert_eq!(project.cache_problem(), URL);
     project
 }
 
@@ -226,4 +223,40 @@ fn skips_unchanged_files() {
     expect(&["a.test.steps"], "1 unchanged");
     project.write("README", "changed again");
     expect(&["a.test.steps"], "1 verified");
+}
+
+/// Uses every default compiler with the default options, which make the stack large.
+#[test]
+fn deep_recursion() {
+    let source = "// verification-helper: STANDALONE
+#include <cstdio>
+int depth(int n) {
+    volatile char frame[1000];
+    frame[n % 1000] = 1;
+    return n == 0 ? 0 : depth(n - 1) + frame[n % 1000];
+}
+int main() { return std::printf(\"%d\", depth(100000)) == 6 ? 0 : 1; }
+";
+    Project::new(&[("a.test.cpp", source)]).succeed(&["verify"]);
+}
+
+#[test]
+fn cargo_binaries() {
+    let project = Project::new(&[(
+        "Cargo.toml",
+        "[package]\nname = 'solutions'\nedition = '2024'\n",
+    )]);
+    let url = project.cache_problem();
+    let source = format!(
+        "// verification-helper: PROBLEM {url}
+fn main() {{
+    let line = std::io::read_to_string(std::io::stdin()).unwrap();
+    println!(\"{{}}\", line.trim().parse::<u32>().unwrap() * 2);
+}}
+"
+    );
+    project.write("src/bin/ok.rs", &source);
+    project.write("examples/wrong.rs", &source.replace("* 2", "* 3"));
+    let stderr = project.fail(&["verify"]);
+    assert!(stderr.contains("1 verified, 1 failed"), "{stderr}");
 }

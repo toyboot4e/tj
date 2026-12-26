@@ -13,7 +13,9 @@ fix:
 # Run unit, integration and doc tests
 test: test-unit test-doc
 
+# `--all-targets` alone builds examples only as tests, without the program that tests run
 test-unit:
+    cargo build --examples
     cargo test --all-targets
 
 # `--all-targets` leaves doctests out
@@ -22,7 +24,11 @@ test-doc:
 
 # Run the tests that access the judges
 test-live:
-    cargo test -- --ignored
+    cargo test live:: -- --ignored
+
+# Run the tests that need more languages, the clipboard or GitHub
+test-system:
+    cargo test system:: -- --ignored
 
 # Look for code that no test checks
 mutants *args:

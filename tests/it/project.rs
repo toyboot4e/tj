@@ -49,10 +49,7 @@ impl Project {
         command
             .args(args)
             .current_dir(dir)
-            .env(
-                "PATH",
-                path_with(&[self.path("bin"), stub().parent().unwrap().into()]),
-            )
+            .env("PATH", path_with(&self.programs()))
             .env("HOME", self.path("home"))
             .env("USERPROFILE", self.path("home"))
             .env_remove("XDG_CONFIG_HOME")
@@ -61,6 +58,33 @@ impl Project {
             .env_remove("YUKICODER_TOKEN")
             .stdin(Stdio::null());
         command
+    }
+
+    /// Directories of programs that commands can use.
+    fn programs(&self) -> Vec<PathBuf> {
+        let mut dirs = vec![self.path("bin"), stub().parent().unwrap().into()];
+        // The `cargo` of rustup doesn't work with another home directory, but the real one does.
+        if let Some(cargo) = env::var_os("CARGO") {
+            dirs.extend(Path::new(&cargo).parent().map(Path::to_owned));
+        }
+        dirs
+    }
+
+    /// Puts the test cases of a problem that asks for the input doubled in the cache.
+    pub(super) fn cache_problem(&self) -> &'static str {
+        // The SHA-256 of the URL.
+        const CACHE: &str = "75fa9e6e7849c512fa774a71cd0a886462601874daade8d4bcceaf5ceb66f766";
+        let test = format!(".verify-helper/cache/{CACHE}/test");
+        self.write(&format!("{test}/a.in"), "21\n");
+        self.write(&format!("{test}/a.out"), "42\n");
+        "https://onlinejudge.u-aizu.ac.jp/problems/TEST"
+    }
+
+    /// Copies the stub, which acts by its name.
+    pub(super) fn copy_stub(&self, path: &str) {
+        let path = self.path(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::copy(stub(), path).unwrap();
     }
 
     pub(super) fn run(&self, args: &[&str]) -> Output {
@@ -83,15 +107,12 @@ impl Project {
 }
 
 /// Finds the program of `src/testing/stub.rs`, which stands in for solutions and other programs.
-pub(super) fn stub() -> PathBuf {
+fn stub() -> PathBuf {
     let tj = Path::new(env!("CARGO_BIN_EXE_tj"));
     let stub = tj
         .with_file_name("examples")
         .join(format!("stub{EXE_SUFFIX}"));
-    assert!(
-        stub.is_file(),
-        "run `cargo test` without choosing targets, to build examples"
-    );
+    assert!(stub.is_file(), "run `cargo build --examples` first");
     stub
 }
 

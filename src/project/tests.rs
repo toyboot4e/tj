@@ -42,6 +42,19 @@ fn placeholders() {
 }
 
 #[test]
+fn names_fit_file_system() {
+    let mut contest = contest();
+    contest.title = r"a/b\c:d?".into();
+    let expected = if cfg!(windows) {
+        "a_b_c_d_"
+    } else {
+        "a_b_c:d?"
+    };
+    let name = format_name("{ContestTitle}", &contest, None).unwrap();
+    assert_eq!(name, expected);
+}
+
+#[test]
 fn letters() {
     for (index, expected) in [(0, "A"), (25, "Z"), (26, "AA"), (701, "ZZ"), (702, "AAA")] {
         assert_eq!(alphabet(index), expected);

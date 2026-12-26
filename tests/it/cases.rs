@@ -2,7 +2,9 @@ use std::{
     env::consts::EXE_SUFFIX,
     io::{BufRead as _, BufReader, Read as _, Write as _},
     net::TcpStream,
-    process::Stdio,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
 
 use crate::project::Project;
@@ -173,4 +175,49 @@ fn atcoder_has_no_system_cases() {
     let url = "https://atcoder.jp/contests/abc300/tasks/abc300_a";
     let stderr = Project::new(&[]).fail(&["download", "--system", url]);
     assert!(stderr.contains("no longer publishes"), "{stderr}");
+}
+
+#[test]
+fn runs_what_compilers_create_by_default() {
+    let project = project();
+    project.copy_stub(if cfg!(windows) {
+        "work/a.exe"
+    } else {
+        "work/a.out"
+    });
+    project.succeed(&["test"]);
+}
+
+#[test]
+fn uses_downloaded_checker() {
+    let project = project();
+    project.fail(&["test", "-c", "stub print x"]);
+    project.copy_stub(&format!("work/test/checker{EXE_SUFFIX}"));
+    project.succeed(&["test", "-c", "stub print x"]);
+}
+
+#[test]
+fn stops_programs_when_interrupted() {
+    let project = project();
+    let steps = "stub copy test/a.in started sleep 2 copy test/a.in leaked";
+    let mut tj = project
+        .command_in(&project.work(), &["test", "-c", steps, "a"])
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while !project.path("work/started").exists() {
+        assert!(start.elapsed() < Duration::from_secs(30));
+        thread::sleep(Duration::from_millis(10));
+    }
+    if cfg!(windows) {
+        // There is no safe way to send Ctrl-C, but any end of the process closes its jobs.
+        tj.kill().unwrap();
+    } else {
+        let kill = format!("kill -INT {}", tj.id());
+        let status = Command::new("sh").args(["-c", &kill]).status().unwrap();
+        assert!(status.success());
+    }
+    assert!(!tj.wait().unwrap().success());
+    thread::sleep(Duration::from_secs(3));
+    assert!(!project.path("work/leaked").exists());
 }

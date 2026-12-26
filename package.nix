@@ -36,6 +36,9 @@ rustPlatform.buildRustPackage {
   # The tests listen on localhost.
   __darwinAllowLocalNetworking = true;
 
+  # `tj` doesn't find binaries of Cargo when `build.target` is configured, as it is here.
+  checkFlags = [ "--skip=verify::cargo_binaries" ];
+
   postInstall = ''
     wrapProgram $out/bin/tj \
       --suffix PATH : ${lib.makeBinPath [ git ]}
