@@ -37,6 +37,6 @@ test:
     bunx tsc
     bun test
 
-# Show the page at http://127.0.0.1:8000
-serve:
+# Build the page and show it at http://127.0.0.1:8000
+serve: build
     bun serve.ts

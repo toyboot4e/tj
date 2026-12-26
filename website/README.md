@@ -4,7 +4,7 @@
 
 ```sh
 just        # builds dist and tests it
-just serve
+just serve  # builds dist and shows it
 ```
 
 The shell of the repository, which nix-direnv loads here too, is enough. `just` takes Rust for WASI and resvg from `flake.nix` by itself.
