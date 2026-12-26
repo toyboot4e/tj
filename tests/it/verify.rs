@@ -93,6 +93,8 @@ fn cplusplus_macros() {
         "[[languages.cpp.environments]]\nCXX = 'c++'\nCXXFLAGS = ['-std=c++17']\n",
     );
     project.succeed(&["verify", "a.test.cpp"]);
+    let output = project.run(&["verify", "a.test.cpp"]);
+    assert!(crate::project::stderr(&output).contains("1 unchanged"));
     project.write("lib/double.hpp", "int twice(int x) { return x * 3; }\n");
     project.fail(&["verify", "a.test.cpp"]);
 }
@@ -165,5 +167,57 @@ fn files_run_in_parallel_without_mixing_output() {
         assert!(block.contains(&format!("$ cp {i}.test.sh")), "{stderr}");
     }
     let cache = project.work().join(".verify-helper/cache");
-    assert_eq!(std::fs::read_dir(cache).unwrap().count(), 1);
+    let is_build = |entry: std::io::Result<std::fs::DirEntry>| {
+        let name = entry.unwrap().file_name();
+        name.to_string_lossy().starts_with("build-")
+    };
+    assert!(!std::fs::read_dir(cache).unwrap().any(is_build));
+}
+
+#[test]
+fn skips_unchanged_files() {
+    let project = project(&[
+        ("a.test.sh", &solution(2)),
+        ("wrong.test.sh", &solution(3)),
+        ("README", ""),
+    ]);
+    let expect = |args: &[&str], expected: &str| {
+        let output = project.run(&[&["verify"], args].concat());
+        let stderr = crate::project::stderr(&output);
+        assert!(stderr.contains(expected), "{expected}: {stderr}");
+    };
+    expect(
+        &[],
+        "1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged",
+    );
+    expect(
+        &[],
+        "0 verified, 1 failed, 0 ignored, 0 not run, 1 unchanged",
+    );
+    project.write("README", "changed");
+    expect(
+        &["./a.test.sh"],
+        "0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged",
+    );
+    expect(&["a.test.sh", "--force"], "1 verified, 0 failed");
+    expect(&["a.test.sh", "--tle", "50"], "1 verified, 0 failed");
+    // Any file of the language may be a dependency.
+    project.write("library.sh", "");
+    project.write("wrong.test.sh", &solution(2));
+    expect(
+        &[],
+        "2 verified, 0 failed, 0 ignored, 0 not run, 0 unchanged",
+    );
+    expect(
+        &[],
+        "0 verified, 0 failed, 0 ignored, 0 not run, 2 unchanged",
+    );
+
+    let config = format!("{CONFIG}list_dependencies = 'echo README'\n");
+    project.write(".verify-helper/config.toml", &config);
+    expect(&["a.test.sh", "--force"], "1 verified");
+    project.write("library.sh", "changed");
+    expect(&["a.test.sh"], "1 unchanged");
+    project.write("README", "changed again");
+    expect(&["a.test.sh"], "1 verified");
 }

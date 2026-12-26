@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{
     attributes::{self, Attributes},
     config::{Config, LanguageConfig},
-    process,
+    files, process,
 };
 
 const CPP_EXTENSIONS: [&str; 4] = ["cpp", "hpp", "cc", "h"];
@@ -39,6 +39,7 @@ pub enum Language {
     Templates {
         compile: Option<String>,
         execute: String,
+        list_dependencies: Option<String>,
     },
 }
 
@@ -60,6 +61,7 @@ enum Builder<'a> {
     Templates {
         compile: Option<&'a str>,
         execute: &'a str,
+        list_dependencies: Option<&'a str>,
     },
 }
 
@@ -126,7 +128,28 @@ impl Language {
                 .execute
                 .or_else(|| default_execute.map(str::to_owned))
                 .with_context(|| format!("languages.{ext}.execute is not specified"))?,
+            list_dependencies: language.list_dependencies,
         })
+    }
+
+    /// Describes how to build and run files, to tell when it changes.
+    #[must_use]
+    pub fn settings(&self) -> String {
+        match self {
+            Self::Cpp(compilers) => compilers
+                .iter()
+                .map(|compiler| {
+                    // The resolved path changes with the version on some systems, such as Nix.
+                    let path = process::which(&compiler.cxx).and_then(|p| p.canonicalize().ok());
+                    format!("{} {path:?} {:?}", compiler.cxx, compiler.flags)
+                })
+                .collect::<Vec<_>>()
+                .join("; "),
+            Self::Cargo => "cargo".to_owned(),
+            Self::Templates {
+                compile, execute, ..
+            } => format!("{compile:?} {execute}"),
+        }
     }
 
     /// Lists the targets of the file except for ignored ones.
@@ -140,11 +163,16 @@ impl Language {
                 attributes: comments,
                 builder: Builder::Cargo(CargoTarget::find(path)?),
             }],
-            Self::Templates { compile, execute } => vec![Target {
+            Self::Templates {
+                compile,
+                execute,
+                list_dependencies,
+            } => vec![Target {
                 attributes: comments,
                 builder: Builder::Templates {
                     compile: compile.as_deref(),
                     execute,
+                    list_dependencies: list_dependencies.as_deref(),
                 },
             }],
             Self::Cpp(compilers) => compilers
@@ -197,6 +225,31 @@ impl Target<'_> {
             Builder::Cpp(_) => Ok(vec![executable(tempdir)]),
             Builder::Cargo(target) => Ok(vec![target.executable.clone()]),
             Builder::Templates { execute, .. } => expand(execute, path, basedir, tempdir),
+        }
+    }
+
+    /// Lists files that affect the result, other than the file itself.
+    pub fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>> {
+        let list = |filter: &dyn Fn(&Path) -> bool| {
+            let files = files::list(basedir, filter)?;
+            Ok(files.iter().map(|file| basedir.join(file)).collect())
+        };
+        match &self.builder {
+            Builder::Cpp(compiler) => compiler.dependencies(path, basedir),
+            Builder::Cargo(_) => list(&|file| {
+                extension(file) == Some("rs")
+                    || file.ends_with("Cargo.toml")
+                    || file.ends_with("Cargo.lock")
+            }),
+            Builder::Templates {
+                list_dependencies: Some(template),
+                ..
+            } => {
+                let output = process::output(&expand(template, path, basedir, Path::new(""))?)?;
+                Ok(output.lines().map(PathBuf::from).collect())
+            }
+            // We don't know what the file imports, so any file of the language may matter.
+            Builder::Templates { .. } => list(&|file| extension(file) == extension(path)),
         }
     }
 
@@ -309,6 +362,17 @@ impl Compiler {
         Ok(attributes::from_macros(&process::output(&argv)?))
     }
 
+    fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>> {
+        let mut argv = self.base_command(basedir);
+        argv.extend(["-MM".into(), display(path)]);
+        let mut files = parse_make_rule(&process::output(&argv)?)?;
+        // The compiler may be a script in the repository.
+        if self.cxx.contains('/') && Path::new(&self.cxx).is_relative() {
+            files.push(PathBuf::from(&self.cxx));
+        }
+        Ok(files)
+    }
+
     fn name(&self) -> &str {
         Path::new(&self.cxx)
             .file_name()
@@ -323,6 +387,35 @@ impl Compiler {
     fn is_gcc(&self) -> bool {
         !self.is_clang() && self.name().contains("g++")
     }
+}
+
+/// Lists the prerequisites of a rule that a compiler prints with `-MM`.
+fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>> {
+    let (_, files) = rule
+        .split_once(": ")
+        .context("the compiler printed no dependencies")?;
+    let mut found = vec![];
+    let mut file = String::new();
+    let mut chars = files.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some('\n' | '\r')) => {}
+            ('\\', Some(&next @ (' ' | '#'))) | ('$', Some(&next @ '$')) => {
+                file.push(next);
+                chars.next();
+            }
+            (' ' | '\n' | '\r', _) => {
+                if !file.is_empty() {
+                    found.push(PathBuf::from(std::mem::take(&mut file)));
+                }
+            }
+            _ => file.push(c),
+        }
+    }
+    if !file.is_empty() {
+        found.push(PathBuf::from(file));
+    }
+    Ok(found)
 }
 
 fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {

@@ -106,7 +106,25 @@ tj verify a.test.cpp          # chosen files
 tj verify -j 4                # up to 4 programs at the same time
 ```
 
-Every run tests every file: dependencies are not tracked, so nothing is skipped as already verified. Documents are not generated either. Test cases are cached in `.verify-helper/cache`. AtCoder problems are tested only with samples.
+Files that passed are skipped until they, their dependencies, the compiler options or `--tle` change. `--force` tests them anyway. The compiler tells the dependencies of C++ files. For other languages, every file of the same language counts as a dependency, unless `list_dependencies` is configured. Data files and new versions of compilers may go unnoticed.
+
+Documents are not generated. Test cases and records of what passed are in `.verify-helper/cache`, so keep that directory between runs on CI. AtCoder problems are tested only with samples.
+
+### Speed
+
+Verifying seven files of [maspypy/library](https://github.com/maspypy/library) (130 test cases, already downloaded):
+
+| | `oj-verify` | `tj verify` |
+|---|---|---|
+| `-j 1` | 18.1 s | 14.8 s |
+| `-j 4` | 12.8 s | 4.9 s |
+| Nothing changed | 0.3 s | under 0.1 s |
+
+Medians of three runs on an Apple silicon Mac with 10 cores. The programs were built for x86-64 and ran under Rosetta, and the library was patched slightly to build there, so expect other numbers elsewhere.
+
+- `-j` runs files in parallel, not only the test cases of one file.
+- Everything runs in one process. `oj-verify` starts `oj` for every file, and the test case generator of Library Checker too, even if the cases are cached.
+- To find unchanged files, `tj` compares hashes of their content. `oj-verify` runs the compiler to list the dependencies again.
 
 | Attribute                          | Meaning                                                             |
 |------------------------------------|---------------------------------------------------------------------|
@@ -134,6 +152,7 @@ CXXFLAGS = ["-std=c++20", "-O2"]
 [languages.d]
 compile = "dmd -of={tempdir}/a.out {path}"
 execute = "{tempdir}/a.out"
+list_dependencies = "./list-dependencies.sh {path}"  # optional, prints a path per line
 ```
 
 Commands can use `{path}`, `{basedir}` and `{tempdir}`.
@@ -144,7 +163,6 @@ Not included:
 
 - Bundling (`oj-bundle`)
 - Generating documents (`oj-verify docs`)
-- Tracking dependencies, to skip files that are already verified
 - C# scripts (`.csx`)
 - System test cases of AtCoder, which are no longer published
 - Windows

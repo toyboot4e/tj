@@ -27,6 +27,10 @@ pub(super) struct Verify {
     #[arg(long, value_parser = parse_seconds)]
     timeout: Option<Duration>,
 
+    /// Verify files even if nothing has changed since they passed
+    #[arg(short, long)]
+    force: bool,
+
     /// Time limit per test case in seconds
     #[arg(long, value_parser = parse_seconds, default_value = "60")]
     tle: Duration,
@@ -45,6 +49,7 @@ impl Verify {
             tle: self.tle,
             jobs: self.jobs,
             timeout: self.timeout,
+            force: self.force,
         };
         let summary = verify::run(&config, client, paths, options)?;
         summary.show();

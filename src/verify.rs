@@ -1,7 +1,7 @@
 use std::{
     env,
     error::Error,
-    fs, io,
+    io,
     path::{Path, PathBuf},
     process::Stdio,
     str::FromStr,
@@ -16,11 +16,13 @@ use crate::{
     case::{DEFAULT_FORMAT, Format},
     compare::Comparator,
     config::Config,
+    files,
     http::Client,
     judge::{self, Cache, Problem},
     language::{Language, Target},
     parallel::{self, Slots},
     process,
+    record::{Record, Records},
     runner::{self, Runner},
 };
 
@@ -32,6 +34,8 @@ pub struct Options {
     pub jobs: usize,
     /// No new file is started after this much time.
     pub timeout: Option<Duration>,
+    /// Verifies files even if nothing has changed since they passed.
+    pub force: bool,
 }
 
 type Log<'a> = &'a (dyn Fn(&str) + Sync);
@@ -44,10 +48,12 @@ struct Verifier<'a> {
     options: Options,
     cache: Mutex<Cache>,
     slots: Slots,
+    records: Records,
 }
 
 enum Outcome {
     Verified,
+    Unchanged,
     Ignored,
     Failed,
     Skipped,
@@ -56,6 +62,8 @@ enum Outcome {
 #[derive(Debug, Default)]
 pub struct Summary {
     pub verified: Vec<PathBuf>,
+    /// Files that passed before and haven't changed since then.
+    pub unchanged: Vec<PathBuf>,
     pub ignored: Vec<PathBuf>,
     pub failed: Vec<PathBuf>,
     /// Files left out because of the timeout.
@@ -75,11 +83,12 @@ impl Summary {
             }
         }
         eprintln!(
-            "{} verified, {} failed, {} ignored, {} not run",
+            "{} verified, {} failed, {} ignored, {} not run, {} unchanged",
             self.verified.len(),
             self.failed.len(),
             self.ignored.len(),
-            self.skipped.len()
+            self.skipped.len(),
+            self.unchanged.len()
         );
     }
 }
@@ -100,8 +109,12 @@ pub fn run(
         options,
         cache: Mutex::default(),
         slots: Slots::new(options.jobs),
+        records: Records::new(judge::records_dir()),
     };
     let outcomes = parallel::map(&paths, options.jobs, |path| {
+        if !options.force && verifier.is_unchanged(path) {
+            return Outcome::Unchanged;
+        }
         if options.timeout.is_some_and(|t| start.elapsed() >= t) {
             return Outcome::Skipped;
         }
@@ -127,6 +140,7 @@ pub fn run(
     for (path, outcome) in paths.into_iter().zip(outcomes) {
         match outcome {
             Outcome::Verified => summary.verified.push(path),
+            Outcome::Unchanged => summary.unchanged.push(path),
             Outcome::Ignored => summary.ignored.push(path),
             Outcome::Failed => summary.failed.push(path),
             Outcome::Skipped => summary.skipped.push(path),
@@ -136,6 +150,15 @@ pub fn run(
 }
 
 impl Verifier<'_> {
+    fn is_unchanged(&self, path: &Path) -> bool {
+        Language::detect(self.config, path)
+            .is_ok_and(|language| self.records.is_current(path, &self.settings(&language)))
+    }
+
+    fn settings(&self, language: &Language) -> String {
+        format!("{} --tle {:?}", language.settings(), self.options.tle)
+    }
+
     fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
         log(&format!("verify: {}\n", path.display()));
         match self.verify_file(path, log) {
@@ -158,10 +181,30 @@ impl Verifier<'_> {
     fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool> {
         let language = Language::detect(self.config, path)?;
         let targets = self.slots.run(|| language.targets(path, self.basedir))?;
+        self.records.remove(path)?;
+        // Hash files before building them, in case someone edits them in the meantime.
+        let record = self.slots.run(|| self.record(&language, &targets, path));
         for target in &targets {
             self.verify_target(target, path, log)?;
         }
-        Ok(!targets.is_empty())
+        if targets.is_empty() {
+            return Ok(false);
+        }
+        match record {
+            Ok(record) => self.records.save(path, &record)?,
+            Err(e) => log(&format!(
+                "warning: this file will be verified again, as its dependencies are unknown: {e:#}\n"
+            )),
+        }
+        Ok(true)
+    }
+
+    fn record(&self, language: &Language, targets: &[Target<'_>], path: &Path) -> Result<Record> {
+        let mut files = vec![path.to_owned()];
+        for target in targets {
+            files.extend(target.dependencies(path, self.basedir)?);
+        }
+        Record::new(self.settings(language), files)
     }
 
     /// Returns the directory of a problem. Only one thread downloads at a time.
@@ -250,25 +293,5 @@ where
 
 /// Finds verification files, except for hidden ones and build products of Cargo.
 pub fn find_files(config: &Config, root: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut found = vec![];
-    let mut pending = vec![root.to_owned()];
-    while let Some(dir) = pending.pop() {
-        for entry in fs::read_dir(&dir)? {
-            let entry = entry?;
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            let is_target = name == "target" && dir.join("Cargo.toml").exists();
-            if name.starts_with('.') || is_target {
-                continue;
-            }
-            let path = entry.path();
-            if entry.file_type()?.is_dir() {
-                pending.push(path);
-            } else if path.is_file() && Language::is_verification_file(config, &path) {
-                found.push(path.strip_prefix(root).unwrap_or(&path).to_owned());
-            }
-        }
-    }
-    found.sort();
-    Ok(found)
+    files::list(root, |path| Language::is_verification_file(config, path))
 }

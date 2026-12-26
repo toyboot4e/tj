@@ -223,6 +223,12 @@ impl Cache {
     }
 }
 
+/// The directory for [`crate::record::Records`].
+#[must_use]
+pub fn records_dir() -> PathBuf {
+    Path::new(CACHE_DIR).join("verified")
+}
+
 /// Creates a directory to build a solution in. It is deleted when the value is dropped.
 pub fn build_dir() -> Result<TempDir> {
     fs::create_dir_all(CACHE_DIR)?;

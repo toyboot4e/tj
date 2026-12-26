@@ -17,6 +17,8 @@ pub struct LanguageConfig {
     pub compile: Option<String>,
     pub execute: Option<String>,
     pub list_attributes: Option<String>,
+    /// A command that prints the paths a file depends on, one per line.
+    pub list_dependencies: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
