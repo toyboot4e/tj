@@ -85,7 +85,8 @@ fn parse_float(word: &[u8]) -> Option<f64> {
 
 fn words(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     bytes
-        .split(u8::is_ascii_whitespace)
+        // `is_ascii_whitespace` leaves out the vertical tab, which `isspace` of C includes.
+        .split(|b| b.is_ascii_whitespace() || *b == b'\x0b')
         .filter(|w| !w.is_empty())
 }
 

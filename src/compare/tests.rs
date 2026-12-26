@@ -17,6 +17,7 @@ fn modes() {
         ("a\nb\n", "a b\n", [false, false, false, true]),
         ("a\n\nb\n", "a\nb\n", [false, false, false, true]),
         ("a\rb\n", "a\nb\n", [false, false, false, true]),
+        ("a\x0bb\n", "a b\n", [false, false, true, true]),
         ("ab\n", "a b\n", [false; 4]),
         ("a\n", "a b\n", [false; 4]),
         ("1.0\n", "1\n", [false; 4]),
