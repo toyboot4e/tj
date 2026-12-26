@@ -7,6 +7,8 @@ alias t := test
 alias tu := test-unit
 alias td := test-doc
 alias tl := test-live
+alias tm := test-manual
+alias tc := test-contest
 alias m := mutants
 alias mi := mutants-iterate
 alias n := nix
@@ -44,7 +46,14 @@ test-live:
 test-system:
     cargo test system:: -- --ignored
 
-# Look for code that no test checks
+# Run the tests that need you at the terminal, or only those whose names start with `name`
+test-manual name="":
+    cargo test manual::{{ name }} -- --ignored --nocapture --test-threads=1
+
+# Run the test for a running contest of `atcoder` or `codeforces`, while you take part in it
+test-contest judge:
+    cargo test running::{{ judge }} -- --ignored --nocapture --test-threads=1
+
 mutants *args:
     cargo mutants {{ args }}
 

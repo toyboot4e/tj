@@ -303,8 +303,13 @@ just setup        # install the Git hooks, once
 just              # lint and test
 just test-live    # run the tests that access the judges
 just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard
+just test-manual  # needs you at the terminal, accounts and Competitive Companion
 just mutants      # look for untested code
 ```
+
+`just test-manual` submits to AtCoder, Codeforces and yukicoder with your accounts. Pass the start of a name to choose tests, such as `just test-manual listens`. Save credentials with `tj login` first.
+
+Some behavior shows only while a contest is running. Take part in one and run `just test-contest atcoder` or `just test-contest codeforces`, which leads you through creating the contest directory, submitting your own solution to A and watching the verdict.
 
 On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just check` come from Nix, so run them in WSL.
 

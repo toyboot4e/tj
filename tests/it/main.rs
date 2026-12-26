@@ -6,7 +6,10 @@
 mod cases;
 mod contest;
 mod live;
+mod manual;
+mod person;
 mod project;
+mod running;
 mod submit;
 mod system;
 mod verify;
