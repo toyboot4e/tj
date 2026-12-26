@@ -13,10 +13,14 @@ fn project() -> Project {
         ("a/main.cpp", "int main() {}\n"),
         ("a/empty.cpp", ""),
     ]);
+    copy_stubs(&project);
+    project
+}
+
+fn copy_stubs(project: &Project) {
     for name in ["pbcopy", "browser"] {
         project.copy_stub(&format!("bin/{name}{EXE_SUFFIX}"));
     }
-    project
 }
 
 /// Submits from the task directory with a fake clipboard and a fake browser.
@@ -56,6 +60,42 @@ fn hands_code_over_to_browser() {
     let url = "https://judge.yosupo.jp/problem/aplusb";
     assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
     assert_eq!(read("opened"), url);
+}
+
+#[test]
+fn takes_task_from_file() {
+    let project = Project::new(&[
+        ("contest.acc.json", &two_tasks()),
+        ("a/main.cpp", "a\n"),
+        ("b/main.cpp", "b\n"),
+        ("shared.cpp", "shared\n"),
+    ]);
+    copy_stubs(&project);
+    for (dir, file, code, task) in [
+        ("", "a/main.cpp", "a\n", "abc300_a"),
+        ("b", "../a/main.cpp", "a\n", "abc300_a"),
+        ("b", "main.cpp", "b\n", "abc300_b"),
+        ("b", "../shared.cpp", "shared\n", "abc300_b"),
+    ] {
+        let output = project
+            .command_in(&project.work().join(dir), &["submit", file])
+            .env("BROWSER", "browser")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", stderr(&output));
+        let read = |name: &str| fs::read_to_string(project.path("home").join(name)).unwrap();
+        assert_eq!(read("clipboard"), code);
+        assert!(read("opened").ends_with(task), "{dir} {file}");
+    }
+}
+
+fn two_tasks() -> String {
+    let (start, task) = PROJECT.split_once("[\n").unwrap();
+    let task = task.trim_end_matches("]}");
+    let other = task
+        .replace("abc300_a", "abc300_b")
+        .replace(r#""path": "a""#, r#""path": "b""#);
+    format!("{start}[{task}, {other}]}}")
 }
 
 #[test]

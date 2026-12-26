@@ -2,7 +2,7 @@
 
 use std::{
     env, io,
-    path::{Path, PathBuf},
+    path::{self, Path, PathBuf},
 };
 
 use regex::{Captures, Regex};
@@ -492,8 +492,20 @@ fn parse<T: DeserializeOwned>(path: &Path, json: &[u8]) -> Result<T, Error> {
 /// Fails if the current directory is not in the directory of a task.
 pub fn current_task() -> Result<(PathBuf, Project, Task), Error> {
     let dir = env::current_dir().map_err(Error::CurrentDir)?;
-    let (root, project) = Project::find(&dir)?;
-    let task = project.task_at(&root, &dir).ok_or(Error::NotTask)?.clone();
+    task_in(&dir)
+}
+
+/// Finds the project and the task for a file, or `None` if it is not in the directory of a task.
+#[must_use]
+pub fn task_of(file: &Path) -> Option<(PathBuf, Project, Task)> {
+    // The file itself can be a link to somewhere else.
+    let dir = dunce::canonicalize(path::absolute(file).ok()?.parent()?).ok()?;
+    task_in(&dir).ok()
+}
+
+fn task_in(dir: &Path) -> Result<(PathBuf, Project, Task), Error> {
+    let (root, project) = Project::find(dir)?;
+    let task = project.task_at(&root, dir).ok_or(Error::NotTask)?.clone();
     Ok((root, project, task))
 }
 

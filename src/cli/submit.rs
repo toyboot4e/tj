@@ -42,7 +42,7 @@ pub(super) struct Submit {
     /// Source file [default: from the template of the task]
     file: Option<PathBuf>,
 
-    /// Problem [default: the task of the current directory]
+    /// Problem [default: the task of the file, or that of the current directory]
     #[arg(short, long)]
     url: Option<String>,
 
@@ -64,7 +64,11 @@ impl Submit {
         let (url, file) = match (self.url, self.file) {
             (Some(url), Some(file)) => (url, file),
             (url, file) => {
-                let (root, _, task) = project::current_task().map_err(Error::NothingToSubmit)?;
+                let (root, _, task) = file
+                    .as_deref()
+                    .and_then(project::task_of)
+                    .map_or_else(project::current_task, Ok)
+                    .map_err(Error::NothingToSubmit)?;
                 let file = file
                     .or_else(|| {
                         let directory = task.directory.as_ref()?;
