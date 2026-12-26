@@ -27,12 +27,16 @@ fix:
     hk fix --all
 
 # Run unit, integration and doc tests
-test: test-unit test-doc
+test: test-unit test-colors test-doc
 
 # `--all-targets` alone builds examples only as tests, without the program that tests run
 test-unit:
     cargo build --examples
     cargo test --all-targets
+
+# Run the unit tests with colors, as in Nix builds. Otherwise they have none without a terminal
+test-colors $CLICOLOR_FORCE="1":
+    cargo test --lib
 
 # `--all-targets` leaves doctests out
 test-doc:
