@@ -273,11 +273,11 @@ fn get_private(client: &Client, url: &str) -> Result<Vec<u8>, Error> {
 ///
 /// # Errors
 ///
-/// Fails if AtCoder cannot be reached.
+/// Fails if AtCoder cannot be reached or has a problem.
 pub fn is_logged_in(client: &Client) -> Result<bool, http::Error> {
     // This page redirects to the login page without a session.
     let url = parse_url(&format!("{}/submit", contest_url("abc001")))?;
-    Ok(client.get_once(&url)?.status == 200)
+    client.shows(&url)
 }
 
 #[must_use]

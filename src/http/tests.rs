@@ -35,6 +35,22 @@ fn credentials_stay_on_their_host() {
 }
 
 #[test]
+fn problems_of_servers_are_not_refusals() {
+    let url = Url::parse("https://atcoder.jp/").unwrap();
+    for (status, expected) in [
+        (200, Some(true)),
+        (302, Some(false)),
+        (401, Some(false)),
+        (404, Some(false)),
+        (429, None),
+        (500, None),
+        (503, None),
+    ] {
+        assert_eq!(is_shown(status, &url).ok(), expected, "{status}");
+    }
+}
+
+#[test]
 fn validates_credentials() {
     assert!(validate_credential("abc%00_-.=").is_ok());
     for value in ["", "a b", "a\nb", "a;b", "あ"] {

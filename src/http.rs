@@ -170,6 +170,16 @@ impl Client {
         self.send(Request::get(url.as_str()), url, ())
     }
 
+    /// Tells whether the server shows a page as it is, instead of refusing or redirecting.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the server cannot be reached, has a problem or gets too many requests, as this says
+    /// nothing about the page.
+    pub fn shows(&self, url: &Url) -> Result<bool, Error> {
+        is_shown(self.get_once(url)?.status, url)
+    }
+
     /// Sends a POST request without following redirects.
     ///
     /// # Errors
@@ -209,6 +219,17 @@ pub fn parse_url(url: &str) -> Result<Url, Error> {
         url: url.to_owned(),
         source,
     })
+}
+
+fn is_shown(status: u16, url: &Url) -> Result<bool, Error> {
+    match status {
+        200 => Ok(true),
+        429 | 500.. => Err(Error::Status {
+            url: url.clone(),
+            status,
+        }),
+        _ => Ok(false),
+    }
 }
 
 fn into_response(

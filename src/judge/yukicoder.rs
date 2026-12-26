@@ -124,10 +124,10 @@ pub fn languages(client: &Client) -> Result<Vec<Language>, http::Error> {
 ///
 /// # Errors
 ///
-/// Fails if yukicoder cannot be reached.
+/// Fails if yukicoder cannot be reached or has a problem.
 pub fn is_logged_in(client: &Client) -> Result<bool, http::Error> {
     let url = parse_url(&format!("{ORIGIN}/api/v1/authUser"))?;
-    Ok(client.session().yukicoder.is_some() && client.get_once(&url)?.status == 200)
+    Ok(client.session().yukicoder.is_some() && client.shows(&url)?)
 }
 
 fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {
