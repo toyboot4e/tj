@@ -59,6 +59,10 @@ docs-fix *paths:
 docs-fix-comments *paths:
     claude "/docs-fix comments {{ paths }}"
 
+# Print the size and speed of the release build as JSON
+metrics:
+    @python3 .github/metrics.py measure
+
 # Build the Nix package and run its checks
 nix:
     nix flake check
