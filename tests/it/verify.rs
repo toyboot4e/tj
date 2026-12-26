@@ -406,6 +406,8 @@ fn downloads_ahead() {
     let args = ["next.test.steps", "--timeout", "60", "--tle", "50"];
     let (is_success, stderr) = verify(&args);
     assert!(is_success, "{stderr}");
+    // An empty line comes before the download, which can be the first to print.
+    let stderr = format!("\n{stderr}");
     let download = format!("\n\ndownload: {}\n", URL.replace("TEST", "NEXT"));
     let download = stderr.find(&download).unwrap();
     assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");

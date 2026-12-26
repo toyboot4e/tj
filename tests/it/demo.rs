@@ -431,8 +431,20 @@ fn hides_secrets() {
 
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
+    // Frames are shorter after longer measurements.
+    let frame = Regex::new(r"( MB(?:\x1b\[[\d;]*m| )*)─+").unwrap();
+    let text = frame.replace_all(text, "$1─");
     let varying = Regex::new(r"\d+\.\d{3} s · \d+ MB|/build-\w+|\d+s ago · next in \d+s").unwrap();
-    varying.replace_all(text, "_").into_owned()
+    varying.replace_all(&text, "_").into_owned()
+}
+
+#[test]
+fn measurements_of_any_length_are_masked() {
+    let frame =
+        |measured: &str, line: &str| format!("a.in  \x1b[2m{measured}\x1b[0m \x1b[2m{line}╮");
+    let short = mask(&frame("0.023 s · 2 MB", "───"));
+    assert_eq!(short, mask(&frame("0.010 s · 14 MB", "──")));
+    assert_ne!(short, mask(&frame("0.010 s · 14 MB", "")));
 }
 
 /// Runs the commands of a recording, and returns the new one, with an empty line before each command
