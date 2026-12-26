@@ -18,7 +18,7 @@ Argument: `$ARGUMENTS`
    - Never add load for it: no builds, no tests and no other `cargo mutants`.
    - Write tests in your own worktree for the entries of `missed.txt` in the meantime.
 4. Add tests by the rules below.
-5. When it ends, run `just mutants -j 2 --re <regex>` in your own worktree for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed. `--re` adds every mutant that deletes a field, about 24 of them, whatever the regex is.
+5. When it ends, run `just mutants -j 2 --re <regex>` in your own worktree for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed. `--re` adds every mutant that deletes a field, whatever the regex is, so name the files too with `-f <path>`. Quote each regex twice, as in `--re "'a|b'"`, or `just` splits it and all mutants run. Check that `Found ... mutants` is the number that you expect.
 6. Commit and land as `AGENTS.md` says.
 7. Report how many were missed and are caught now, and list the rest with the reason for each.
 
