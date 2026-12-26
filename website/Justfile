@@ -4,6 +4,7 @@ alias p := page
 alias i := images
 alias t := test
 alias s := serve
+alias d := deploy
 
 # The page needs only `dist`, on any static server
 default: build test
@@ -47,3 +48,7 @@ test:
 # Build the page and show it at http://127.0.0.1:8000
 serve: build
     bun serve.ts
+
+# Upload `dist` to Cloudflare. This needs `bunx cf auth login`, or a token as CI has
+deploy:
+    bunx cf deploy ./dist

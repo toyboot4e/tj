@@ -9,7 +9,15 @@ just serve  # builds dist and shows it
 
 The shell of the repository, which nix-direnv loads here too, is enough. `just` takes Rust for WASI and resvg from `flake.nix` by itself.
 
-To deploy, build with `SITE_URL=https://... just`, the address of the page. Previews of links show no image without it.
+## Deployment
+
+CI deploys each push to `main` that passes everything else, as the Worker `tj-website` of Cloudflare. It takes these from the settings of the repository on GitHub:
+
+- The secret `CLOUDFLARE_API_TOKEN`, which can edit Workers
+- The secret `CLOUDFLARE_ACCOUNT_ID`
+- The variable `SITE_URL`, the address of the page. Previews of links show no image without it.
+
+To deploy by hand, run `SITE_URL=https://... just` and `just deploy`.
 
 ## How it works
 
