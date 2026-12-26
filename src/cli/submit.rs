@@ -16,6 +16,27 @@ use crate::{
     project,
 };
 
+/// Commands that copy stdin. WSL finds the ones of Windows too.
+const CLIPBOARDS: &[&[&str]] = &[
+    &["pbcopy"],
+    &["wl-copy"],
+    &["xclip", "-selection", "clipboard"],
+    // `clip.exe` garbles UTF-8.
+    &[
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "Set-Clipboard ([IO.StreamReader]::new([Console]::OpenStandardInput()).ReadToEnd())",
+    ],
+];
+
+/// Commands that open a URL in the browser.
+const OPENERS: &[&[&str]] = &[
+    &["open"],
+    &["xdg-open"],
+    &["rundll32.exe", "url.dll,FileProtocolHandler"],
+];
+
 #[derive(Debug, Args)]
 pub(super) struct Submit {
     /// Source file [default: from the template of the task]
@@ -134,33 +155,24 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<()> {
         eprintln!("warning: no clipboard command found, so copy the code yourself");
     }
     println!("{url}");
-    let opener = env::var("BROWSER")
-        .ok()
-        .or_else(|| {
-            ["open", "xdg-open"]
-                .into_iter()
-                .find(|name| which(name).is_some())
-                .map(str::to_owned)
-        })
-        .filter(|opener| !opener.is_empty());
-    if let Some(opener) = opener {
-        let status = Command::new(&opener)
+    let opener = match env::var("BROWSER") {
+        Ok(browser) => Some(vec![browser]).filter(|argv| !argv[0].is_empty()),
+        Err(_) => find_command(OPENERS),
+    };
+    if let Some([program, args @ ..]) = opener.as_deref() {
+        let status = Command::new(program)
+            .args(args)
             .arg(url)
             .status()
-            .with_context(|| format!("failed to run {opener}"))?;
-        ensure!(status.success(), "{opener} failed: {status}");
+            .with_context(|| format!("failed to run {program}"))?;
+        ensure!(status.success(), "{program} failed: {status}");
     }
     Ok(())
 }
 
 fn copy(content: &[u8]) -> Result<bool> {
-    let commands: [&[&str]; 4] = [
-        &["pbcopy"],
-        &["wl-copy"],
-        &["xclip", "-selection", "clipboard"],
-        &["clip.exe"],
-    ];
-    let Some([program, args @ ..]) = commands.into_iter().find(|c| which(c[0]).is_some()) else {
+    let command = find_command(CLIPBOARDS);
+    let Some([program, args @ ..]) = command.as_deref() else {
         return Ok(false);
     };
     let mut child = Command::new(program)
@@ -173,6 +185,12 @@ fn copy(content: &[u8]) -> Result<bool> {
         .context("stdin is not captured")?
         .write_all(content)?;
     Ok(child.wait()?.success())
+}
+
+/// Finds the first command that is installed.
+fn find_command(commands: &[&[&str]]) -> Option<Vec<String>> {
+    let command = commands.iter().find(|c| which(c[0]).is_some())?;
+    Some(command.iter().map(|&word| word.to_owned()).collect())
 }
 
 #[cfg(test)]

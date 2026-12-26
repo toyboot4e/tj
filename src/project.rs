@@ -3,16 +3,19 @@
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 use anyhow::{Context, Result, bail, ensure};
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 
-use crate::judge::{
-    Problem,
-    atcoder::{self, Contest},
+use crate::{
+    case::FORBIDDEN_IN_NAMES,
+    judge::{
+        Problem,
+        atcoder::{self, Contest},
+    },
+    process,
 };
 
 const PROJECT_FILE: &str = "contest.acc.json";
@@ -130,7 +133,7 @@ pub fn format_name(
 
 fn value(name: &str, contest: &Contest, task: Option<(usize, &Task)>) -> Option<String> {
     // Titles come from the network and may contain anything.
-    let title = |s: &str| s.replace(['/', '\\', '\0'], "_");
+    let title = |s: &str| s.replace(FORBIDDEN_IN_NAMES, "_");
     let contest_value = match name {
         "ContestID" => contest.id.clone(),
         "CONTESTID" => contest.id.to_uppercase(),
@@ -313,8 +316,7 @@ impl Template {
             return Ok(());
         };
         eprintln!("$ {command}");
-        let status = Command::new("sh")
-            .args(["-c", command])
+        let status = process::shell(command)
             .current_dir(dir)
             .env("TEMPLATE_DIR", &self.dir)
             .envs(variables.iter().map(|(key, value)| (key, value)))

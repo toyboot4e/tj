@@ -92,7 +92,7 @@ fn lines(bytes: &[u8]) -> Vec<&[u8]> {
     bytes[..end].split(|&b| b == b'\n').collect()
 }
 
-fn crlf_to_lf(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn crlf_to_lf(bytes: &[u8]) -> Vec<u8> {
     let mut result = Vec::with_capacity(bytes.len());
     for (i, &b) in bytes.iter().enumerate() {
         if b != b'\r' || bytes.get(i + 1) != Some(&b'\n') {

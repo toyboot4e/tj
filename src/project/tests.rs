@@ -100,13 +100,19 @@ fn templates() {
     fs::create_dir_all(templates.join("not-a-template")).unwrap();
     fs::write(template.join("main.cpp"), "new").unwrap();
     fs::write(template.join("lib/a.hpp"), "new").unwrap();
-    fs::write(
-        template.join(TEMPLATE_FILE),
-        r#"{"contest": {"static": [["lib", "{ContestID}-lib"]]},
+    let command = if cfg!(windows) {
+        "echo %TASK_ID% %TASK_INDEX% %CONTEST_ID%> log"
+    } else {
+        "echo $TASK_ID $TASK_INDEX $CONTEST_ID > log"
+    };
+    let spec = r#"{"contest": {"static": [["lib", "{ContestID}-lib"]]},
             "task": {"submit": "{TaskID}.cpp", "testdir": "t",
                      "program": ["main.cpp", ["main.cpp", "{TaskID}.cpp"]],
                      "static": [["main.cpp", "static.cpp"]],
-                     "cmd": "echo $TASK_ID $TASK_INDEX $CONTEST_ID > log"}}"#,
+                     "cmd": "COMMAND"}}"#;
+    fs::write(
+        template.join(TEMPLATE_FILE),
+        spec.replace("COMMAND", command),
     )
     .unwrap();
     assert_eq!(Template::list(&templates).unwrap(), ["cpp"]);
@@ -130,5 +136,5 @@ fn templates() {
     assert_eq!(read("a/main.cpp"), "old");
     assert_eq!(read("a/abc300_a.cpp"), "new");
     assert_eq!(read("a/static.cpp"), "new");
-    assert_eq!(read("a/log"), "abc300_a 0 abc300\n");
+    assert_eq!(read("a/log").trim_end(), "abc300_a 0 abc300");
 }

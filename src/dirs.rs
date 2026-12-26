@@ -21,7 +21,9 @@ pub fn cache() -> Result<PathBuf> {
 fn base(variable: &str, fallback: &str) -> Result<PathBuf> {
     let base = match env::var_os(variable).map(PathBuf::from) {
         Some(dir) if dir.is_absolute() => dir,
-        _ => PathBuf::from(env::var_os("HOME").context("$HOME is not set")?).join(fallback),
+        _ => env::home_dir()
+            .context("the home directory is unknown")?
+            .join(fallback),
     };
     Ok(base.join(APP))
 }

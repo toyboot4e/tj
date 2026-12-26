@@ -78,7 +78,12 @@ impl Records {
     }
 
     fn location(&self, path: &Path) -> PathBuf {
-        let path = path.strip_prefix(".").unwrap_or(path);
+        // This also unifies the separators of Windows.
+        let path: PathBuf = path
+            .strip_prefix(".")
+            .unwrap_or(path)
+            .components()
+            .collect();
         let name = Sha256::digest(path.as_os_str().as_encoded_bytes());
         self.dir.join(format!("{name:x}.json"))
     }

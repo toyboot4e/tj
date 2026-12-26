@@ -48,7 +48,7 @@ impl Session {
 
     fn write(&self, dir: &Path) -> Result<()> {
         fs::create_dir_all(dir)?;
-        // Temporary files are readable only by the owner.
+        // Temporary files are readable only by the owner on Unix. On Windows, the home directory is.
         let mut file = tempfile::NamedTempFile::new_in(dir)?;
         serde_json::to_writer_pretty(&mut file, self)?;
         file.write_all(b"\n")?;

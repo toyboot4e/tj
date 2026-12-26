@@ -54,15 +54,16 @@ fn interaction() {
 
 #[test]
 fn finds_programs() {
-    let path = which("sh").unwrap();
-    assert!(path.is_absolute() && path.ends_with("sh"));
+    let shell = if cfg!(windows) { "cmd" } else { "sh" };
+    let path = which(shell).unwrap();
+    assert!(path.is_absolute() && path.file_stem().unwrap() == shell);
     assert_eq!(which("no-such-program"), None);
 
     let dir = tempfile::tempdir().unwrap();
-    assert!(!is_executable(dir.path()));
+    assert!(!platform::is_executable(dir.path()));
     let file = dir.path().join("a");
     std::fs::write(&file, "").unwrap();
-    assert!(!is_executable(&file));
+    assert!(!platform::is_executable(&file));
 }
 
 #[test]
@@ -72,4 +73,38 @@ fn quotes_arguments() {
     assert_eq!(split(&joined).unwrap(), argv);
     assert!(split("a 'b").is_err());
     assert!(split(" ").is_err());
+}
+
+#[test]
+fn splits_windows_paths() {
+    let split = |command: &str| shlex::split(&escape_backslashes(command)).unwrap();
+    assert_eq!(
+        split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#),
+        [r".\a.exe", r"C:\a b\c", r"d\e", r"it's\f"]
+    );
+}
+
+#[test]
+fn takes_variables_from_env() {
+    let check = |command: &str, variables: &[(&str, &str)], rest: &[&str]| {
+        let argv = split(command).unwrap();
+        let (actual, program) = split_env(&argv);
+        assert_eq!(actual, variables);
+        assert_eq!(program, rest);
+    };
+    check(
+        "env A=1 B=x=y c D=2",
+        &[("A", "1"), ("B", "x=y")],
+        &["c", "D=2"],
+    );
+    check("env -i a", &[], &["env", "-i", "a"]);
+    check("env A=1", &[], &["env", "A=1"]);
+    check("a B=1", &[], &["a", "B=1"]);
+}
+
+#[test]
+fn runs_shell() {
+    let output = shell("echo a&& echo \"b c\"").output().unwrap();
+    let words = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(words.replace('"', "").split_whitespace().count(), 3);
 }

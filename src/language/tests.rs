@@ -53,7 +53,7 @@ fn detects_languages() {
     assert!(matches!(detect("", "a.test.rs"), Ok(Language::Cargo)));
     assert!(matches!(
         detect("", "a.test.py"),
-        Ok(Language::Templates { compile: None, execute, .. }) if execute.contains("python3")
+        Ok(Language::Templates { compile: None, execute, .. }) if execute.contains("python")
     ));
     assert!(matches!(
         detect("[languages.py]\nexecute = 'pypy3 {path}'", "a.test.py"),
@@ -105,9 +105,13 @@ fn cargo_targets() {
                     {"name": "b", "kind": ["bin"], "src_path": "/p/src/bin/b.rs"},
                     {"name": "e", "kind": ["example"], "src_path": "/p/examples/e.rs"}]}]}"#;
     let find = |path: &str| CargoTarget::from_metadata(metadata, Path::new(path));
-    assert_eq!(find("/p/src/bin/b.rs").unwrap().executable, "/t/release/b");
+    let binary = find("/p/src/bin/b.rs").unwrap();
+    assert_eq!(Path::new(&binary.executable), Path::new("/t/release/b"));
     let example = find("/p/examples/e.rs").unwrap();
-    assert_eq!(example.executable, "/t/release/examples/e");
+    assert_eq!(
+        Path::new(&example.executable),
+        Path::new("/t/release/examples/e")
+    );
     assert_eq!(
         example.build_command().join(" "),
         "cargo build --release --manifest-path /p/Cargo.toml --example e"
@@ -119,6 +123,9 @@ fn cargo_targets() {
 fn make_rules() {
     let rule = "a.o: a.test.cpp \\\n  lib/b.hpp dir\\ with\\ space/c.hpp \\\n d$$\\#.hpp\n";
     let expected = ["a.test.cpp", "lib/b.hpp", "dir with space/c.hpp", "d$#.hpp"];
+    assert_eq!(parse_make_rule(rule).unwrap(), expected.map(PathBuf::from));
+    let rule = "a.o: a.test.cpp C:\\lib\\b.hpp \\\r\n C:/c.hpp\r\n";
+    let expected = ["a.test.cpp", r"C:\lib\b.hpp", "C:/c.hpp"];
     assert_eq!(parse_make_rule(rule).unwrap(), expected.map(PathBuf::from));
     assert!(parse_make_rule("").is_err());
 }

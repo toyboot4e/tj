@@ -1,13 +1,19 @@
 use std::{
     collections::BTreeMap,
     fs,
-    path::{Path, PathBuf},
+    path::{MAIN_SEPARATOR, Path, PathBuf},
 };
 
 use anyhow::{Context, Result, bail, ensure};
 use regex::Regex;
 
 pub const DEFAULT_FORMAT: &str = "%s.%e";
+
+pub const FORBIDDEN_IN_NAMES: &[char] = if cfg!(windows) {
+    &['/', '\\', '\0', '<', '>', ':', '"', '|', '?', '*']
+} else {
+    &['/', '\\', '\0']
+};
 
 /// A downloaded test case.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,7 +88,8 @@ impl Format {
             if is_backup_or_hidden(&path) {
                 continue;
             }
-            match self.parse(relative) {
+            // Formats always separate directories with `/`.
+            match self.parse(&relative.replace(MAIN_SEPARATOR, "/")) {
                 Some((name, "in")) => inputs.insert(name.to_owned(), path),
                 Some((name, _)) => outputs.insert(name.to_owned(), path),
                 None => None,
@@ -156,7 +163,7 @@ fn text_file(text: &str) -> Vec<u8> {
 
 /// Names come from the network, so they must not escape the directory.
 fn is_safe_name(name: &str) -> bool {
-    !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', '\0'])
+    !name.is_empty() && !name.starts_with('.') && !name.contains(FORBIDDEN_IN_NAMES)
 }
 
 fn is_backup_or_hidden(path: &Path) -> bool {

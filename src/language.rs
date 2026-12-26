@@ -13,6 +13,15 @@ use crate::{
     files, process,
 };
 
+/// Linker options for a large stack, on systems where C++ programs don't inherit the limit.
+pub const STACK_OPTIONS: &[&str] = if cfg!(target_os = "macos") {
+    &["-Wl,-stack_size,0x10000000"]
+} else if cfg!(windows) {
+    &["-Wl,--stack=0x10000000"]
+} else {
+    &[]
+};
+
 const CPP_EXTENSIONS: [&str; 4] = ["cpp", "hpp", "cc", "h"];
 
 /// Extensions with their default commands to compile and execute.
@@ -27,7 +36,16 @@ const SCRIPTS: [(&str, Option<&str>, &str); 7] = [
         ),
         "{tempdir}/a.out",
     ),
-    ("py", None, "env PYTHONPATH={basedir} python3 {path}"),
+    (
+        "py",
+        None,
+        // `python3` may be a stub that opens the store on Windows.
+        if cfg!(windows) {
+            "env PYTHONPATH={basedir} python {path}"
+        } else {
+            "env PYTHONPATH={basedir} python3 {path}"
+        },
+    ),
     ("rb", None, "ruby {path}"),
     ("ruby", None, "ruby {path}"),
 ];
@@ -294,7 +312,8 @@ struct MetadataTarget {
 
 impl CargoTarget {
     fn find(path: &Path) -> Result<Self> {
-        let path = path.canonicalize()?;
+        // Cargo prints paths without the `\\?\` prefix of Windows.
+        let path = dunce::canonicalize(path)?;
         let manifest = path
             .ancestors()
             .map(|dir| dir.join("Cargo.toml"))
@@ -427,11 +446,11 @@ fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {
 
 fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
     let default_flags = || {
-        let mut flags = vec!["--std=c++17", "-O2", "-Wall"];
-        if cfg!(target_os = "macos") {
-            flags.push("-Wl,-stack_size,0x10000000");
-        }
-        flags.into_iter().map(str::to_owned).collect::<Vec<_>>()
+        ["--std=c++17", "-O2", "-Wall"]
+            .iter()
+            .chain(STACK_OPTIONS)
+            .map(|&flag| flag.to_owned())
+            .collect::<Vec<_>>()
     };
 
     let compilers: Vec<_> = if let Some(environments) = config.and_then(|c| c.environments.as_ref())
@@ -461,10 +480,8 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
 ///
 /// Splitting comes first so that a path with spaces stays one argument.
 fn expand(template: &str, path: &Path, basedir: &Path, tempdir: &Path) -> Result<Vec<String>> {
-    let words =
-        shlex::split(template).with_context(|| format!("unbalanced quotes in `{template}`"))?;
-    ensure!(!words.is_empty(), "empty command template");
-    words
+    process::split(template)
+        .with_context(|| format!("invalid command template `{template}`"))?
         .iter()
         .map(|word| {
             format_word(word, |name| match name {

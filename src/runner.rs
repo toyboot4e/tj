@@ -19,7 +19,11 @@ use crate::{
 };
 
 /// The name of the checker that is saved along with test cases if the problem has one.
-pub const CHECKER: &str = "checker";
+pub const CHECKER: &str = if cfg!(windows) {
+    "checker.exe"
+} else {
+    "checker"
+};
 
 const HEAD_LINES: usize = 20;
 const TAIL_LINES: usize = 10;

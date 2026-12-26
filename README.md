@@ -78,7 +78,18 @@ Implemented but not tested against the real thing:
 - Downloading system test cases of yukicoder, which needs an API key
 - Anything that needs a login, such as running contests of AtCoder
 
-Written for Linux and macOS, but tested only on macOS.
+- Windows, apart from the tests under Wine
+
+Written for Linux, macOS and Windows, but used only on macOS.
+
+### Windows
+
+`tj` runs natively, and C++ needs `g++` or `clang++` from [MinGW-w64](https://www.mingw-w64.org/). The differences are:
+
+- `tj test` runs `./a.exe` by default, as that is what `g++` creates.
+- `\` separates paths in commands instead of escaping characters. Quotes work as on other systems.
+- `cmd` in `template.json` runs in `cmd.exe`, so write `%TASK_ID%` instead of `$TASK_ID`.
+- The stack is 256 MB for C++ programs that `tj verify` builds with the default flags. For others, pass `-Wl,--stack=0x10000000` to `g++`, or set the linker option for Rust in `.cargo/config.toml`.
 
 ## Solving problems
 
@@ -205,11 +216,12 @@ Not included:
 - Generating documents (`oj-verify docs`)
 - C# scripts (`.csx`)
 - System test cases of AtCoder, which are no longer published
-- Windows
 
 ## Development
 
 `nix develop` provides the tools. With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once to load them whenever you enter the directory. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, and `just mutants` looks for untested code.
+
+On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just check` come from Nix, so run them in WSL.
 
 ## License
 

@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 
 #[test]
@@ -14,6 +12,10 @@ fn round_trips_privately() {
     };
     session.write(&dir).unwrap();
     assert!(Session::read(&dir).unwrap() == session);
-    let mode = fs::metadata(dir.join(FILE)).unwrap().permissions().mode();
-    assert_eq!(mode & 0o077, 0);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(dir.join(FILE)).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0);
+    }
 }

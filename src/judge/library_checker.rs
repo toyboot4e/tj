@@ -15,7 +15,10 @@ use sha2::{Digest, Sha256};
 use super::Kind;
 use crate::{
     case::{Case, Format},
-    dirs, parallel, process,
+    compare::crlf_to_lf,
+    dirs,
+    language::STACK_OPTIONS,
+    parallel, process,
     runner::CHECKER,
 };
 
@@ -202,8 +205,9 @@ impl Source {
         )?;
         Ok(Case {
             name: self.name.clone(),
-            input,
-            output,
+            // C and Git write CRLF on Windows, while the hashes are of LF.
+            input: crlf_to_lf(&input),
+            output: crlf_to_lf(&output),
         })
     }
 }
@@ -223,9 +227,7 @@ fn compile(source: &Path, target: &Path, common: &Path) -> Result<()> {
     let cxx = env::var("CXX").unwrap_or_else(|_| "g++".to_owned());
     let mut argv = process::split(&cxx)?;
     argv.extend(["-O2", "-std=c++17", "-w"].map(str::to_owned));
-    if cfg!(target_os = "macos") {
-        argv.push("-Wl,-stack_size,0x10000000".to_owned());
-    }
+    argv.extend(STACK_OPTIONS.iter().map(|&option| option.to_owned()));
     argv.extend([
         "-I".to_owned(),
         common.display().to_string(),

@@ -1,25 +1,25 @@
 use std::{
-    env,
+    borrow::Cow,
+    env::{self, consts::EXE_SUFFIX},
     io::Read,
-    os::unix::process::{CommandExt, ExitStatusExt},
-    path::{Path, PathBuf},
-    process::{Child, Command, ExitStatus, Stdio},
-    sync::{
-        Mutex, PoisonError,
-        mpsc::{self, RecvTimeoutError},
-    },
+    path::PathBuf,
+    process::{Command, ExitStatus, Stdio},
+    sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use rustix::process::{Pid, Resource, Rlimit, Signal, getrlimit, kill_process_group, setrlimit};
 use wait4::Wait4;
 
-const OUTPUT_LIMIT: u64 = 1 << 30;
+use platform::Group;
+pub use platform::{raise_stack_limit, shell};
 
-/// Process groups to kill when the user interrupts us, as they don't get the signal themselves.
-static RUNNING: Mutex<Vec<Pid>> = Mutex::new(Vec::new());
+#[cfg_attr(unix, path = "process/unix.rs")]
+#[cfg_attr(windows, path = "process/windows.rs")]
+mod platform;
+
+const OUTPUT_LIMIT: u64 = 1 << 30;
 
 /// The result of running a program on a test case.
 #[derive(Debug)]
@@ -86,14 +86,12 @@ pub fn output(argv: &[String]) -> Result<String> {
 /// Runs a command with its output captured, killing it and its children after the time limit.
 pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution> {
     let start = Instant::now();
-    let mut child = command(argv)?
-        .stdin(stdin)
-        .stdout(Stdio::piped())
-        .process_group(0)
-        .spawn()
-        .with_context(|| format!("failed to run {}", argv[0]))?;
+    let mut command = command(argv)?;
+    command.stdin(stdin).stdout(Stdio::piped());
+    let (mut child, group) =
+        Group::spawn(&mut command).with_context(|| format!("failed to run {}", argv[0]))?;
+    drop(command);
     let stdout = child.stdout.take().context("stdout is not captured")?;
-    let group = Group::new(&child);
 
     let (done, is_done) = mpsc::channel::<()>();
     thread::scope(|scope| {
@@ -127,7 +125,7 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
         let usage = usage?;
         Ok(Execution {
             status: usage.status,
-            timed_out: timed_out && usage.status.signal().is_some(),
+            timed_out,
             elapsed,
             memory: usage.rusage.maxrss,
             stdout,
@@ -160,8 +158,14 @@ pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, Ex
     Ok((solution_process.wait()?, judge_process.wait()?))
 }
 
+/// Splits a command like a shell does, except that `\` separates paths on Windows.
 pub fn split(command: &str) -> Result<Vec<String>> {
-    let argv = shlex::split(command).with_context(|| format!("unbalanced quotes: {command}"))?;
+    let escaped = if cfg!(windows) {
+        Cow::Owned(escape_backslashes(command))
+    } else {
+        Cow::Borrowed(command)
+    };
+    let argv = shlex::split(&escaped).with_context(|| format!("unbalanced quotes: {command}"))?;
     ensure!(!argv.is_empty(), "empty command");
     Ok(argv)
 }
@@ -173,73 +177,59 @@ pub fn join(argv: &[String]) -> Result<String> {
 #[must_use]
 pub fn which(name: &str) -> Option<PathBuf> {
     env::split_paths(&env::var_os("PATH")?)
-        .map(|dir| dir.join(name))
-        .find(|path| is_executable(path))
-}
-
-/// Solutions inherit the limit, and deep recursion is common in them.
-pub fn raise_stack_limit() {
-    let maximum = getrlimit(Resource::Stack).maximum;
-    let limit = Rlimit {
-        current: maximum,
-        maximum,
-    };
-    if let Err(e) = setrlimit(Resource::Stack, limit) {
-        eprintln!("warning: failed to raise the stack size limit: {e}");
-    }
+        .flat_map(|dir| [dir.join(name), dir.join(format!("{name}{EXE_SUFFIX}"))])
+        .find(|path| platform::is_executable(path))
 }
 
 /// Makes Ctrl-C stop the programs under test too.
 pub fn kill_children_on_interrupt() -> Result<()> {
     ctrlc::set_handler(|| {
-        for &group in &*RUNNING.lock().unwrap_or_else(PoisonError::into_inner) {
-            let _ = kill_process_group(group, Signal::KILL);
-        }
+        Group::kill_all();
         std::process::exit(130);
     })
     .context("failed to handle interrupts")
 }
 
-struct Group(Pid);
-
-impl Group {
-    fn new(child: &Child) -> Self {
-        let pid = Pid::from_child(child);
-        RUNNING
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(pid);
-        Self(pid)
-    }
-
-    fn kill(&self) {
-        // This fails if every process in the group is gone, which is fine.
-        let _ = kill_process_group(self.0, Signal::KILL);
-    }
-}
-
-impl Drop for Group {
-    fn drop(&mut self) {
-        RUNNING
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|&pid| pid != self.0);
-    }
-}
-
 fn command(argv: &[String]) -> Result<Command> {
+    let (variables, argv) = split_env(argv);
     let [program, rest @ ..] = argv else {
         bail!("empty command");
     };
     let mut command = Command::new(program);
-    command.args(rest);
+    command.args(rest).envs(variables);
     Ok(command)
 }
 
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+/// Takes the variables out of `env NAME=value program`, as Windows has no `env`.
+fn split_env(argv: &[String]) -> (Vec<(&str, &str)>, &[String]) {
+    if let [env, rest @ ..] = argv
+        && env == "env"
+    {
+        let variables: Vec<_> = rest.iter().map_while(|word| word.split_once('=')).collect();
+        let program = &rest[variables.len()..];
+        if !variables.is_empty() && !program.is_empty() {
+            return (variables, program);
+        }
+    }
+    (vec![], argv)
+}
+
+/// Doubles backslashes outside of single quotes, so that `shlex` takes them literally.
+fn escape_backslashes(command: &str) -> String {
+    let mut quote = None;
+    let mut result = String::with_capacity(command.len());
+    for c in command.chars() {
+        match quote {
+            None if matches!(c, '\'' | '"') => quote = Some(c),
+            Some(q) if q == c => quote = None,
+            _ => {}
+        }
+        if c == '\\' && quote != Some('\'') {
+            result.push(c);
+        }
+        result.push(c);
+    }
+    result
 }
 
 #[cfg(test)]

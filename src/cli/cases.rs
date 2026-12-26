@@ -24,7 +24,8 @@ use crate::{
     runner::{self, Display, Runner},
 };
 
-const DEFAULT_COMMAND: &str = "./a.out";
+/// What `g++` creates by default.
+const DEFAULT_COMMAND: &str = if cfg!(windows) { "./a.exe" } else { "./a.out" };
 
 impl CaseArgs {
     fn directory(&self) -> &Path {

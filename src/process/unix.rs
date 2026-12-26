@@ -1,0 +1,72 @@
+use std::{
+    io,
+    os::unix::{fs::PermissionsExt, process::CommandExt},
+    path::Path,
+    process::{Child, Command},
+    sync::{Mutex, PoisonError},
+};
+
+use rustix::process::{Pid, Resource, Rlimit, Signal, getrlimit, kill_process_group, setrlimit};
+
+/// Process groups to kill when the user interrupts us, as they don't get the signal themselves.
+static RUNNING: Mutex<Vec<Pid>> = Mutex::new(Vec::new());
+
+/// A program along with every process it starts.
+pub(super) struct Group(Pid);
+
+impl Group {
+    pub(super) fn spawn(command: &mut Command) -> io::Result<(Child, Self)> {
+        let child = command.process_group(0).spawn()?;
+        let pid = Pid::from_child(&child);
+        RUNNING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(pid);
+        Ok((child, Self(pid)))
+    }
+
+    pub(super) fn kill(&self) {
+        // This fails if every process in the group is gone, which is fine.
+        let _ = kill_process_group(self.0, Signal::KILL);
+    }
+
+    pub(super) fn kill_all() {
+        for &group in &*RUNNING.lock().unwrap_or_else(PoisonError::into_inner) {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        RUNNING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|&pid| pid != self.0);
+    }
+}
+
+/// Solutions inherit the limit, and deep recursion is common in them.
+pub fn raise_stack_limit() {
+    let maximum = getrlimit(Resource::Stack).maximum;
+    let limit = Rlimit {
+        current: maximum,
+        maximum,
+    };
+    if let Err(e) = setrlimit(Resource::Stack, limit) {
+        eprintln!("warning: failed to raise the stack size limit: {e}");
+    }
+}
+
+/// Returns a command that runs a script in the shell of the system.
+#[must_use]
+pub fn shell(script: &str) -> Command {
+    let mut command = Command::new("sh");
+    command.args(["-c", script]);
+    command
+}
+
+pub(super) fn is_executable(path: &Path) -> bool {
+    path.metadata()
+        .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}

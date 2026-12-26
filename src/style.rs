@@ -1,7 +1,5 @@
-use std::io::{IsTerminal, stderr};
-
 fn paint(code: &str, text: &str) -> String {
-    if stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
+    if console::colors_enabled_stderr() {
         format!("\x1b[{code}m{text}\x1b[0m")
     } else {
         text.to_owned()
