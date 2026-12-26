@@ -1,7 +1,7 @@
 use std::{
     sync::{
         Condvar, Mutex, PoisonError,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
 };
@@ -32,6 +32,37 @@ pub fn map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Syn
     let mut results = results.into_inner().unwrap_or_else(PoisonError::into_inner);
     results.sort_by_key(|&(i, _)| i);
     results.into_iter().map(|(_, result)| result).collect()
+}
+
+/// Does the same as [`map`], but starts nothing more once an item fails.
+///
+/// ```
+/// assert_eq!(tj::parallel::try_map(&["1", "2"], 2, |s| s.parse()), Ok(vec![1, 2]));
+/// assert!(tj::parallel::try_map(&["1", "x"], 2, |s| s.parse::<u8>()).is_err());
+/// ```
+///
+/// # Errors
+///
+/// Fails with the error of the first item that failed, in the order of the items.
+pub fn try_map<T: Sync, R: Send, E: Send>(
+    items: &[T],
+    jobs: usize,
+    f: impl Fn(&T) -> Result<R, E> + Sync,
+) -> Result<Vec<R>, E> {
+    let failed = AtomicBool::new(false);
+    map(items, jobs, |item| {
+        if failed.load(Ordering::Relaxed) {
+            return None;
+        }
+        let result = f(item);
+        if result.is_err() {
+            failed.store(true, Ordering::Relaxed);
+        }
+        Some(result)
+    })
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Returns the number of threads for work whose timing doesn't matter: one for each CPU, up to 8.

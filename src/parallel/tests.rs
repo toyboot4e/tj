@@ -18,6 +18,17 @@ fn slots_limit_concurrency() {
 }
 
 #[test]
+fn try_map_stops_after_a_failure() {
+    let calls = AtomicUsize::new(0);
+    let result = try_map(&[1, 2, 3, 4], 1, |&x| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        if x == 2 { Err(x) } else { Ok(x) }
+    });
+    assert_eq!(result, Err(2));
+    assert_eq!(calls.into_inner(), 2);
+}
+
+#[test]
 fn zero_slots_do_not_block() {
     assert_eq!(Slots::new(0).run(|| 1), 1);
 }

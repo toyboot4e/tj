@@ -9,7 +9,10 @@ use ureq::{
 use url::Url;
 
 use self::limiter::Limiter;
-use crate::{etiquette::USER_AGENT, session::Session};
+use crate::{
+    etiquette::{AOJ_CONNECTIONS, USER_AGENT},
+    session::Session,
+};
 
 mod limiter;
 
@@ -66,6 +69,7 @@ impl Client {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
+            .max_idle_connections_per_host(AOJ_CONNECTIONS)
             .timeout_global(Some(TIMEOUT))
             .user_agent(USER_AGENT)
             .build()

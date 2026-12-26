@@ -1,3 +1,5 @@
+use std::iter;
+
 use scraper::Html;
 use serde::Deserialize;
 use thiserror::Error;
@@ -9,7 +11,9 @@ use super::{
 };
 use crate::{
     case::{self, Case, pair_samples},
+    etiquette::AOJ_CONNECTIONS,
     http::{self, Client},
+    parallel,
 };
 
 const DATA: &str = "https://judgedat.u-aizu.ac.jp/testcases";
@@ -97,20 +101,25 @@ impl Problem {
     }
 
     pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>, Error> {
-        let cases: Cases = client.get_json(&format!("{DATA}/{}/header", self.id))?;
-        cases
-            .headers
-            .into_iter()
-            .map(|case| {
-                // The JSON API truncates large files, but these endpoints don't.
-                let url = format!("{DATA}/{}/{}", self.id, case.serial);
-                Ok(Case {
-                    input: client.get(&format!("{url}/in"))?,
-                    output: client.get(&format!("{url}/out"))?,
-                    name: case.name,
-                })
+        let Cases { headers } = client.get_json(&format!("{DATA}/{}/header", self.id))?;
+        // The JSON API truncates large files, but these endpoints don't.
+        let urls: Vec<_> = headers
+            .iter()
+            .flat_map(|case| {
+                ["in", "out"].map(|file| format!("{DATA}/{}/{}/{file}", self.id, case.serial))
             })
-            .collect()
+            .collect();
+        let mut files =
+            parallel::try_map(&urls, AOJ_CONNECTIONS, |url| client.get(url))?.into_iter();
+        Ok(headers
+            .into_iter()
+            .zip(iter::from_fn(|| files.next().zip(files.next())))
+            .map(|(case, (input, output))| Case {
+                name: case.name,
+                input,
+                output,
+            })
+            .collect())
     }
 }
 

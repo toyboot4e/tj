@@ -279,6 +279,7 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 | `judgedat.u-aizu.ac.jp` | 100ms |
 | Others | 1s |
 
+- Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->

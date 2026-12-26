@@ -6,6 +6,7 @@
 //! | Rule | Value |
 //! |---|---|
 //! | Spacing | [`HOSTS`], or [`DEFAULT_INTERVAL`] for other hosts, within each process |
+//! | Concurrency | up to [`AOJ_CONNECTIONS`] requests at the same time for the test cases of Aizu Online Judge, otherwise one for each judge |
 //! | Polling | only for verdicts: [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
 //! | Retries | none |
 //! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |
@@ -49,6 +50,10 @@ pub const HOSTS: &[Host] = &[
 
 /// The spacing for hosts that are not in [`HOSTS`].
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
+
+/// How many requests for the test cases of Aizu Online Judge may be in progress at the same time.
+/// They are still spaced out.
+pub const AOJ_CONNECTIONS: usize = 4;
 
 /// The time between looks at the submissions to an AtCoder contest.
 pub const ATCODER_POLL_INTERVAL: Duration = Duration::from_secs(5);
