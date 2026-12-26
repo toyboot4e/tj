@@ -124,7 +124,16 @@ impl Summary {
         self.failed.is_empty() && self.skipped.is_empty()
     }
 
-    pub fn show(&self) {
+    /// Prints the results under the command that led to them, as it can be far above.
+    pub fn show(&self, command: &str) {
+        // Nothing is above the summary to separate it from if no file ran.
+        let ran = [&self.verified, &self.ignored, &self.failed, &self.skipped];
+        if ran.iter().any(|paths| !paths.is_empty()) {
+            eprintln!(
+                "{}",
+                style::paint("1;36", &format!("━━ summary: {command} ━━"))
+            );
+        }
         for (label, paths) in [("failed", &self.failed), ("not run", &self.skipped)] {
             for path in paths {
                 eprintln!(

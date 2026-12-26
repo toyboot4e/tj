@@ -1,18 +1,23 @@
 use std::{
+    env, iter,
     path::{Path, PathBuf},
     time::Duration,
 };
 
 use clap::{Args, value_parser};
+use console::truncate_str;
 
 use super::{Error, parse_seconds};
 use crate::{
     config::Config,
     files,
     http::Client,
-    parallel, paths,
+    parallel, paths, process,
     verify::{self, Split},
 };
+
+/// How much of the command the summary shows.
+const COMMAND_WIDTH: usize = 60;
 
 #[derive(Debug, Args)]
 pub(super) struct Verify {
@@ -80,7 +85,12 @@ impl Verify {
             force: self.force,
         };
         let summary = verify::run(&config, client, paths, options)?;
-        summary.show();
+        let args = env::args_os().skip(1);
+        let args = args.map(|arg| arg.to_string_lossy().into_owned());
+        let command: Vec<_> = iter::once("tj".to_owned()).chain(args).collect();
+        let command = process::join(&command).unwrap_or_else(|_| "tj verify".to_owned());
+        // Shells can expand a pattern to many files.
+        summary.show(&truncate_str(&command, COMMAND_WIDTH, "…"));
         Ok(summary.succeeded())
     }
 }

@@ -33,11 +33,15 @@ fn reports_each_result() {
     let stderr = project.fail(&["verify"]);
     for message in [
         "2 verified, 2 failed, 1 ignored, 0 not run",
+        "\n━━ summary: tj verify ━━\nfailed: ",
         "failed: wrong.test.steps",
         "PROBLEM is not specified",
     ] {
         assert!(stderr.contains(message), "{stderr}");
     }
+    let stderr = project.fail(&["verify", "wrong.test.steps", "--tle", "9"]);
+    let header = "\n━━ summary: tj verify wrong.test.steps --tle 9 ━━\n";
+    assert!(stderr.contains(header), "{stderr}");
     project.succeed(&["run", "ok.test.steps"]);
 }
 
