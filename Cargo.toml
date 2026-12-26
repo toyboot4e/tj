@@ -72,6 +72,13 @@ path = "tools/compare-configs/main.rs"
 name = "compare-outputs"
 path = "tools/compare-outputs/main.rs"
 
+# Backtraces need only the lines, and full debug information slows down linking.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

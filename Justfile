@@ -27,8 +27,10 @@ check:
 fix:
     hk fix --all
 
+# Without a selection of targets, Cargo also builds the examples that tests run, and only once
 # Run unit, integration and doc tests
-test: test-unit test-colors test-doc
+test: && test-colors
+    cargo test
 
 # `--all-targets` alone builds examples only as tests, without the program that tests run
 test-unit:
