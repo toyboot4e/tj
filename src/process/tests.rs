@@ -71,13 +71,21 @@ fn quotes_arguments() {
     let argv = ["a b", "c", "'"].map(str::to_owned);
     let joined = join(&argv).unwrap();
     assert_eq!(split(&joined).unwrap(), argv);
+    assert_eq!(
+        split(r##"#a b#c # '#d' "#e" \#f \ #g"##).unwrap(),
+        if cfg!(windows) {
+            vec!["#a", "b#c", "#", "#d", "#e", r"\#f", "\\", "#g"]
+        } else {
+            vec!["#a", "b#c", "#", "#d", "#e", "#f", " #g"]
+        }
+    );
     assert!(split("a 'b").is_err());
     assert!(split(" ").is_err());
 }
 
 #[test]
 fn splits_windows_paths() {
-    let split = |command: &str| shlex::split(&escape_backslashes(command)).unwrap();
+    let split = |command: &str| shlex::split(&escape(command, true)).unwrap();
     assert_eq!(
         split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#),
         [r".\a.exe", r"C:\a b\c", r"d\e", r"it's\f"]

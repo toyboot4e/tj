@@ -1,5 +1,4 @@
 use std::{
-    borrow::Cow,
     env::{self, consts::EXE_SUFFIX},
     io::{self, Read},
     path::PathBuf,
@@ -228,18 +227,14 @@ pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, Ex
     ))
 }
 
-/// Splits a command like a shell does, except that `\` separates paths on Windows.
+/// Splits a command like a shell does, except that `#` starts no comment, and that `\` separates
+/// paths on Windows.
 ///
 /// # Errors
 ///
 /// Fails if the command is empty or a quote is not closed.
 pub fn split(command: &str) -> Result<Vec<String>, Error> {
-    let escaped = if cfg!(windows) {
-        Cow::Owned(escape_backslashes(command))
-    } else {
-        Cow::Borrowed(command)
-    };
-    match shlex::split(&escaped) {
+    match shlex::split(&escape(command, cfg!(windows))) {
         None => Err(Error::UnbalancedQuotes(command.to_owned())),
         Some(argv) if argv.is_empty() => Err(Error::Empty),
         Some(argv) => Ok(argv),
@@ -306,18 +301,27 @@ fn split_env(argv: &[String]) -> (Vec<(&str, &str)>, &[String]) {
     (vec![], argv)
 }
 
-/// Doubles backslashes outside of single quotes, so that `shlex` takes them literally.
-fn escape_backslashes(command: &str) -> String {
+/// Makes `shlex` take `#` literally instead of as a comment, and backslashes too if they separate
+/// paths.
+fn escape(command: &str, has_literal_backslashes: bool) -> String {
     let mut quote = None;
     let mut result = String::with_capacity(command.len());
-    for c in command.chars() {
-        match quote {
-            None if matches!(c, '\'' | '"') => quote = Some(c),
-            Some(q) if q == c => quote = None,
-            _ => {}
-        }
+    let mut chars = command.chars();
+    while let Some(c) = chars.next() {
         if c == '\\' && quote != Some('\'') {
             result.push(c);
+            if has_literal_backslashes {
+                result.push(c);
+            } else {
+                result.extend(chars.next());
+            }
+            continue;
+        }
+        match quote {
+            None if matches!(c, '\'' | '"') => quote = Some(c),
+            None if c == '#' => result.push('\\'),
+            Some(q) if q == c => quote = None,
+            _ => {}
         }
         result.push(c);
     }
