@@ -6,7 +6,10 @@ local linters = new Mapping<String, Step> {
   ["newlines"] = Builtins.newlines
   ["cargo-fmt"] = Builtins.cargo_fmt
   ["cargo-clippy"] = (Builtins.cargo_clippy) {
-    check = "cargo clippy --manifest-path {{workspace_indicator}} --quiet --all-targets -- -D warnings"
+    local clippy = "cargo clippy --manifest-path {{workspace_indicator}} --quiet --all-targets"
+    check = "\(clippy) -- -D warnings"
+    // `--fix` caps denied lints to warnings, so a second pass is what fails the hook.
+    fix = "\(clippy) --fix --allow-dirty --allow-staged && \(clippy) -- -D warnings"
   }
   ["nixfmt"] = Builtins.nix_fmt
 }
