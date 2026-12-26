@@ -1,6 +1,6 @@
 ---
 name: mutants-fix
-description: Run cargo-mutants on tj and add tests for the mutants that no test catches, then land them. Use when the user asks to run or fix mutants, or to look for untested code. Without an argument, it looks at what changed on main since the last run. `all` looks at all code, and a commit at what changed since it.
+description: Run cargo-mutants on tj and add tests for the mutants that no test catches, then commit them. Use when the user asks to run or fix mutants, or to look for untested code. Without an argument, it looks at what changed on main since the last run. `all` looks at all code, and a commit at what changed since it.
 argument-hint: "[all | commit]"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "[all | commit]"
 
 Argument: `$ARGUMENTS`
 
-1. Work in your own worktree as `AGENTS.md` says, up to date with `main`.
+1. Work in your own git worktree, on its own branch, up to date with `main`.
 2. Run `just mutants-main $ARGUMENTS` in the background, so that you are told when it ends. Do not start it while another one runs.
    - It checks the commit of `main` in the worktree `.claude/worktrees/mutants` of the main checkout, which stays for later runs. Never edit files there or remove it.
    - `refs/mutants/last` is the commit that the last run checked. Later runs do not show its missed mutants again, so handle all of them.
@@ -19,7 +19,7 @@ Argument: `$ARGUMENTS`
    - Write tests in your own worktree for the entries of `missed.txt` in the meantime.
 4. Add tests by the rules below.
 5. When it ends, run `just mutants -j 2 --re <regex>` in your own worktree for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed. `--re` adds every mutant that deletes a field, whatever the regex is, so name the files too with `-f <path>`. Quote each regex twice, as in `--re "'a|b'"`, or `just` splits it and all mutants run. Check that `Found ... mutants` is the number that you expect.
-6. Commit and land as `AGENTS.md` says.
+6. Commit by the rules of `AGENTS.md`.
 7. Report how many were missed and are caught now, and list the rest with the reason for each.
 
 ## Tests
