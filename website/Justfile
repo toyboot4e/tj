@@ -1,3 +1,10 @@
+alias b := build
+alias w := wasm
+alias p := page
+alias i := images
+alias t := test
+alias s := serve
+
 # The page needs only `dist`, on any static server
 default: build test
 
