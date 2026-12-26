@@ -14,13 +14,16 @@ $ tj doctor
   [32mok[0m     git
   [32mok[0m     clipboard: pbcopy
   [32mok[0m     browser: true
+
 # In a contest directory, it checks that too
 $ tj new abc300 --choice all
 created /home/me/abc300
 created /home/me/abc300/a
 created /home/me/abc300/b
 created /home/me/abc300/c
+
 $ cd abc300
+
 $ tj doctor
 [1mAccounts[0m
   [32mok[0m     AtCoder: logged in

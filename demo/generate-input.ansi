@@ -1,19 +1,22 @@
 # Looks for an input where ./a.out differs from the naive solution
 $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 saved hack-000
+
 $ tj test hack-000
-[31mWA[0m hack-000 (0.003 s, 2 MB)
+[31mWA[0m hack-000 (0.004 s, 2 MB)
 [1minput:[0m
 21
 [1moutput:[0m
 43
 [1mexpected:[0m
 42
-[31m0/1 accepted[0m (max 0.003 s, 2 MB)
+[31m0/1 accepted[0m (max 0.004 s, 2 MB)
+
 # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
 saved random-000
 saved random-001
+
 # Fills in the missing outputs
 $ tj generate-output -c ./naive
 saved test/random-000.out

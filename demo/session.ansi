@@ -2,14 +2,18 @@
 $ tj session
 atcoder: logged in
 yukicoder: not logged in
+
 # Has config.toml and the templates
 $ tj config-dir
 /home/me/.config/tj
+
 $ tj templates
 cpp
 rust
+
 $ tj url abc300 abc300_a
 https://atcoder.jp/contests/abc300/tasks/abc300_a
+
 # Such formats name the directories of contests and tasks
 $ tj format '{ContestID}-{tasklabel}' abc300 A
 abc300-a

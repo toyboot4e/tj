@@ -327,7 +327,8 @@ fn mask(text: &str) -> String {
     varying.replace_all(text, "_").into_owned()
 }
 
-/// Runs the commands of a recording, and returns the new one.
+/// Runs the commands of a recording, and returns the new one, with an empty line before each command
+/// and its comments.
 fn record(name: &str, recording: &str) -> String {
     let project = Project::new(&[]);
     prepare(&project, name);
@@ -336,8 +337,17 @@ fn record(name: &str, recording: &str) -> String {
     let mut dir = home.clone();
     let mut text = String::new();
     let mut width = 80;
+    let mut has_comment = false;
     for line in recording.lines() {
-        if line.starts_with("# ") {
+        let is_comment = line.starts_with("# ");
+        if !is_comment && command(line).is_none() {
+            continue;
+        }
+        if !has_comment && !text.is_empty() && !text.ends_with("\n\n") {
+            text.push('\n');
+        }
+        has_comment = is_comment;
+        if is_comment {
             writeln!(text, "{line}").unwrap();
             width = window_width(line).unwrap_or(width);
             continue;
