@@ -11,7 +11,7 @@ The shell of the repository, which nix-direnv loads here too, is enough. `just` 
 
 ## Deployment
 
-CI deploys each push to `main` that passes everything else, as the Worker `tj-website` of Cloudflare. It takes these from the settings of the repository on GitHub:
+CI deploys each push to `main` that passes everything else, as the Worker `tj` of Cloudflare. It takes these from the settings of the repository on GitHub:
 
 - The secret `CLOUDFLARE_API_TOKEN`, which can edit Workers
 - The secret `CLOUDFLARE_ACCOUNT_ID`

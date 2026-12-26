@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "tj-website",
+      "name": "tj",
       "dependencies": {
         "@bjorn3/browser_wasi_shim": "0.4.2",
         "@xterm/addon-fit": "0.11.0",
