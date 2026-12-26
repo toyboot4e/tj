@@ -292,7 +292,6 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 ## Development
 
 ```sh
-nix develop       # enter a shell with the tools, or use direnv
 just setup        # install the Git hooks, once
 just              # lint and test
 just test-live    # run the tests that access the judges
