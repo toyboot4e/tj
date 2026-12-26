@@ -52,11 +52,22 @@ function main(): void {
 
 /** Builds tj and returns its metrics. */
 function measure(): Metrics & { platform: string } {
-  output("cargo", "build", "--locked", "--release");
+  // This also downloads the crates, so that the time of the release build leaves it out.
   output("cargo", "build", "--locked", "--example", "stub");
-  const build = measureBuild();
+  const directory = mkdtempSync(join(tmpdir(), "tj-build-"));
+  try {
+    return measureRelease(directory);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+}
+
+/** Builds tj in an empty directory, without any cache, and returns the metrics of that build. */
+function measureRelease(directory: string): Metrics & { platform: string } {
+  const command = ["cargo", "build", "--locked", "--release", "--target-dir", directory];
+  const build = round(milliseconds(command) / 1000);
+  const tj = join(directory, "release", `tj${SUFFIX}`);
   const target = resolve(process.env.CARGO_TARGET_DIR ?? "target");
-  const tj = join(target, "release", `tj${SUFFIX}`);
   const stub = join(target, "debug", "examples", `stub${SUFFIX}`);
 
   const tree = output("cargo", "tree", "--locked", "--edges=normal", "--prefix=none");
@@ -70,17 +81,6 @@ function measure(): Metrics & { platform: string } {
     build,
     ...measureSpeed(tj, stub),
   };
-}
-
-/** Returns how many seconds a release build takes without any cache. */
-function measureBuild(): number {
-  const directory = mkdtempSync(join(tmpdir(), "tj-build-"));
-  try {
-    const command = ["cargo", "build", "--locked", "--release", "--target-dir", directory];
-    return round(milliseconds(command) / 1000);
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
 }
 
 /** Times tj relative to bare runs of the stub, so that runners of different speed compare. */

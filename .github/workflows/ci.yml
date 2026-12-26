@@ -54,7 +54,6 @@ jobs:
       - if: runner.os == 'macOS'
         run: brew install go
       - run: just test-system
-      - run: cargo build --locked --release
       - uses: oven-sh/setup-bun@v2.2.0
       - run: just metrics > metrics.json
         shell: bash
