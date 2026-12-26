@@ -2,7 +2,7 @@ use std::io::{IsTerminal, stdin};
 
 use clap::{Args, ValueEnum};
 
-use super::Error;
+use super::{Error, screen};
 use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
@@ -132,7 +132,7 @@ const fn status(is_logged_in: bool) -> &'static str {
 
 fn read_secret(prompt: &str) -> Result<String, Error> {
     let secret = if stdin().is_terminal() {
-        dialoguer::Password::new().with_prompt(prompt).interact()?
+        screen::read_secret(prompt).map_err(Error::Terminal)?
     } else {
         let mut line = String::new();
         stdin().read_line(&mut line).map_err(Error::Stdin)?;

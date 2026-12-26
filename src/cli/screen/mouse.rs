@@ -1,4 +1,4 @@
-//! Lets the terminal report the mouse. On Windows, this does nothing.
+//! Lets the terminal report the mouse, and hides what the user types. On Windows, this does nothing.
 
 use std::io;
 
@@ -17,27 +17,30 @@ mod modes {
     const ENABLE: &str = "\x1b[?1002h\x1b[?1006h";
     const DISABLE: &str = "\x1b[?1006l\x1b[?1002l";
 
-    /// The modes to restore. This is global, as an interrupt has to restore them too.
-    static SAVED: Mutex<Option<Termios>> = Mutex::new(None);
+    /// The modes to restore, and whether the mouse is reported. This is global, as an interrupt has to
+    /// restore them too.
+    static SAVED: Mutex<Option<(Termios, bool)>> = Mutex::new(None);
 
-    pub(super) fn enable() -> io::Result<()> {
+    pub(super) fn enable(has_mouse: bool) -> io::Result<()> {
         let saved = tcgetattr(io::stdin())?;
-        // Without this, reports that arrive between two reads would show on the screen.
+        // Without this, input that arrives between two reads would show on the screen.
         let mut modes = saved.clone();
         modes
             .local_modes
             .remove(LocalModes::ECHO | LocalModes::ICANON);
-        *SAVED.lock().unwrap_or_else(PoisonError::into_inner) = Some(saved);
+        *SAVED.lock().unwrap_or_else(PoisonError::into_inner) = Some((saved, has_mouse));
         tcsetattr(io::stdin(), OptionalActions::Drain, &modes)?;
-        write(ENABLE)
+        if has_mouse { write(ENABLE) } else { Ok(()) }
     }
 
     pub(super) fn disable() {
         let saved = SAVED.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some(saved) = saved {
+        if let Some((saved, has_mouse)) = saved {
             // There is nothing left to do if the terminal is gone.
-            let _ = write(DISABLE);
-            // The shell must not get the reports that nobody has read.
+            if has_mouse {
+                let _ = write(DISABLE);
+            }
+            // The shell must not get the input that nobody has read.
             let _ = tcsetattr(io::stdin(), OptionalActions::Flush, &saved);
         }
     }
@@ -54,7 +57,7 @@ mod modes {
     use std::io;
 
     #[expect(clippy::unnecessary_wraps, reason = "it can fail on other systems")]
-    pub(super) const fn enable() -> io::Result<()> {
+    pub(super) const fn enable(_has_mouse: bool) -> io::Result<()> {
         Ok(())
     }
 
@@ -65,14 +68,23 @@ mod modes {
     pub(super) fn disable() {}
 }
 
-/// Makes the terminal report the mouse until this is dropped.
+/// Hides what the user types until this is dropped.
 pub(in crate::cli) struct Capture(());
 
 impl Capture {
+    /// Makes the terminal report the mouse too.
     pub(in crate::cli) fn new() -> io::Result<Self> {
+        Self::with(true)
+    }
+
+    pub(super) fn keys() -> io::Result<Self> {
+        Self::with(false)
+    }
+
+    fn with(has_mouse: bool) -> io::Result<Self> {
         // This also cleans up if only a part of it works.
         let capture = Self(());
-        modes::enable()?;
+        modes::enable(has_mouse)?;
         Ok(capture)
     }
 }

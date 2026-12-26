@@ -321,6 +321,26 @@ fn asks_before_submission() {
     }
 }
 
+#[test]
+fn hides_secrets() {
+    let project = Project::new(&[]);
+    prepare(&project, "login");
+    page(&project, "https://yukicoder.me/api/v1/authUser", "");
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let command = "stty -g > before; tj login yukicoder; stty -g > after";
+    let keys = "secrex\x7ft\r";
+    let output = record_terminal(&project, &root, &dir, 80, command, keys, |output| {
+        output.contains("API key: ")
+    });
+    assert!(output.contains("API key: ******\r"), "{output}");
+    assert!(!output.contains("API key: *******"), "{output}");
+    assert!(!output.contains("secre"), "{output}");
+    let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+    assert!(read(".local/share/tj/session.json").contains("\"secret\""));
+    assert_eq!(read("before"), read("after"));
+}
+
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
     let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();

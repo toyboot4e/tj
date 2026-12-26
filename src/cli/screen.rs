@@ -37,6 +37,44 @@ pub(super) fn read_inputs(send: impl Fn(Input) -> bool) {
     }
 }
 
+/// Asks for a secret, and shows a `*` for each character.
+pub(super) fn read_secret(prompt: &str) -> io::Result<String> {
+    let term = Term::stderr();
+    if !term.is_term() {
+        return Err(io::ErrorKind::NotConnected.into());
+    }
+    let _capture = Capture::keys()?;
+    let mut secret = String::new();
+    loop {
+        term.clear_line()?;
+        let width = term.size().1.into();
+        term.write_str(&stars(prompt, secret.chars().count(), width))?;
+        match term.read_key()? {
+            Key::Enter => break,
+            Key::Backspace => {
+                secret.pop();
+            }
+            Key::Char(CTRL_U) => secret.clear(),
+            Key::Char(c) if !c.is_control() => secret.push(c),
+            _ => {}
+        }
+    }
+    term.write_line("")?;
+    Ok(secret)
+}
+
+/// Draws a prompt with a `*` for each character, or with their number if they don't fit in a line.
+fn stars(prompt: &str, count: usize, width: usize) -> String {
+    let line = format!("{prompt}: {}", "*".repeat(count));
+    // The cursor takes a column too.
+    if line.len() < width {
+        return line;
+    }
+    let end = format!("... ({count} characters)");
+    let line = truncate_str(&line, width.saturating_sub(end.len() + 1), "");
+    format!("{line}{end}")
+}
+
 /// What the terminal shows.
 #[derive(Default)]
 pub(super) struct Screen {

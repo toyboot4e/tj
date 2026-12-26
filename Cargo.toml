@@ -10,7 +10,7 @@ repository = "https://github.com/toyboot4e/tj"
 clap = { version = "4", features = ["derive"] }
 console = { version = "0.16", default-features = false }
 ctrlc = { version = "3", features = ["termination"] }
-dialoguer = { version = "0.12", default-features = false, features = ["password"] }
+dialoguer = { version = "0.12", default-features = false }
 dunce = "1"
 # Later versions make `url` depend on ICU4X, which is about 20 crates.
 idna_adapter = "~1.0"

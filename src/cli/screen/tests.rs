@@ -16,6 +16,15 @@ fn scroll_bars() {
 }
 
 #[test]
+fn stars_fit_in_a_line() {
+    assert_eq!(stars("key", 0, 40), "key: ");
+    assert_eq!(stars("key", 34, 40), format!("key: {}", "*".repeat(34)));
+    let long = stars("key", 35, 40);
+    assert_eq!(long, format!("key: {}... (35 characters)", "*".repeat(15)));
+    assert_eq!(long.len(), 39);
+}
+
+#[test]
 fn fits_wide_characters() {
     assert_eq!(fit("ab", 3), "ab ");
     assert_eq!(fit("abcd", 3), "abc");
