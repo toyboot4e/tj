@@ -1,4 +1,17 @@
-use std::env::consts::EXE_SUFFIX;
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "`unreachable_pub` refuses a plain `pub` here"
+)]
+#![expect(
+    clippy::significant_drop_tightening,
+    reason = "tests hold the lock until they end"
+)]
+
+use std::{
+    env::consts::EXE_SUFFIX,
+    ops::Deref,
+    sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard},
+};
 
 use crate::project::Project;
 
@@ -13,12 +26,36 @@ const CONTEST: &str = r#"{
     ]
 }"#;
 
+/// On Windows, `tj doctor` finds the orphans of other tests too.
+static DOCTORS: RwLock<()> = RwLock::new(());
+
+/// Waits until no other test runs `tj doctor`, and keeps them from running it.
+pub(super) fn without_other_doctors() -> RwLockWriteGuard<'static, ()> {
+    DOCTORS.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Patient {
+    project: Project,
+    _guard: RwLockReadGuard<'static, ()>,
+}
+
+impl Deref for Patient {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
+}
+
 /// Creates a project where no other process runs, except those in `processes`.
-fn project(files: &[(&str, &str)]) -> Project {
+fn project(files: &[(&str, &str)]) -> Patient {
     let project = Project::new(files);
     project.copy_stub(&format!("bin/ps{EXE_SUFFIX}"));
     project.write("../home/processes", "");
-    project
+    Patient {
+        project,
+        _guard: DOCTORS.read().unwrap_or_else(PoisonError::into_inner),
+    }
 }
 
 /// Returns the lines about problems.

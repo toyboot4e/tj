@@ -71,6 +71,21 @@ fn main() -> Result<ExitCode> {
                     .stdin(Stdio::null())
                     .spawn()?;
             }
+            "save-pid" => fs::write(argument()?, std::process::id().to_string())?,
+            // Runs the rest of the steps as a command, and waits for it.
+            "host" => {
+                command(&steps)?.status()?;
+                steps.clear();
+            }
+            // Does the same without waiting, so that the command becomes an orphan.
+            "abandon" => {
+                command(&steps)?.spawn()?;
+                steps.clear();
+            }
+            #[cfg(unix)]
+            "leave-terminal" => {
+                rustix::process::setsid()?;
+            }
             "exit" => return Ok(ExitCode::from(argument()?.parse::<u8>()?)),
             // Compares the next argument with the words of the remaining files, joined without spaces.
             "check" => {
@@ -107,6 +122,17 @@ fn main() -> Result<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn command(argv: &VecDeque<String>) -> Result<Command> {
+    let program = argv.front().ok_or("no command")?;
+    let mut command = Command::new(program);
+    command
+        .args(argv.iter().skip(1))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    Ok(command)
 }
 
 fn home() -> Result<PathBuf> {

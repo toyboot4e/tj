@@ -115,21 +115,6 @@ fn git_cleans_up_when_tj_ends() {
     }
 }
 
-#[test]
-fn ends_with_parent() {
-    let project = Project::new(&[("test/a.in", "")]);
-    let mut shell = project.program_in(&project.work(), "sh".as_ref());
-    shell.args(["-c", "\"$@\" & echo $! > tj; wait", "sh"]);
-    let command = project.command_in(&project.work(), &["test", "-c", STUCK]);
-    let mut shell = start(shell.arg(command.get_program()).args(command.get_args()));
-    let solution = wait_for_pid(&project.work().join("solution"));
-    let tj = wait_for_pid(&project.work().join("tj"));
-    shell.kill().unwrap();
-    shell.wait().unwrap();
-    wait_for_end(solution);
-    wait_for_end(tj);
-}
-
 /// Restoring the terminal waits until its output is read.
 #[test]
 fn interrupt_does_not_wait_for_terminal() {
