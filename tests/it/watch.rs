@@ -1,3 +1,9 @@
+use std::{
+    fs::{self, File},
+    thread,
+    time::{Duration, Instant},
+};
+
 use crate::project::{Project, stderr};
 
 fn project(url: &str) -> Project {
@@ -57,4 +63,58 @@ fn history_starts_with_a_day_in_japan() {
         table.contains("abc3002") && !table.contains("abc3001"),
         "{table}"
     );
+}
+
+#[test]
+fn shows_progress_while_waiting() {
+    let project = Project::new(&[
+        (
+            "../home/.local/share/tj/session.json",
+            r#"{"atcoder": "x"}"#,
+        ),
+        ("log", ""),
+    ]);
+    let atcoder = "<table><tbody><tr><td><time>2025-04-24 19:15:34+0900</time></td>\
+        <td><a href='/contests/abc300/tasks/abc300_a'>A - New</a></td><td><a>me</a></td>\
+        <td><a href='?f.Language=1'>Python</a></td><td class='submission-score' data-id='1'>0</td><td>265 Byte</td>\
+        <td colspan='3' class='waiting-judge'><span class='label'>2/7</span></td></tr></tbody></table>";
+    let codeforces = r#"{"status": "OK", "result": [{"id": 1, "contestId": 1900,
+        "problem": {"index": "A", "name": "Water"}, "programmingLanguage": "C++20",
+        "testset": "TESTS", "passedTestCount": 2, "timeConsumedMillis": 0,
+        "memoryConsumedBytes": 0}]}"#;
+    for (args, url, page, progress) in [
+        (
+            &["watch", "-c", "abc300"][..],
+            "https://atcoder.jp/contests/abc300/submissions/me",
+            atcoder,
+            "A - New (Python): 2/7",
+        ),
+        (
+            &["watch", "me"],
+            "https://codeforces.com/api/user.status",
+            codeforces,
+            "1900A Water (C++20): judging on test 3",
+        ),
+    ] {
+        let log = project.work().join("log");
+        let mut tj = project
+            .offline(args, &[(url, page)])
+            .stderr(File::create(&log).unwrap())
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        let is_shown = loop {
+            if fs::read_to_string(&log).unwrap().contains(progress) {
+                break true;
+            }
+            if start.elapsed() > Duration::from_secs(20) || tj.try_wait().unwrap().is_some() {
+                break false;
+            }
+            thread::sleep(Duration::from_millis(10));
+        };
+        // It would wait for the verdict for long.
+        let _ = tj.kill();
+        tj.wait().unwrap();
+        assert!(is_shown, "{args:?}: {}", fs::read_to_string(&log).unwrap());
+    }
 }
