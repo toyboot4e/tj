@@ -13,7 +13,10 @@ Argument: `$ARGUMENTS`
    - It checks the commit of `main` in the worktree `.claude/worktrees/mutants` of the main checkout, which stays for later runs. Never edit files there or remove it.
    - `refs/mutants/last` is the commit that the last run checked. Later runs do not show its missed mutants again, so handle all of them.
    - A run with `all` can take more than an hour. Suggest one once in a while, as other runs do not notice when changes to tests leave old code untested.
-3. Tell the user how many mutants there are. Write tests in your own worktree for the entries of `mutants.out/missed.txt` in the worktree of the run while it goes on.
+3. Tell the user how many mutants there are, and print the progress while the run goes on, such as `70/247 checked, 2 missed`.
+   - Watch it with one `Monitor` that reads only the `.txt` files of `mutants.out` in the worktree of the run, every 30 seconds. It should report new lines of `missed.txt` and `timeout.txt` at once, and the counts at each quarter of the mutants.
+   - Never add load for it: no builds, no tests and no other `cargo mutants`.
+   - Write tests in your own worktree for the entries of `missed.txt` in the meantime.
 4. Add tests by the rules below.
 5. When it ends, run `just mutants -j 2 --re <regex>` in your own worktree for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed. `--re` adds every mutant that deletes a field, about 24 of them, whatever the regex is.
 6. Commit and land as `AGENTS.md` says.
