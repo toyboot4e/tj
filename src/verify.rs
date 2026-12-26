@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     str::FromStr,
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -16,8 +17,9 @@ use crate::{
     compare::Comparator,
     config::Config,
     http::Client,
-    judge::Cache,
+    judge::{self, Cache, Problem},
     language::{Language, Target},
+    parallel::{self, Slots},
     process,
     runner::{self, Runner},
 };
@@ -26,14 +28,29 @@ use crate::{
 pub struct Options {
     /// Time limit per test case, unless the file specifies another.
     pub tle: Duration,
+    /// How many files and test cases to run at the same time.
     pub jobs: usize,
     /// No new file is started after this much time.
     pub timeout: Option<Duration>,
 }
 
-struct Judge<'a> {
+type Log<'a> = &'a (dyn Fn(&str) + Sync);
+
+/// What the threads that verify files share.
+struct Verifier<'a> {
+    config: &'a Config,
     client: &'a Client,
-    cache: Cache,
+    basedir: &'a Path,
+    options: Options,
+    cache: Mutex<Cache>,
+    slots: Slots,
+}
+
+enum Outcome {
+    Verified,
+    Ignored,
+    Failed,
+    Skipped,
 }
 
 #[derive(Debug, Default)]
@@ -67,7 +84,7 @@ impl Summary {
     }
 }
 
-/// Verifies each file in order and collects the results.
+/// Verifies files, up to `options.jobs` at the same time, and collects the results.
 pub fn run(
     config: &Config,
     client: &Client,
@@ -76,101 +93,145 @@ pub fn run(
 ) -> Result<Summary> {
     let basedir = env::current_dir().context("failed to get the current directory")?;
     let start = Instant::now();
-    let mut judge = Judge {
+    let verifier = Verifier {
+        config,
         client,
-        cache: Cache::default(),
+        basedir: &basedir,
+        options,
+        cache: Mutex::default(),
+        slots: Slots::new(options.jobs),
     };
-    let mut summary = Summary::default();
-
-    for path in paths {
+    let outcomes = parallel::map(&paths, options.jobs, |path| {
         if options.timeout.is_some_and(|t| start.elapsed() >= t) {
-            summary.skipped.push(path);
-            continue;
+            return Outcome::Skipped;
         }
-        eprintln!("verify: {}", path.display());
-        match verify_file(config, &mut judge, &path, &basedir, options) {
-            Ok(true) => summary.verified.push(path),
-            Ok(false) => {
-                eprintln!("ignored: {}", path.display());
-                summary.ignored.push(path);
-            }
-            Err(e) => {
-                eprintln!("error: {}: {e:#}", path.display());
-                if env::var_os("GITHUB_ACTIONS").is_some() {
-                    println!("::error file={}::failed to verify", path.display());
-                }
-                summary.failed.push(path);
-            }
+        if options.jobs <= 1 {
+            return verifier.verify(path, &|text| eprint!("{text}"));
+        }
+        // Print at once, so that files don't mix.
+        let buffer = Mutex::new(String::new());
+        let outcome = verifier.verify(path, &|text| {
+            buffer
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push_str(text);
+        });
+        eprint!(
+            "{}",
+            buffer.into_inner().unwrap_or_else(PoisonError::into_inner)
+        );
+        outcome
+    });
+
+    let mut summary = Summary::default();
+    for (path, outcome) in paths.into_iter().zip(outcomes) {
+        match outcome {
+            Outcome::Verified => summary.verified.push(path),
+            Outcome::Ignored => summary.ignored.push(path),
+            Outcome::Failed => summary.failed.push(path),
+            Outcome::Skipped => summary.skipped.push(path),
         }
     }
     Ok(summary)
 }
 
-/// Returns `false` if the file is ignored in every environment.
-fn verify_file(
-    config: &Config,
-    judge: &mut Judge<'_>,
-    path: &Path,
-    basedir: &Path,
-    options: Options,
-) -> Result<bool> {
-    let language = Language::detect(config, path)?;
-    let targets = language.targets(path, basedir)?;
-    for target in &targets {
-        verify_target(judge, target, path, basedir, options)?;
+impl Verifier<'_> {
+    fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
+        log(&format!("verify: {}\n", path.display()));
+        match self.verify_file(path, log) {
+            Ok(true) => Outcome::Verified,
+            Ok(false) => {
+                log(&format!("ignored: {}\n", path.display()));
+                Outcome::Ignored
+            }
+            Err(e) => {
+                log(&format!("error: {}: {e:#}\n", path.display()));
+                if env::var_os("GITHUB_ACTIONS").is_some() {
+                    println!("::error file={}::failed to verify", path.display());
+                }
+                Outcome::Failed
+            }
+        }
     }
-    Ok(!targets.is_empty())
-}
 
-fn verify_target(
-    judge: &mut Judge<'_>,
-    target: &Target<'_>,
-    path: &Path,
-    basedir: &Path,
-    options: Options,
-) -> Result<()> {
-    let attributes = &target.attributes;
-    let is_standalone = attributes.contains_key("STANDALONE");
-    let dir = if is_standalone {
-        judge.cache.scratch()?
-    } else {
-        let url = attributes
-            .get("PROBLEM")
-            .context("PROBLEM is not specified")?;
-        judge
-            .cache
-            .problem(judge.client, url)
-            .with_context(|| format!("failed to prepare {url}"))?
-    };
-
-    let mut runner = Runner {
-        comparator: Comparator {
-            error: number(attributes, "ERROR")?,
-            ..Comparator::default()
-        },
-        time_limit: Some(match number(attributes, "TLE")? {
-            Some(seconds) => Duration::try_from_secs_f64(seconds)?,
-            None => options.tle,
-        }),
-        memory_limit: number(attributes, "MLE")?,
-        jobs: options.jobs,
-        ..Runner::default()
-    };
-    if let Some(compile) = target.compile_command(path, basedir, &dir)? {
-        process::run(&compile)?;
+    /// Returns `false` if the file is ignored in every environment.
+    fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool> {
+        let language = Language::detect(self.config, path)?;
+        let targets = self.slots.run(|| language.targets(path, self.basedir))?;
+        for target in &targets {
+            self.verify_target(target, path, log)?;
+        }
+        Ok(!targets.is_empty())
     }
-    runner.command = target.execute_command(path, basedir, &dir)?;
 
-    if is_standalone {
-        let execution = process::execute(&runner.command, Stdio::null(), runner.time_limit)?;
-        ensure!(!execution.timed_out, "the time limit is exceeded");
-        ensure!(execution.succeeded(), "{}", execution.status);
-        return Ok(());
+    /// Returns the directory of a problem. Only one thread downloads at a time.
+    fn problem(&self, url: &str, log: Log<'_>) -> Result<PathBuf> {
+        if matches!(Problem::from_url(url), Ok(Problem::AtCoder(_))) {
+            log("warning: AtCoder doesn't publish system test cases, so only samples are used\n");
+        }
+        if let Some(dir) = Cache::find(url) {
+            return Ok(dir);
+        }
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .problem(self.client, url)
+            .with_context(|| format!("failed to prepare {url}"))
     }
-    let (cases, checker) = runner::load(&dir.join("test"), &Format::new(DEFAULT_FORMAT)?)?;
-    runner.checker = checker.map(|path| vec![path.display().to_string()]);
-    ensure!(runner.run(&cases)?, "the solution is not accepted");
-    Ok(())
+
+    fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<()> {
+        let options = self.options;
+        let attributes = &target.attributes;
+        let problem = if attributes.contains_key("STANDALONE") {
+            None
+        } else {
+            let url = attributes
+                .get("PROBLEM")
+                .context("PROBLEM is not specified")?;
+            Some(self.problem(url, log)?)
+        };
+
+        let mut runner = Runner {
+            comparator: Comparator {
+                error: number(attributes, "ERROR")?,
+                ..Comparator::default()
+            },
+            time_limit: Some(match number(attributes, "TLE")? {
+                Some(seconds) => Duration::try_from_secs_f64(seconds)?,
+                None => options.tle,
+            }),
+            memory_limit: number(attributes, "MLE")?,
+            jobs: options.jobs,
+            ..Runner::default()
+        };
+        let build = judge::build_dir()?;
+        if let Some(compile) = target.compile_command(path, self.basedir, build.path())? {
+            self.slots.run(|| {
+                if options.jobs <= 1 {
+                    process::run(&compile)
+                } else {
+                    process::run_logged(&compile, log)
+                }
+            })?;
+        }
+        runner.command = target.execute_command(path, self.basedir, build.path())?;
+
+        let Some(dir) = problem else {
+            let execution = self
+                .slots
+                .run(|| process::execute(&runner.command, Stdio::null(), runner.time_limit))?;
+            ensure!(!execution.timed_out, "the time limit is exceeded");
+            ensure!(execution.succeeded(), "{}", execution.status);
+            return Ok(());
+        };
+        let (cases, checker) = runner::load(&dir.join("test"), &Format::new(DEFAULT_FORMAT)?)?;
+        runner.checker = checker.map(|path| vec![path.display().to_string()]);
+        ensure!(
+            runner.run_in(&cases, &self.slots, log)?,
+            "the solution is not accepted"
+        );
+        Ok(())
+    }
 }
 
 fn number<T>(attributes: &Attributes, key: &str) -> Result<Option<T>>

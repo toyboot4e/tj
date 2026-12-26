@@ -50,6 +50,24 @@ pub fn run(argv: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Does the same as [`run`], but passes the command and what it prints to `log`.
+pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<()> {
+    log(&format!("$ {}\n", join(argv)?));
+    let output = command(argv)?
+        .stdin(Stdio::null())
+        .output()
+        .with_context(|| format!("failed to run {}", argv[0]))?;
+    log(&String::from_utf8_lossy(&output.stdout));
+    log(&String::from_utf8_lossy(&output.stderr));
+    ensure!(
+        output.status.success(),
+        "{} failed: {}",
+        argv[0],
+        output.status
+    );
+    Ok(())
+}
+
 pub fn output(argv: &[String]) -> Result<String> {
     let output = command(argv)?
         .stdin(Stdio::null())

@@ -102,7 +102,8 @@ Name a file `*.test.*` and point it at a problem:
 
 ```sh
 tj verify                     # every verification file
-tj verify a.test.cpp -j 4     # chosen files
+tj verify a.test.cpp          # chosen files
+tj verify -j 4                # up to 4 programs at the same time
 ```
 
 Every run tests every file: dependencies are not tracked, so nothing is skipped as already verified. Documents are not generated either. Test cases are cached in `.verify-helper/cache`. AtCoder problems are tested only with samples.

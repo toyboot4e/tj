@@ -19,7 +19,7 @@ pub(super) struct Verify {
     #[arg(long)]
     config_file: Option<PathBuf>,
 
-    /// Number of test cases to run in parallel
+    /// Number of files and test cases to run in parallel
     #[arg(short, long, default_value_t = 1)]
     jobs: usize,
 

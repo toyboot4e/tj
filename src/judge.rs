@@ -7,6 +7,7 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
+use tempfile::TempDir;
 use url::Url;
 
 use crate::{
@@ -190,28 +191,24 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Returns the directory of a problem if it is already downloaded.
+    #[must_use]
+    pub fn find(url: &str) -> Option<PathBuf> {
+        let problem = Problem::from_url(url).ok()?;
+        let dir = cache_dir(Path::new(CACHE_DIR), url);
+        is_cached(&dir, &problem).then_some(dir)
+    }
+
     /// Returns a directory with the cases in `test`, downloading them unless they are cached.
     pub fn problem(&mut self, client: &Client, url: &str) -> Result<PathBuf> {
         let problem = Problem::from_url(url)?;
-        let has_checker = matches!(problem, Problem::LibraryChecker(_));
         let kind = if matches!(problem, Problem::AtCoder(_)) {
             Kind::Sample
         } else {
             Kind::System
         };
-        if kind == Kind::Sample {
-            eprintln!(
-                "warning: AtCoder doesn't publish system test cases, so only samples are used"
-            );
-        }
-
         let dir = cache_dir(Path::new(CACHE_DIR), url);
-        let is_cached = if has_checker {
-            dir.join("test").join(CHECKER).exists()
-        } else {
-            dir.join("test").exists()
-        };
-        if !is_cached {
+        if !is_cached(&dir, &problem) {
             if self.has_downloaded {
                 thread::sleep(DOWNLOAD_INTERVAL);
             }
@@ -224,12 +221,22 @@ impl Cache {
         }
         Ok(dir)
     }
+}
 
-    /// Returns a directory to build files that have no problem.
-    pub fn scratch(&self) -> Result<PathBuf> {
-        let dir = Path::new(CACHE_DIR).join("standalone");
-        fs::create_dir_all(&dir)?;
-        Ok(dir)
+/// Creates a directory to build a solution in. It is deleted when the value is dropped.
+pub fn build_dir() -> Result<TempDir> {
+    fs::create_dir_all(CACHE_DIR)?;
+    Ok(tempfile::Builder::new()
+        .prefix("build-")
+        .tempdir_in(CACHE_DIR)?)
+}
+
+fn is_cached(dir: &Path, problem: &Problem) -> bool {
+    let tests = dir.join("test");
+    if matches!(problem, Problem::LibraryChecker(_)) {
+        tests.join(CHECKER).exists()
+    } else {
+        tests.exists()
     }
 }
 

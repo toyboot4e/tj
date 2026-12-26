@@ -145,3 +145,25 @@ fn config_file_is_optional_unless_given() {
     project.write("broken.toml", "[");
     project.fail(&["verify", "--config-file", "broken.toml"]);
 }
+
+#[test]
+fn files_run_in_parallel_without_mixing_output() {
+    let names: Vec<_> = (0..8).map(|i| format!("{i}.test.sh")).collect();
+    let sources: Vec<_> = (0..8).map(|i| solution(2 + i % 2)).collect();
+    let files: Vec<_> = names
+        .iter()
+        .zip(&sources)
+        .map(|(name, source)| (&**name, &**source))
+        .collect();
+    let project = project(&files);
+    let stderr = project.fail(&["verify", "-j", "4"]);
+    assert!(stderr.contains("4 verified, 4 failed"), "{stderr}");
+    for block in stderr.split("verify: ").skip(1) {
+        let i: u32 = block[..1].parse().unwrap();
+        let expected = if i.is_multiple_of(2) { "AC a" } else { "WA a" };
+        assert!(block.contains(expected), "{stderr}");
+        assert!(block.contains(&format!("$ cp {i}.test.sh")), "{stderr}");
+    }
+    let cache = project.work().join(".verify-helper/cache");
+    assert_eq!(std::fs::read_dir(cache).unwrap().count(), 1);
+}

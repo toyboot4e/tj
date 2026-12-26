@@ -13,7 +13,7 @@ use similar::TextDiff;
 use crate::{
     case::{CaseFiles, Format},
     compare::Comparator,
-    parallel,
+    parallel::{self, Slots},
     process::{self, Execution},
     style,
 };
@@ -74,10 +74,20 @@ pub struct Runner {
 impl Runner {
     /// Returns whether every test case is accepted.
     pub fn run(&self, cases: &[CaseFiles]) -> Result<bool> {
+        self.run_in(cases, &Slots::new(self.jobs), &|report| eprint!("{report}"))
+    }
+
+    /// Runs programs in the slots, and passes reports to `log`.
+    pub fn run_in(
+        &self,
+        cases: &[CaseFiles],
+        slots: &Slots,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<bool> {
         ensure!(!cases.is_empty(), "no test cases found");
         let results = parallel::map(cases, self.jobs, |case| {
-            let (verdict, execution, report) = self.run_case(case)?;
-            eprint!("{report}");
+            let (verdict, execution, report) = slots.run(|| self.run_case(case))?;
+            log(&report);
             anyhow::Ok((verdict, execution.elapsed, execution.memory))
         })
         .into_iter()
@@ -90,8 +100,8 @@ impl Runner {
         let slowest = results.iter().map(|r| r.1).max().unwrap_or_default();
         let heaviest = results.iter().map(|r| r.2).max().unwrap_or_default();
         let summary = format!("{accepted}/{} accepted", cases.len());
-        eprintln!(
-            "{} (max {:.3} s, {} MB)",
+        log(&format!(
+            "{} (max {:.3} s, {} MB)\n",
             if accepted == cases.len() {
                 style::green(&summary)
             } else {
@@ -99,7 +109,7 @@ impl Runner {
             },
             slowest.as_secs_f64(),
             heaviest / MEGABYTE
-        );
+        ));
         Ok(accepted == cases.len())
     }
 
