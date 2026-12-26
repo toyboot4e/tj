@@ -1,19 +1,19 @@
 # Checks your setup, and fails if something is broken
 $ tj doctor
 [1mAccounts[0m
-  [32mok[0m     AtCoder: logged in
-  [33mnote[0m   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  ✅ AtCoder: logged in
+  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
 [1mSettings[0m
-  [32mok[0m     /home/me/.config/tj/config.toml
-  [32mok[0m     codeforces_handle: me
-  [32mok[0m     template cpp (default)
+  ✅ /home/me/.config/tj/config.toml
+  ✅ codeforces_handle: me
+  ✅ template cpp (default)
 [1mCurrent directory[0m
-  [33mnote[0m   not in a contest directory, which has contest.acc.json
+  💡 not in a contest directory, which has contest.acc.json
 [1mPrograms[0m
-  [32mok[0m     C++: g++, clang++
-  [32mok[0m     git
-  [32mok[0m     clipboard: pbcopy
-  [32mok[0m     browser: true
+  ✅ C++: g++, clang++
+  ✅ git
+  ✅ clipboard: pbcopy
+  ✅ browser: true
 
 # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -26,16 +26,16 @@ $ cd abc300
 
 $ tj doctor
 [1mAccounts[0m
-  [32mok[0m     AtCoder: logged in
-  [33mnote[0m   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  ✅ AtCoder: logged in
+  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
 [1mSettings[0m
-  [32mok[0m     /home/me/.config/tj/config.toml
-  [32mok[0m     codeforces_handle: me
-  [32mok[0m     template cpp (default)
+  ✅ /home/me/.config/tj/config.toml
+  ✅ codeforces_handle: me
+  ✅ template cpp (default)
 [1mCurrent directory[0m
-  [32mok[0m     contest abc300 in /home/me/abc300, with 3 of 3 tasks added
+  ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
 [1mPrograms[0m
-  [32mok[0m     C++: g++, clang++
-  [32mok[0m     git
-  [32mok[0m     clipboard: pbcopy
-  [32mok[0m     browser: true
+  ✅ C++: g++, clang++
+  ✅ git
+  ✅ clipboard: pbcopy
+  ✅ browser: true

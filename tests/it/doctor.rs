@@ -18,7 +18,7 @@ fn problems(project: &Project) -> Vec<String> {
     let text = String::from_utf8(output.stdout).unwrap();
     let problems: Vec<_> = text
         .lines()
-        .filter_map(|line| line.trim_start().strip_prefix("error"))
+        .filter_map(|line| line.trim_start().strip_prefix("❌"))
         .map(|line| line.trim_start().to_owned())
         .collect();
     assert_eq!(output.status.success(), problems.is_empty(), "{text}");

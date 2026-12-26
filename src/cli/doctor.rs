@@ -26,7 +26,7 @@ struct Report {
 impl Report {
     fn problem(&mut self, text: impl Display) {
         self.has_problem = true;
-        println!("  {}  {text}", style("error").red());
+        println!("  ❌ {text}");
     }
 }
 
@@ -35,12 +35,12 @@ fn section(title: &str) {
 }
 
 fn good(text: impl Display) {
-    println!("  {}     {text}", style("ok").green());
+    println!("  ✅ {text}");
 }
 
 /// Shows what only some commands need.
 fn note(text: impl Display) {
-    println!("  {}   {text}", style("note").yellow());
+    println!("  💡 {text}");
 }
 
 /// Checks the setup of the user, and returns whether nothing is broken.

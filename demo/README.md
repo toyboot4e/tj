@@ -299,19 +299,19 @@ abc300-a
 # Checks your setup, and fails if something is broken
 $ tj doctor
 Accounts
-  ok     AtCoder: logged in
-  note   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  ✅ AtCoder: logged in
+  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
 Settings
-  ok     /home/me/.config/tj/config.toml
-  ok     codeforces_handle: me
-  ok     template cpp (default)
+  ✅ /home/me/.config/tj/config.toml
+  ✅ codeforces_handle: me
+  ✅ template cpp (default)
 Current directory
-  note   not in a contest directory, which has contest.acc.json
+  💡 not in a contest directory, which has contest.acc.json
 Programs
-  ok     C++: g++, clang++
-  ok     git
-  ok     clipboard: pbcopy
-  ok     browser: true
+  ✅ C++: g++, clang++
+  ✅ git
+  ✅ clipboard: pbcopy
+  ✅ browser: true
 
 # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -324,19 +324,19 @@ $ cd abc300
 
 $ tj doctor
 Accounts
-  ok     AtCoder: logged in
-  note   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  ✅ AtCoder: logged in
+  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
 Settings
-  ok     /home/me/.config/tj/config.toml
-  ok     codeforces_handle: me
-  ok     template cpp (default)
+  ✅ /home/me/.config/tj/config.toml
+  ✅ codeforces_handle: me
+  ✅ template cpp (default)
 Current directory
-  ok     contest abc300 in /home/me/abc300, with 3 of 3 tasks added
+  ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
 Programs
-  ok     C++: g++, clang++
-  ok     git
-  ok     clipboard: pbcopy
-  ok     browser: true
+  ✅ C++: g++, clang++
+  ✅ git
+  ✅ clipboard: pbcopy
+  ✅ browser: true
 ```
 
 ## verify
