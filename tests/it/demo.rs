@@ -24,7 +24,7 @@ use rustix::{
 use similar::TextDiff;
 use tj::{
     cli::Cli,
-    demo::{RECORDINGS, command, window_width},
+    demo::{RECORDINGS, command, is_comment, window_width},
 };
 
 use crate::project::{Project, example};
@@ -339,7 +339,7 @@ fn record(name: &str, recording: &str) -> String {
     let mut width = 80;
     let mut has_comment = false;
     for line in recording.lines() {
-        let is_comment = line.starts_with("# ");
+        let is_comment = is_comment(line);
         if !is_comment && command(line).is_none() {
             continue;
         }

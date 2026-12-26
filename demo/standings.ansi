@@ -1,5 +1,5 @@
-# In a window with 60 columns
-# Narrow windows show whether each task is solved, without the times
+$ # In a window with 60 columns
+$ # Narrow windows show whether each task is solved, without the times
 $ tj standings --contest abc300
 [32mabc300: updated 0s ago, next in 60s                         [0m
  rank user               points      time perf   A   B   C  
@@ -18,8 +18,8 @@ $ tj standings --contest abc300
    12 [38;5;130mmallory[0m               600     36:36  754   o   o   o │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: fav
 
-# In a window with 120 columns
-# Wide windows show when each task was solved, and `+1` is a penalty
+$ # In a window with 120 columns
+$ # Wide windows show when each task was solved, and `+1` is a penalty
 $ tj standings --contest abc300
 [32mabc300: updated 0s ago, next in 60s                                                                                     [0m
  rank user               points       time perf         A         B         C                                           
@@ -38,7 +38,7 @@ $ tj standings --contest abc300
    12 [38;5;130mmallory[0m               600      36:36  754     12:12     24:24     36:36 │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                             
 
-# Starts with only you and your favorites. `f` toggles between them and everyone
+$ # Starts with only you and your favorites. `f` toggles between them and everyone
 $ tj standings --contest abc300 --favorites
 [32mabc300: updated 0s ago, next in 60s                                                                                     [0m
  rank user               points       time perf         A         B         C                                           

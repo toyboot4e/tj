@@ -1,4 +1,4 @@
-# Covers the last 28 days, or as many as `--days` tells
+$ # Covers the last 28 days, or as many as `--days` tells
 $ tj history
 ┌──────────────────┬────┬─────────────────────────────────────────┐
 │ Date             │ AC │ Problems                                │

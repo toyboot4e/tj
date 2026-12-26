@@ -2,7 +2,7 @@
 //!
 //! `tests/it/demo.rs` runs the commands of [`command`] again, and fails if the output differs.
 //! To change a recording, edit these commands or the comments, which are the lines that start with
-//! `# `, and run `just demo-update`.
+//! `$ # `, and run `just demo-update`.
 
 /// The recordings with their names, in the order to show them.
 pub const RECORDINGS: [(&str, &str); 11] = [
@@ -31,24 +31,30 @@ pub fn command(line: &str) -> Option<&str> {
         .filter(|command| command.starts_with("tj ") || command.starts_with("cd "))
 }
 
+/// Tells whether a line of a recording is a comment on the next command.
+#[must_use]
+pub fn is_comment(line: &str) -> bool {
+    line.starts_with("$ # ")
+}
+
 /// Returns the width of the window for the commands after a line of a recording, if it has one.
 ///
 /// ```
 /// use tj::demo::window_width;
-/// assert_eq!(window_width("# In a window with 60 columns"), Some(60));
+/// assert_eq!(window_width("$ # In a window with 60 columns"), Some(60));
 /// assert_eq!(window_width("$ tj history"), None);
 /// ```
 #[must_use]
 pub fn window_width(line: &str) -> Option<u16> {
-    let width = line.strip_prefix("# In a window with ")?;
+    let width = line.strip_prefix("$ # In a window with ")?;
     width.strip_suffix(" columns")?.parse().ok()
 }
 
-/// Makes the commands of a recording stand out from their output.
+/// Makes the commands and the comments of a recording stand out from their output.
 #[must_use]
 pub fn highlight(recording: &str) -> String {
     let lines = recording.split_inclusive('\n').map(|line| {
-        if command(line).is_some() {
+        if is_comment(line) || command(line).is_some() {
             format!("\x1b[1;36m{}\x1b[0m\n", line.trim_end())
         } else {
             line.to_owned()

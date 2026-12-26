@@ -7,7 +7,7 @@ The output of `tj demo`, which has colors in the terminal. The data (contests, u
 ## new
 
 ```console
-# `--choice next` adds only the first task. Without it, tj asks which tasks to add
+$ # `--choice next` adds only the first task. Without it, tj asks which tasks to add
 $ tj new abc300 --choice next
 created /home/me/abc300
 created /home/me/abc300/a
@@ -18,7 +18,7 @@ $ tj add --choice all
 created /home/me/abc300/b
 created /home/me/abc300/c
 
-# In a contest directory, commands know the contest
+$ # In a contest directory, commands know the contest
 $ tj contest
 abc300	AtCoder Beginner Contest 300	https://atcoder.jp/contests/abc300
 
@@ -29,7 +29,7 @@ abc300_c	C	Cross	https://atcoder.jp/contests/abc300/tasks/abc300_c
 
 $ cd a
 
-# In a task directory, they know the task too
+$ # In a task directory, they know the task too
 $ tj task
 abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
 ```
@@ -47,14 +47,14 @@ error: test already has test cases
 ## test
 
 ```console
-# Runs ./a.out on the cases in ./test, or ./tests
+$ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
 ✅ AC sample-1 (0.030 s, 2 MB)
 ✅ AC sample-2 (0.029 s, 2 MB)
 ✅ AC sample-3 (0.030 s, 2 MB)
 ✅ 3/3 accepted (max 0.030 s, 2 MB)
 
-# `-c` runs another command. This one overflows, and gives up on zero
+$ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
 ✅ AC sample-1 (0.041 s, 2 MB)
 💥 RE sample-2 (0.041 s, 2 MB)
@@ -75,7 +75,7 @@ expected:
 4000000000
 ❌ 1/3 accepted (max 0.041 s, 2 MB)
 
-# `-i` browses the results. `n` goes to the next failure, and `q` quits
+$ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 ❌ 1/3 accepted (max 0.019 s, 2 MB)
   AC  sample-1 │ 💥 RE sample-2 (0.015 s, 2 MB)
@@ -94,7 +94,7 @@ $ tj test -i -c ./wrong
                │ 
 j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
-# `--diff` compares the outputs, and names choose the cases to run
+$ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
 ❌ WA sample-3 (0.008 s, 2 MB)
 input:
@@ -107,7 +107,7 @@ diff:
 +-294967296
 ❌ 0/1 accepted (max 0.008 s, 2 MB)
 
-# What the solution prints to stderr appears too, even if it is accepted
+$ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
 ✅ AC sample-1 (0.084 s, 2 MB)
 stderr:
@@ -117,7 +117,7 @@ stderr:
 n = 0
 ✅ 2/2 accepted (max 0.084 s, 2 MB)
 
-# `--tle` sets the time limit in seconds
+$ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
 ⏰ TLE sample-1 (0.228 s, 2 MB)
 input:
@@ -132,7 +132,7 @@ expected:
 ## test-reactive
 
 ```console
-# Connects ./a.out and the judge, whose exit status is the verdict
+$ # Connects ./a.out and the judge, whose exit status is the verdict
 $ tj test-reactive ./judge
 solution: exit status: 0
 judge: exit status: 0
@@ -141,7 +141,7 @@ judge: exit status: 0
 ## generate-input
 
 ```console
-# Looks for an input where ./a.out differs from the naive solution
+$ # Looks for an input where ./a.out differs from the naive solution
 $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 saved hack-000
 
@@ -155,12 +155,12 @@ expected:
 42
 ❌ 0/1 accepted (max 0.009 s, 2 MB)
 
-# Without `--hack`, saves random inputs
+$ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
 saved random-000
 saved random-001
 
-# Fills in the missing outputs
+$ # Fills in the missing outputs
 $ tj generate-output -c ./naive
 saved test/random-000.out
 saved test/random-001.out
@@ -171,12 +171,12 @@ saved test/random-001.out
 ```console
 $ cd abc300/a
 
-# Opens the submission page of AtCoder, where you paste the code
+$ # Opens the submission page of AtCoder, where you paste the code
 $ tj submit
 copied /home/me/abc300/a/main.cpp to the clipboard
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
 
-# Waits for the verdict on your latest submission
+$ # Waits for the verdict on your latest submission
 $ tj watch
 A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 ```
@@ -184,8 +184,8 @@ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 ## standings
 
 ```console
-# In a window with 60 columns
-# Narrow windows show whether each task is solved, without the times
+$ # In a window with 60 columns
+$ # Narrow windows show whether each task is solved, without the times
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                         
  rank user               points      time perf   A   B   C  
@@ -204,8 +204,8 @@ abc300: updated 0s ago, next in 60s
    12 mallory               600     36:36  754   o   o   o │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: fav
 
-# In a window with 120 columns
-# Wide windows show when each task was solved, and `+1` is a penalty
+$ # In a window with 120 columns
+$ # Wide windows show when each task was solved, and `+1` is a penalty
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                                                                                     
  rank user               points       time perf         A         B         C                                           
@@ -224,7 +224,7 @@ abc300: updated 0s ago, next in 60s
    12 mallory               600      36:36  754     12:12     24:24     36:36 │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                             
 
-# Starts with only you and your favorites. `f` toggles between them and everyone
+$ # Starts with only you and your favorites. `f` toggles between them and everyone
 $ tj standings --contest abc300 --favorites
 abc300: updated 0s ago, next in 60s                                                                                     
  rank user               points       time perf         A         B         C                                           
@@ -247,7 +247,7 @@ abc300: updated 0s ago, next in 60s
 ## history
 
 ```console
-# Covers the last 28 days, or as many as `--days` tells
+$ # Covers the last 28 days, or as many as `--days` tells
 $ tj history
 ┌──────────────────┬────┬─────────────────────────────────────────┐
 │ Date             │ AC │ Problems                                │
@@ -272,12 +272,12 @@ $ tj history
 ## session
 
 ```console
-# Checks whether the saved credentials work
+$ # Checks whether the saved credentials work
 $ tj session
 atcoder: logged in
 yukicoder: not logged in
 
-# Has config.toml and the templates
+$ # Has config.toml and the templates
 $ tj config-dir
 /home/me/.config/tj
 
@@ -288,7 +288,7 @@ rust
 $ tj url abc300 abc300_a
 https://atcoder.jp/contests/abc300/tasks/abc300_a
 
-# Such formats name the directories of contests and tasks
+$ # Such formats name the directories of contests and tasks
 $ tj format '{ContestID}-{tasklabel}' abc300 A
 abc300-a
 ```
@@ -296,7 +296,7 @@ abc300-a
 ## doctor
 
 ```console
-# Checks your setup, and fails if something is broken
+$ # Checks your setup, and fails if something is broken
 $ tj doctor
 Accounts
   ✅ AtCoder: logged in
@@ -313,7 +313,7 @@ Programs
   ✅ clipboard: pbcopy
   ✅ browser: true
 
-# In a contest directory, it checks that too
+$ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
 created /home/me/abc300
 created /home/me/abc300/a
@@ -342,7 +342,7 @@ Programs
 ## verify
 
 ```console
-# Verifies every `*.test.*` file, and fails if any of them does
+$ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
 $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-PFTnoA/a.out double.test.cpp
@@ -366,7 +366,7 @@ error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
 
-# Files that passed are skipped until they or their dependencies change
+$ # Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
 0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged
 ```
