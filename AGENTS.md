@@ -5,11 +5,15 @@
 - Commit your changes when they are done and checked, without being asked, unless the user says not to.
 - Commit in good units: one purpose each, and each passes `just check` and `just test`.
 - Work in your own git worktree, on its own branch. Never edit files in the main checkout, which is only for landing.
+- A new worktree can start from `origin/main`, which is often behind. Run `git merge --ff-only main` in it before anything else.
 - Land your work on `main` when it is committed, without being asked:
   1. Run `git rebase main` in your worktree, and resolve any conflicts so that both sides keep their intent.
   2. Run `just check` and `just test` again, even if the rebase was clean.
-  3. Run `git -C <main checkout> merge --ff-only <your branch>`. The main checkout is the first entry of `git worktree list`, and this is the only command to run there.
-- If the fast-forward fails because `main` moved, start again from the rebase. If it fails for another reason, or you cannot resolve a conflict, leave your branch as it is and tell the user. Never force, stash or discard anything to get through.
+  3. Leave the worktree but keep it, as sessions isolated in a worktree cannot run Git elsewhere. In Claude Code, this is `ExitWorktree` with `keep`, and these instructions are the request for it.
+  4. In the main checkout, the first entry of `git worktree list`, run `git merge --ff-only <your branch>`.
+  5. Then drop what you landed, also from there: `git worktree remove <your worktree>` and `git branch -d <your branch>`. Never add `--force` or `-D`, and leave the worktrees of other sessions alone.
+- Run nothing else in the main checkout.
+- If the fast-forward fails because `main` moved, enter your worktree again and start from the rebase. If it fails for another reason, or you cannot resolve a conflict, leave your branch as it is and tell the user. Never force, stash or discard anything to get through.
 - Leave nothing of yours finished but uncommitted or unlanded. Stage files by name.
 - Never push unless asked.
 
