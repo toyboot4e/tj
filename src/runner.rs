@@ -271,12 +271,15 @@ impl Runner {
         } else {
             self.sections(case, outcome)?
         };
-        for (title, content) in sections {
+        for (i, (title, content)) in sections.into_iter().enumerate() {
             let content = if self.display == Display::All {
                 content
             } else {
                 shorten(&content)
             };
+            if i > 0 {
+                report.push('\n');
+            }
             report.extend([&style::bold(title), "\n", content.trim_end(), "\n"]);
         }
         Ok(report)

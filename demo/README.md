@@ -49,36 +49,41 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1 (0.225 s, 2 MB)
-✅ AC sample-2 (0.225 s, 2 MB)
-✅ AC sample-3 (0.225 s, 2 MB)
-━━ AC 3/3 (./a.out) ━━ max 0.225 s, 2 MB ━━
+✅ AC sample-1 (0.027 s, 2 MB)
+✅ AC sample-2 (0.027 s, 2 MB)
+✅ AC sample-3 (0.026 s, 2 MB)
+━━ AC 3/3 (./a.out) ━━ max 0.027 s, 2 MB ━━
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1 (0.179 s, 2 MB)
-💥 RE sample-2 (0.180 s, 2 MB)
+✅ AC sample-1 (0.026 s, 2 MB)
+💥 RE sample-2 (0.025 s, 2 MB)
 input:
 0
+
 output:
+
 
 expected:
 0
+
 note:
 exit status: 1
-❌ WA sample-3 (0.179 s, 2 MB)
+❌ WA sample-3 (0.026 s, 2 MB)
 input:
 2000000000
+
 output:
 -294967296
+
 expected:
 4000000000
-━━ RE 1/3 (./wrong) ━━ max 0.180 s, 2 MB ━━
+━━ RE 1/3 (./wrong) ━━ max 0.026 s, 2 MB ━━
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 ━━ RE 1/3 (./wrong) ━━ max 0.006 s, 2 MB ━━
-  AC  sample-1 │ 💥 RE sample-2 (0.006 s, 2 MB)
+  AC  sample-1 │ 💥 RE sample-2 (0.005 s, 2 MB)
 > RE  sample-2 │ input:
   WA  sample-3 │ 0
                │ output:
@@ -96,37 +101,40 @@ j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ WA sample-3 (0.006 s, 2 MB)
+❌ WA sample-3 (0.005 s, 2 MB)
 input:
 2000000000
+
 diff:
 --- expected
 +++ output
 @@ -1 +1 @@
 -4000000000
 +-294967296
-━━ WA 0/1 (./wrong) ━━ max 0.006 s, 2 MB ━━
+━━ WA 0/1 (./wrong) ━━ max 0.005 s, 2 MB ━━
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1 (0.180 s, 2 MB)
+✅ AC sample-1 (0.020 s, 2 MB)
 stderr:
 n = 3
-✅ AC sample-2 (0.180 s, 2 MB)
+✅ AC sample-2 (0.020 s, 2 MB)
 stderr:
 n = 0
-━━ AC 2/2 (./debug) ━━ max 0.180 s, 2 MB ━━
+━━ AC 2/2 (./debug) ━━ max 0.020 s, 2 MB ━━
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1 (0.205 s, 2 MB)
+⏰ TLE sample-1 (0.203 s, 2 MB)
 input:
 3
+
 output:
+
 
 expected:
 6
-━━ TLE 0/1 (./slow) ━━ max 0.205 s, 2 MB ━━
+━━ TLE 0/1 (./slow) ━━ max 0.203 s, 2 MB ━━
 ```
 
 ## test-reactive
@@ -146,14 +154,16 @@ $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 saved hack-000
 
 $ tj test hack-000
-❌ WA hack-000 (0.004 s, 2 MB)
+❌ WA hack-000 (0.005 s, 2 MB)
 input:
 21
+
 output:
 43
+
 expected:
 42
-━━ WA 0/1 (./a.out) ━━ max 0.004 s, 2 MB ━━
+━━ WA 0/1 (./a.out) ━━ max 0.005 s, 2 MB ━━
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
@@ -353,23 +363,25 @@ Processes
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-kOXRrF/a.out double.test.cpp
-✅ AC 1 (0.180 s, 1 MB)
-✅ AC 2 (0.002 s, 1 MB)
-✅ AC 3 (0.002 s, 1 MB)
-━━ AC 3/3 (double.test.cpp) ━━ max 0.180 s, 1 MB ━━
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-un15bA/a.out double.test.cpp
+✅ AC 1 (0.019 s, 1 MB)
+✅ AC 2 (0.001 s, 1 MB)
+✅ AC 3 (0.001 s, 1 MB)
+━━ AC 3/3 (double.test.cpp) ━━ max 0.019 s, 1 MB ━━
 verify: double_int.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-BMHFpf/a.out double_int.test.cpp
-✅ AC 1 (0.292 s, 1 MB)
-✅ AC 2 (0.004 s, 1 MB)
-❌ WA 3 (0.004 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-wrnunI/a.out double_int.test.cpp
+✅ AC 1 (0.019 s, 1 MB)
+✅ AC 2 (0.002 s, 1 MB)
+❌ WA 3 (0.001 s, 1 MB)
 input:
 2000000000
+
 output:
 -294967296
+
 expected:
 4000000000
-━━ WA 2/3 (double_int.test.cpp) ━━ max 0.292 s, 1 MB ━━
+━━ WA 2/3 (double_int.test.cpp) ━━ max 0.019 s, 1 MB ━━
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged

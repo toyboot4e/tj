@@ -82,7 +82,7 @@ fn reports() {
     for word in ["❌ WA a", "question", "wrong", "right"] {
         assert!(report.contains(word), "{report}");
     }
-    assert!(report.contains("expected:\nright"), "{report}");
+    assert!(report.contains("\nwrong\n\nexpected:\nright"), "{report}");
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert!(report.contains("-right\n+wrong"), "{report}");
@@ -107,7 +107,7 @@ fn reports_stderr_even_if_accepted() {
     assert!(report.ends_with(")\nstderr:\ndebug\n"), "{report}");
     let (_, report) = verdict(&runner, "", Some("2\n"));
     assert!(
-        report.ends_with("expected:\n2\nstderr:\ndebug\n"),
+        report.ends_with("expected:\n2\n\nstderr:\ndebug\n"),
         "{report}"
     );
     runner.silent = true;
