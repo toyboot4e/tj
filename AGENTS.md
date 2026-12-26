@@ -3,9 +3,9 @@
 ## Git
 
 - Commit your changes when they are done and checked, without being asked, unless the user says not to.
-- Commit in good units: one purpose each, and each passes `just check` and `just test`.
+- Commit in good units: one purpose each, and each passes `just test`. The commit hook runs the linters on what changed, so `just check` is needed only before landing.
 - Work in your own git worktree, on its own branch. Never edit files in the main checkout, which is only for landing.
-- A new worktree can start from `origin/main`, which is often behind. Run `git merge --ff-only main` in it before anything else.
+- Start from the newer of `origin/main` and the local `main`. Claude Code creates worktrees from `origin/main`, which lacks what is landed but not pushed, so run `git merge --ff-only main` in it before anything else. This changes nothing if `origin/main` is newer. If it fails, the two have diverged, so tell the user.
 - Land your work on `main` when it is committed, without being asked:
   1. Run `git rebase main` in your worktree, and resolve any conflicts so that both sides keep their intent.
   2. Run `just check` and `just test` again, even if the rebase was clean.
