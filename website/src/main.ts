@@ -37,7 +37,7 @@ const terminal = new Terminal({
   convertEol: true,
   cursorBlink: true,
   fontFamily: "ui-monospace, Menlo, Consolas, monospace",
-  fontSize: 13,
+  fontSize: 14,
   theme: { background: "#16181d", foreground: "#d8dbe2" },
 });
 const fit = new FitAddon();
