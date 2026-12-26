@@ -32,6 +32,20 @@ fn fits_wide_characters() {
     assert_eq!(fit("あい", 3), "あ ");
 }
 
+#[test]
+fn titles_keep_the_width_of_borders() {
+    let title = |width: usize, text: &str| {
+        let titled = titled(&"─".repeat(width), text);
+        console::strip_ansi_codes(&titled).into_owned()
+    };
+    assert_eq!(title(10, "ab"), "── ab ────");
+    assert_eq!(title(10, "あいう"), "── あ… ───");
+    assert_eq!(title(10, ""), "──────────");
+    for width in 0..12 {
+        assert_eq!(measure_text_width(&title(width, "abcdef")), width);
+    }
+}
+
 /// Applies an action in a column and a row to a bar in column 9 from row 2, and returns the top.
 fn act(bar: &mut ScrollBar, action: Action, column: usize, row: usize) -> usize {
     let mouse = Mouse {

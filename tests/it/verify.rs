@@ -414,6 +414,35 @@ fn downloads_ahead() {
 }
 
 #[test]
+fn downloads_nothing_after_timeout() {
+    let next = solution(2).replace("TEST", "NEXT");
+    let local = "# verification-helper: LOCALCASE cases\nprint 1\n";
+    let project = project(&[("next.test.steps", &next), ("slow.test.steps", local)]);
+    // Checking whether this changed takes longer than a download, which would start meanwhile.
+    project.write("cases/a.in", &"0".repeat(1 << 24));
+    project.write("cases/a.out", "1\n");
+    let verify = |args: &[&str]| {
+        let data = "https://judgedat.u-aizu.ac.jp/testcases/NEXT";
+        let header = r#"{"headers": [{"serial": 1, "name": "a"}]}"#;
+        let pages = [
+            (&*format!("{data}/header"), header),
+            (&*format!("{data}/1/in"), "21\n"),
+            (&*format!("{data}/1/out"), "42\n"),
+        ];
+        let args = [&["verify", "-j", "1"], args].concat();
+        crate::project::stderr(&project.offline(&args, &pages).output().unwrap())
+    };
+    let stderr = verify(&["slow.test.steps"]);
+    assert!(stderr.contains("1 verified"), "{stderr}");
+
+    let stderr = verify(&["next.test.steps", "slow.test.steps", "--timeout", "0"]);
+    assert!(stderr.contains("1 not run, 1 unchanged"), "{stderr}");
+    assert!(!stderr.contains("download:"), "{stderr}");
+    let stderr = verify(&["next.test.steps"]);
+    assert!(stderr.contains("download:"), "{stderr}");
+}
+
+#[test]
 fn compiles_while_preparing_problems() {
     let library_checker = solution(2).replace(URL, "https://judge.yosupo.jp/problem/aplusb");
     let project = project(&[

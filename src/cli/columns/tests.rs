@@ -1,4 +1,5 @@
 use super::*;
+use crate::cli::screen::Action;
 
 fn wrapped(line: &str, width: usize) -> Vec<String> {
     let mut lines = vec![];
@@ -28,4 +29,37 @@ fn keeps_colors_of_wrapped_lines() {
 #[test]
 fn drops_codes_that_move_the_cursor() {
     assert_eq!(wrapped("a\x1b[2J\x1b[3Ab", 4), ["ab"]);
+}
+
+#[test]
+fn clicks_near_the_bar_scroll() {
+    let list = List {
+        names: vec!["a"],
+        label_width: 0,
+        selected: 0,
+    };
+    let frame = Frame {
+        title: String::new(),
+        headline: String::new(),
+        keys: &[],
+    };
+    let mut columns = Columns {
+        lines: vec![String::new(); 100],
+        ..Columns::default()
+    };
+    let screen = columns.draw((13, 40), &list, |_| String::new(), &frame);
+    let line = console::strip_ansi_codes(&screen[2]).into_owned();
+    let bar = line.chars().position(|c| c == '┃').unwrap();
+    let mut click = |column| {
+        let action = Action::Press;
+        columns.handle(Mouse {
+            action,
+            column,
+            row: 11,
+        })
+    };
+    assert!(!click(bar - 2));
+    assert!(click(bar - 1));
+    assert!(click(bar + 1));
+    assert!(!click(bar + 2));
 }
