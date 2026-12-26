@@ -116,8 +116,8 @@ fn shows_recordings() {
 
 #[test]
 fn every_command_is_recorded() {
-    // These need a browser or a secret, or show recordings themselves.
-    let exceptions = ["listen", "login", "logout", "demo"];
+    // These need a browser, print nothing, or show recordings themselves.
+    let exceptions = ["listen", "logout", "demo"];
     for subcommand in Cli::command().get_subcommands() {
         let name = subcommand.get_name();
         let is_recorded = RECORDINGS
@@ -372,6 +372,8 @@ fn record(name: &str, recording: &str) -> String {
     let mut text = String::new();
     let mut width = 80;
     let mut has_comment = false;
+    // The prompt for a secret is drawn again after each key.
+    let redrawn = Regex::new(r"[^\n]*\r\x1b\[2K").unwrap();
     for line in recording.lines() {
         let is_comment = is_comment(line);
         if !is_comment && command(line).is_none() {
@@ -394,11 +396,15 @@ fn record(name: &str, recording: &str) -> String {
             dir.push(path);
             continue;
         }
+        let is_login = command == "tj login";
         let can_quit = |output: &str| {
             command.starts_with("tj standings") && output.contains("j/k: ")
                 || command.starts_with("tj test -i") && output.contains("━━")
+                || is_login && output.contains("REVEL_SESSION: ")
         };
-        let output = run_in_terminal(&project, &root, &dir, width, command, "q", can_quit);
+        let keys = if is_login { "secret\r" } else { "q" };
+        let output = run_in_terminal(&project, &root, &dir, width, command, keys, can_quit);
+        let output = redrawn.replace_all(&output, "");
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));
     }
     text
@@ -583,7 +589,12 @@ fn prepare(project: &Project, name: &str) {
                 r#"{"task": {"program": ["main.cpp"], "submit": "main.cpp"}}"#,
             );
         }
-        "session" => {
+        "login" => write(
+            project,
+            "home/.local/share/tj/session.json",
+            r#"{"atcoder": null, "yukicoder": null}"#,
+        ),
+        "templates" => {
             for template in ["cpp", "rust"] {
                 let path = format!("home/.config/tj/templates/{template}/template.json");
                 write(project, &path, r#"{"task": {}}"#);

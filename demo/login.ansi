@@ -1,0 +1,19 @@
+$ # AtCoder accepts logins only from browsers, so this asks for its cookie
+$ tj login
+💡 [1matcoder: not logged in[0m
+
+[1mLog in to AtCoder (set REVEL_SESSION)[0m
+
+Log in with your browser first:
+]8;;https://atcoder.jp\[4mhttps://atcoder.jp[0m]8;;\
+
+Open the developer tools (F12), and copy the value of the [1;36mREVEL_SESSION[0m cookie
+from [1;36mApplication[0m (Chrome) or [1;36mStorage[0m (Firefox).
+
+REVEL_SESSION: ******
+logged in
+
+$ # Checks whether the saved credentials work
+$ tj session
+atcoder: logged in
+yukicoder: not logged in

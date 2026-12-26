@@ -4,21 +4,22 @@
 //! To change a recording, edit these commands or the comments, which are the lines that start with
 //! `$ # `, and run `just demo-update`.
 
-/// The recordings with their names, in the order to show them.
-pub const RECORDINGS: [(&str, &str); 12] = [
+/// The recordings with their names, in the order to show them. What new users need comes first.
+pub const RECORDINGS: [(&str, &str); 13] = [
+    ("login", include_str!("../demo/login.ansi")),
+    ("doctor", include_str!("../demo/doctor.ansi")),
     ("new", include_str!("../demo/new.ansi")),
     ("download", include_str!("../demo/download.ansi")),
     ("test", include_str!("../demo/test.ansi")),
+    ("submit", include_str!("../demo/submit.ansi")),
     ("test-reactive", include_str!("../demo/test-reactive.ansi")),
     (
         "generate-input",
         include_str!("../demo/generate-input.ansi"),
     ),
-    ("submit", include_str!("../demo/submit.ansi")),
     ("standings", include_str!("../demo/standings.ansi")),
     ("history", include_str!("../demo/history.ansi")),
-    ("session", include_str!("../demo/session.ansi")),
-    ("doctor", include_str!("../demo/doctor.ansi")),
+    ("templates", include_str!("../demo/templates.ansi")),
     ("verify", include_str!("../demo/verify.ansi")),
     ("languages", include_str!("../demo/languages.ansi")),
 ];
