@@ -25,6 +25,7 @@ from unittest import mock
 import onlinejudge_verify.config
 from onlinejudge_verify import utils
 from onlinejudge_verify.languages import list as languages
+from onlinejudge_verify.languages.cplusplus import CPlusPlusLanguage
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TEMP = pathlib.Path(".temp")
@@ -214,12 +215,18 @@ def targets(path: pathlib.Path) -> list[Plan] | None:
     try:
         language = languages.get(path)
         attributes = language.list_attributes(path, basedir=basedir)
-        if "IGNORE" in attributes:
+        if isinstance(language, CPlusPlusLanguage) and "*NOT_SPECIAL_COMMENTS*" in attributes:
+            environments = unignored_environments(language, path, basedir)
+        elif "IGNORE" in attributes:
+            environments = []
+        else:
+            environments = language.list_environments(path, basedir=basedir)
+        if not environments:
             return []
         if "PROBLEM" not in attributes:
             return None
         plans = []
-        for environment in language.list_environments(path, basedir=basedir):
+        for environment in environments:
             with mock.patch("subprocess.check_call") as check_call:
                 environment.compile(path, basedir=basedir, tempdir=TEMP)
             commands = [call.args[0] for call in check_call.call_args_list]
@@ -243,6 +250,26 @@ def targets(path: pathlib.Path) -> list[Plan] | None:
     except Exception:  # noqa: BLE001 - it raises whatever happens inside
         dependencies = None
     return [{**plan, "dependencies": dependencies} for plan in plans]
+
+
+def unignored_environments(
+    language: CPlusPlusLanguage,
+    path: pathlib.Path,
+    basedir: pathlib.Path,
+) -> list[Any]:
+    """Lists the environments whose own macros don't have `IGNORE`.
+
+    With `IGNORE` in one environment, oj-verify also skips the others with the same kind of
+    compiler. tj verifies those on purpose.
+    """
+
+    def is_ignored(environment: Any) -> bool:  # noqa: ANN401
+        config = {"CXX": str(environment.CXX), "CXXFLAGS": environment.CXXFLAGS}
+        alone = CPlusPlusLanguage(config={"environments": [config]})
+        return "IGNORE" in alone.list_attributes(path, basedir=basedir)
+
+    environments = language._list_environments()  # noqa: SLF001
+    return [environment for environment in environments if not is_ignored(environment)]
 
 
 def normalize(plan: Plan, path: str, directory: pathlib.Path) -> Plan:
