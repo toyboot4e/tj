@@ -152,7 +152,7 @@ fn check_directory(report: &mut Report) {
     match current_dir().and_then(|dir| Ok(Project::find(&dir)?)) {
         Ok((root, project)) => check_project(report, &root, &project),
         Err(Error::Project(project::Error::NotFound(_))) => note(format_args!(
-            "not in a contest directory, which has {}",
+            "not in a contest directory (no {} found)",
             paths::PROJECT_FILE
         )),
         Err(e) => report.problem(Chain(&e)),

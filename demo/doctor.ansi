@@ -8,7 +8,7 @@ $ tj doctor
   ✅ codeforces_handle: me
   ✅ template cpp (default)
 [1mCurrent directory[0m
-  💡 not in a contest directory, which has contest.acc.json
+  💡 not in a contest directory (no contest.acc.json found)
 [1mPrograms[0m
   ✅ C++: g++, clang++ (for [1;36mtj verify[0m)
   ✅ git: installed (for Library Checker)

@@ -306,7 +306,7 @@ Settings
   ✅ codeforces_handle: me
   ✅ template cpp (default)
 Current directory
-  💡 not in a contest directory, which has contest.acc.json
+  💡 not in a contest directory (no contest.acc.json found)
 Programs
   ✅ C++: g++, clang++ (for tj verify)
   ✅ git: installed (for Library Checker)
