@@ -31,11 +31,15 @@ impl Group {
         drop(self.0.lock().unwrap_or_else(PoisonError::into_inner).take());
     }
 
-    /// Only exits, as Windows closes the jobs then.
-    pub(super) fn kill_all_and_exit(code: i32) -> ! {
+    /// Windows closes the jobs when we exit.
+    pub(super) fn kill_all_and_exit(code: i32, cleanup: impl FnOnce()) -> ! {
+        cleanup();
         std::process::exit(code)
     }
 }
+
+/// Does nothing, as Windows doesn't tell when the parent exits.
+pub(super) fn when_orphaned(_exit: impl FnOnce() + Send + 'static) {}
 
 /// Does nothing, as the size is a property of each executable here.
 pub const fn raise_stack_limit() {}

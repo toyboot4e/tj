@@ -10,6 +10,8 @@ mod demo;
 mod doctor;
 mod live;
 mod manual;
+#[cfg(unix)]
+mod orphans;
 mod person;
 mod project;
 mod running;

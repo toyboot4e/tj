@@ -1,6 +1,6 @@
 use std::{
     env::{self, consts::EXE_SUFFIX},
-    io::{self, Read, Write as _},
+    io::{self, PipeReader, PipeWriter, Read, Write as _},
     path::PathBuf,
     process::{Command, ExitStatus, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
@@ -18,6 +18,8 @@ pub use platform::{raise_stack_limit, shell};
 #[cfg_attr(windows, path = "process/windows.rs")]
 mod platform;
 
+/// How long to wait for the terminal before exiting, as it blocks when nobody reads from it.
+const CLEANUP_LIMIT: Duration = Duration::from_secs(1);
 const OUTPUT_LIMIT: u64 = 1 << 30;
 /// How much of stderr to keep. Programs can print more, which is dropped.
 const ERROR_LIMIT: u64 = 1 << 26;
@@ -228,28 +230,24 @@ pub fn capture(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
 pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, ExitStatus), Error> {
     let (solution_stdin, judge_stdout) = io::pipe().map_err(Error::Pipe)?;
     let (judge_stdin, solution_stdout) = io::pipe().map_err(Error::Pipe)?;
-    let mut solution_process = command(solution)?
-        .stdin(solution_stdin)
-        .stdout(solution_stdout)
-        .spawn()
-        .map_err(Error::start(solution))?;
-    let judge_process = command(judge)?
-        .stdin(judge_stdin)
-        .stdout(judge_stdout)
-        .spawn()
-        .map_err(Error::start(judge));
-    let mut judge_process = match judge_process {
-        Ok(process) => process,
+    let start = |argv: &[String], stdin: PipeReader, stdout: PipeWriter| {
+        Group::spawn(command(argv)?.stdin(stdin).stdout(stdout)).map_err(Error::start(argv))
+    };
+    let (mut solution_process, solution_group) = start(solution, solution_stdin, solution_stdout)?;
+    let (mut judge_process, judge_group) = match start(judge, judge_stdin, judge_stdout) {
+        Ok(started) => started,
         Err(e) => {
-            solution_process.kill().map_err(Error::lost(solution))?;
+            solution_group.kill();
             solution_process.wait().map_err(Error::lost(solution))?;
             return Err(e);
         }
     };
-    Ok((
-        solution_process.wait().map_err(Error::lost(solution))?,
-        judge_process.wait().map_err(Error::lost(judge))?,
-    ))
+    let solution_status = solution_process.wait().map_err(Error::lost(solution))?;
+    // Leftover children would keep the pipes to the judge open.
+    solution_group.kill();
+    let judge_status = judge_process.wait().map_err(Error::lost(judge))?;
+    judge_group.kill();
+    Ok((solution_status, judge_status))
 }
 
 /// Splits a command like a shell does, except that `#` starts no comment, and that `\` separates
@@ -353,21 +351,31 @@ fn find_orphans(list: &str, own_pid: u32) -> Vec<Orphan> {
         .collect()
 }
 
-/// Makes Ctrl-C stop the programs under test too, after `cleanup`.
+/// Makes Ctrl-C and the end of the process that started us stop the programs under test too, before
+/// `cleanup`. Windows doesn't tell about the end of that process.
 ///
 /// # Errors
 ///
 /// Fails if there is a handler already.
 pub fn kill_children_on_interrupt(cleanup: fn()) -> Result<(), Error> {
-    Ok(ctrlc::set_handler(move || {
-        cleanup();
-        Group::kill_all_and_exit(130)
-    })?)
+    let exit = move || {
+        Group::kill_all_and_exit(130, || {
+            let (done, is_done) = mpsc::channel();
+            thread::spawn(move || {
+                cleanup();
+                let _ = done.send(());
+            });
+            let _ = is_done.recv_timeout(CLEANUP_LIMIT);
+        })
+    };
+    ctrlc::set_handler(exit)?;
+    platform::when_orphaned(exit);
+    Ok(())
 }
 
-/// Stops the programs that [`execute`] still runs, and exits.
+/// Stops the programs that [`execute`] and [`interact`] still run, and exits.
 pub fn kill_children_and_exit(code: i32) -> ! {
-    Group::kill_all_and_exit(code)
+    Group::kill_all_and_exit(code, || {})
 }
 
 fn check(status: ExitStatus, command: impl FnOnce() -> Result<String, Error>) -> Result<(), Error> {
