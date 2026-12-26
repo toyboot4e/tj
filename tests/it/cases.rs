@@ -71,6 +71,13 @@ fn generates_cases() {
         );
     }
     project.succeed(&[&["generate-output"][..], &reference].concat());
+    for name in ["000", "001", "002"] {
+        let number = |ext: &str| -> u32 {
+            let text = project.read(&format!("test/random-{name}.{ext}"));
+            text.trim().parse().unwrap()
+        };
+        assert_eq!(number("out"), number("in") * 2);
+    }
     project.succeed(&["test", "-c", "sh double.sh"]);
 
     // 0 * 2 == 0 * 0 and 2 * 2 == 2 + 2, but not for 1.

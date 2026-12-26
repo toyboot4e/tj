@@ -398,3 +398,6 @@ pub(super) fn show_templates() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

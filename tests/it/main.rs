@@ -7,4 +7,5 @@ mod cases;
 mod contest;
 mod live;
 mod project;
+mod submit;
 mod verify;
