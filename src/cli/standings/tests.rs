@@ -3,13 +3,17 @@ use std::time::{Duration, Instant};
 use console::Key;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Layout, Phase, ScrollBar, Status, Title, View, mark_rank,
-    paint, rating_color, text,
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Cells, Layout, Phase, ScrollBar, Status, Table, Title, View,
+    mark_rank, paint, rating_color,
 };
 use crate::{
     cli::screen::{Action, Mouse},
     judge::atcoder::{Account, Standings},
 };
+
+fn text(cells: &Cells) -> String {
+    cells.iter().map(|(text, _)| text.as_str()).collect()
+}
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
     {"Assignment": "A", "TaskName": "First", "TaskScreenName": "x_a"},
@@ -269,5 +273,23 @@ fn uses_the_whole_window() {
             column,
         };
         assert_eq!(view.bar.handle(mouse).is_some(), is_hit, "{column}");
+    }
+}
+
+#[test]
+fn draws_every_row_without_a_window() {
+    let (standings, account) = (standings(), account());
+    let rows: Vec<_> = standings.rows.iter().collect();
+    for (width, is_compact) in [(usize::MAX, false), (60, true)] {
+        let lines = Table::new(&standings, &account, width).draw("title", &rows);
+        let plain = |line: &String| console::strip_ansi_codes(line).into_owned();
+        let lines: Vec<_> = lines.iter().map(plain).collect();
+        assert_eq!(lines.len(), rows.len() + 4);
+        assert!(lines[0].starts_with("╭─ title ─"), "{lines:?}");
+        assert!(lines[4].starts_with("│★   2 friend"), "{lines:?}");
+        assert!(lines[6].starts_with("│❯   4 me"), "{lines:?}");
+        assert_eq!(lines[6].contains('✓'), is_compact, "{lines:?}");
+        let width = lines[0].chars().count();
+        assert!(lines.iter().all(|line| line.chars().count() == width));
     }
 }

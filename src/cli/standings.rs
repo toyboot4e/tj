@@ -6,7 +6,7 @@ use std::{
 };
 
 use clap::Args;
-use console::{Key, Term, truncate_str};
+use console::{Key, Term, strip_ansi_codes, truncate_str};
 
 use super::{
     Error,
@@ -132,17 +132,13 @@ impl ShowStandings {
             if let Some(problem) = problem {
                 eprintln!("{problem}");
             }
-            let layout = Layout::new(&standings, false);
-            println!("{}", layout.header(&standings).replace('│', " "));
-            for row in view.rows(&standings, &account) {
-                let mut cells = layout.cells(&standings, row);
-                for (text, _) in &mut cells {
-                    *text = text.replace('│', " ");
-                }
+            let width = Term::stdout().size_checked().map(|(_, width)| width.into());
+            let table = Table::new(&standings, &account, width.unwrap_or(usize::MAX));
+            for line in table.draw(&contest, &view.rows(&standings, &account)) {
                 if console::colors_enabled() {
-                    println!("{}", paint(&cells, ""));
+                    println!("{line}");
                 } else {
-                    println!("{}", text(&cells));
+                    println!("{}", strip_ansi_codes(&line));
                 }
             }
             return Ok(());
@@ -347,61 +343,36 @@ impl View {
         let page = page_size(height);
         let top = self.top.min(rows.len().saturating_sub(page));
         let end = (top + page).min(rows.len());
-        // The borders take three columns, with a space before the right one.
-        let max_width = width.saturating_sub(3);
-        let mut layout = Layout::new(standings, false);
-        if layout.header(standings).chars().count() > max_width {
-            layout.is_compact = true;
-        }
-        let header = layout.header(standings);
-        let table_width = max_width.min(header.chars().count());
-        let border = style::dim("│");
-        let framed = |text: &str, end: &str| format!("{border}{} {end}", fit(text, table_width));
-        let paint = |row: &Row| {
-            let mut cells = layout.cells(standings, row);
-            let mark = if is_mine(row, account) {
-                Some(("❯", "36"))
-            } else {
-                is_fav(row, account).then_some(("★", "33"))
-            };
-            if let Some((symbol, color)) = mark {
-                mark_rank(&mut cells, symbol, color);
-            }
-            paint(&cells, if mark.is_some() { "1" } else { "" })
-        };
-        // Lines between the rows join those between the columns.
-        let line = |[start, middle, end]: [&str; 3]| {
-            let columns = header.chars().take(table_width);
-            let line = columns.map(|c| if c == '│' { middle } else { "─" });
-            format!("{start}{}─{end}", line.collect::<String>())
-        };
-
+        let table = Table::new(standings, account, width);
         let mine = standings.rows.iter().find(|row| is_mine(row, account));
-        let mine = mine.map_or_else(|| " you are not in the standings yet".to_owned(), paint);
+        let mine = mine.map_or_else(
+            || " you are not in the standings yet".to_owned(),
+            |row| table.row(row),
+        );
         let mut lines = vec![
-            titled(&line(["╭", "┬", "╮"]), &(title.paint)(&title.text)),
-            framed(&style::dim(&header), &border),
-            framed(&mine, &border),
-            style::dim(&line(["├", "┼", "┤"])),
+            titled(&table.line(TOP), &(title.paint)(&title.text)),
+            table.framed(&style::dim(&table.header), '│'),
+            table.framed(&mine, '│'),
+            style::dim(&table.line(MIDDLE)),
         ];
         // The scroll bar is a part of the right border.
-        let position = (lines.len(), table_width + 2);
+        let position = (lines.len(), table.width + 2);
         self.bar.update(position, top, page, rows.len());
         let bar = self.bar.draw();
-        let blank: String = header
+        let blank: String = table
+            .header
             .chars()
             .map(|c| if c == '│' { c } else { ' ' })
             .collect();
         lines.extend((0..page).map(|i| {
             let row = rows.get(top + i);
-            let text = row.map_or_else(|| style::dim(&blank), |row| paint(row));
-            framed(&text, &paint_bar(bar[i]))
+            let text = row.map_or_else(|| style::dim(&blank), |row| table.row(row));
+            table.framed(&text, bar[i])
         }));
         let first = (top + 1).min(end);
         let position = format!("{first}-{end} of {}", rows.len());
-        let keys = fit_keys(&KEYS, (table_width + 3).saturating_sub(position.len() + 8));
-        let bottom = line(["╰", "┴", "╯"]);
-        lines.push(titled(&bottom, &format!("{position}  {keys}")));
+        let keys = fit_keys(&KEYS, (table.width + 3).saturating_sub(position.len() + 8));
+        lines.push(titled(&table.line(BOTTOM), &format!("{position}  {keys}")));
         lines.truncate(height);
         lines
             .iter()
@@ -428,10 +399,6 @@ fn paint(cells: &Cells, code: &str) -> String {
     cells.collect()
 }
 
-fn text(cells: &Cells) -> String {
-    cells.iter().map(|(text, _)| text.as_str()).collect()
-}
-
 /// Puts a symbol before the rank, unless there is no space.
 fn mark_rank(cells: &mut Cells, symbol: &str, color: &str) {
     if let Some(rest) = cells[0].0.strip_prefix(' ').map(str::to_owned) {
@@ -455,6 +422,79 @@ const fn rating_color(rating: i32) -> &'static str {
         1.. => "38;5;244",
         -1 => "38;5;133",
         _ => "",
+    }
+}
+
+/// The characters at the start, between the columns and at the end of a line.
+type Joints = [&'static str; 3];
+const TOP: Joints = ["╭", "┬", "╮"];
+const MIDDLE: Joints = ["├", "┼", "┤"];
+const BOTTOM: Joints = ["╰", "┴", "╯"];
+
+/// The parts of the framed table, which the live view and the plain output share.
+struct Table<'a> {
+    standings: &'a Standings,
+    account: &'a Account,
+    layout: Layout,
+    header: String,
+    /// The columns between the borders, without the space before the right one.
+    width: usize,
+}
+
+impl<'a> Table<'a> {
+    /// Leaves out the times of the tasks if they don't fit in the window.
+    fn new(standings: &'a Standings, account: &'a Account, window: usize) -> Self {
+        // The borders take three columns, with a space before the right one.
+        let max_width = window.saturating_sub(3);
+        let mut layout = Layout::new(standings, false);
+        if layout.header(standings).chars().count() > max_width {
+            layout.is_compact = true;
+        }
+        let header = layout.header(standings);
+        Self {
+            standings,
+            account,
+            layout,
+            width: max_width.min(header.chars().count()),
+            header,
+        }
+    }
+
+    /// Draws the table with every row.
+    fn draw(&self, title: &str, rows: &[&Row]) -> Vec<String> {
+        let mut lines = vec![
+            titled(&self.line(TOP), title),
+            self.framed(&style::dim(&self.header), '│'),
+            style::dim(&self.line(MIDDLE)),
+        ];
+        lines.extend(rows.iter().map(|row| self.framed(&self.row(row), '│')));
+        lines.push(style::dim(&self.line(BOTTOM)));
+        lines
+    }
+
+    fn framed(&self, text: &str, end: char) -> String {
+        let text = fit(text, self.width);
+        format!("{}{text} {}", style::dim("│"), paint_bar(end))
+    }
+
+    fn row(&self, row: &Row) -> String {
+        let mut cells = self.layout.cells(self.standings, row);
+        let mark = if is_mine(row, self.account) {
+            Some(("❯", "36"))
+        } else {
+            is_fav(row, self.account).then_some(("★", "33"))
+        };
+        if let Some((symbol, color)) = mark {
+            mark_rank(&mut cells, symbol, color);
+        }
+        paint(&cells, if mark.is_some() { "1" } else { "" })
+    }
+
+    /// Draws a line between the rows, which joins those between the columns.
+    fn line(&self, [start, middle, end]: Joints) -> String {
+        let columns = self.header.chars().take(self.width);
+        let line = columns.map(|c| if c == '│' { middle } else { "─" });
+        format!("{start}{}─{end}", line.collect::<String>())
     }
 }
 
