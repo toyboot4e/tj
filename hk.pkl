@@ -20,6 +20,11 @@ hooks {
     stash = "git"
     steps = linters
   }
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
   ["check"] {
     steps = linters
   }
