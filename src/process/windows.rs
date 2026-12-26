@@ -99,6 +99,8 @@ pub(super) fn orphans(own_pid: u32) -> Option<Vec<Orphan>> {
         .values()
         .filter(|process| {
             process.pid().as_u32() != own_pid
+                // Otherwise it has ended since it was listed.
+                && process.start_time() != 0
                 && process.name().eq_ignore_ascii_case("tj.exe")
                 && is_orphan(process)
         })
