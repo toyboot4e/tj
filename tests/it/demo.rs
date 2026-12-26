@@ -167,7 +167,7 @@ fn mouse_moves_scroll_bar() {
         let command = "tj test -i";
         // The window has 16 lines, so the text is in the lines from 3 to 15.
         run_in_terminal(&project, &root, &dir, 80, command, &keys, |output| {
-            output.contains("accepted")
+            output.contains("━━")
         })
     };
     let is_top = |output: &str| output.contains("input:");
@@ -200,7 +200,7 @@ fn browses_until_quit() {
     let keys = "j\x1b[<0;80;15M\x1b[<0;80;15mq";
     let dir = root.join("home");
     let output = run_in_terminal(&project, &root, &dir, 80, "tj test -i", keys, |output| {
-        output.contains("accepted")
+        output.contains("━━")
     });
     let output = console::strip_ansi_codes(&output);
     assert!(output.contains("> WA  b"), "{output}");
@@ -240,7 +240,7 @@ fn restores_terminal() {
     let dir = root.join("home");
     let command = "stty -g > before; tj test -i; stty -g > after";
     let output = record_terminal(&project, &root, &dir, 80, command, "q", |output| {
-        output.contains("accepted")
+        output.contains("━━")
     });
     let enable = output.find("\x1b[?1002h\x1b[?1006h").unwrap();
     let disable = output.find("\x1b[?1006l\x1b[?1002l").unwrap();
@@ -352,7 +352,8 @@ fn hides_secrets() {
 
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
-    let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
+    let varying =
+        Regex::new(r"\d+\.\d{3} s(?:,| ━━) \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
     varying.replace_all(text, "_").into_owned()
 }
 
@@ -392,7 +393,7 @@ fn record(name: &str, recording: &str) -> String {
         }
         let can_quit = |output: &str| {
             command.starts_with("tj standings") && output.contains("j/k: ")
-                || command.starts_with("tj test -i") && output.contains("accepted")
+                || command.starts_with("tj test -i") && output.contains("━━")
         };
         let output = run_in_terminal(&project, &root, &dir, width, command, "q", can_quit);
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));

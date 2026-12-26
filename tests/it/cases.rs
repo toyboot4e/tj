@@ -23,7 +23,7 @@ fn tests_solutions() {
     let project = project();
     project.succeed(&["test", "-c", "stub multiply 2"]);
     let stderr = project.fail(&["t", "-c", "stub square", "-j", "2"]);
-    assert!(stderr.contains("1/2 accepted"), "{stderr}");
+    assert!(stderr.contains("━━ WA 1/2 ━━"), "{stderr}");
     project.succeed(&["test", "-c", "stub square", "b"]);
     let stderr = project.fail(&["test", "-c", "stub square", "c"]);
     assert!(stderr.contains("test case c not found"), "{stderr}");
