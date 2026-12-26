@@ -49,15 +49,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1 (0.026 s, 2 MB)
-✅ AC sample-2 (0.026 s, 2 MB)
+✅ AC sample-1 (0.028 s, 2 MB)
+✅ AC sample-2 (0.027 s, 2 MB)
 ✅ AC sample-3 (0.027 s, 2 MB)
-━━ AC 3/3 max 0.027 s, 2 MB (./a.out) ━━
+━━ AC 3/3 max 0.028 s, 2 MB (./a.out) ━━
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1 (0.022 s, 2 MB)
-💥 RE sample-2 (0.021 s, 2 MB)
+✅ AC sample-1 (0.070 s, 2 MB)
+💥 RE sample-2 (0.070 s, 2 MB)
 input:
 0
 
@@ -69,7 +69,7 @@ expected:
 
 note:
 exit status: 1
-❌ WA sample-3 (0.022 s, 2 MB)
+❌ WA sample-3 (0.070 s, 2 MB)
 input:
 2000000000
 
@@ -78,7 +78,7 @@ output:
 
 expected:
 4000000000
-━━ RE 1/3 max 0.022 s, 2 MB (./wrong) ━━
+━━ RE 1/3 max 0.070 s, 2 MB (./wrong) ━━
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
@@ -101,17 +101,14 @@ j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ WA sample-3 (0.005 s, 2 MB)
+❌ WA sample-3 (0.004 s, 2 MB)
 input:
 2000000000
 
-diff:
---- expected
-+++ output
-@@ -1 +1 @@
--4000000000
-+-294967296
-━━ WA 0/1 max 0.005 s, 2 MB (./wrong) ━━
+diff (- expected, + output):
+- 4000000000
++ -294967296
+━━ WA 0/1 max 0.004 s, 2 MB (./wrong) ━━
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
@@ -125,7 +122,7 @@ n = 0
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1 (0.203 s, 2 MB)
+⏰ TLE sample-1 (0.207 s, 2 MB)
 input:
 3
 
@@ -134,7 +131,7 @@ output:
 
 expected:
 6
-━━ TLE 0/1 max 0.203 s, 2 MB (./slow) ━━
+━━ TLE 0/1 max 0.207 s, 2 MB (./slow) ━━
 ```
 
 ## test-reactive

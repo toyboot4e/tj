@@ -190,7 +190,9 @@ fn shows_errors() {
 #[test]
 fn wraps_and_cuts() {
     let mut lines = vec![];
-    wrap("abcde\n\nあいう", 4, &mut lines);
+    for line in ["abcde", "", "あいう"] {
+        wrap(line, 4, &mut lines);
+    }
     assert_eq!(lines, ["abcd", "e", "", "あい", "う"]);
     lines.clear();
     // A character that is wider than the window must not loop forever.
@@ -236,4 +238,12 @@ fn tells_if_text_is_cut() {
             .any(|line| line.contains("(the rest"));
         assert_eq!(has_note, is_cut, "{length}");
     }
+}
+
+#[test]
+fn wraps_colored_lines() {
+    let mut lines = vec![];
+    wrap("a\x1b[31mbcd\x1b[0me", 2, &mut lines);
+    let expected = ["a\x1b[31mb\x1b[0m", "\x1b[31mcd\x1b[0m", "e"];
+    assert_eq!(lines, expected);
 }

@@ -30,7 +30,7 @@ fn tests_solutions() {
     let stderr = project.fail(&["test", "-c", "stub square", "c"]);
     assert!(stderr.contains("test case c not found"), "{stderr}");
     let stderr = project.fail(&["test", "-c", "stub square", "--diff", "a"]);
-    assert!(stderr.contains("-2\n+1"), "{stderr}");
+    assert!(stderr.contains("- 2\n+ 1"), "{stderr}");
 }
 
 #[test]

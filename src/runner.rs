@@ -5,9 +5,9 @@ use std::{
     time::Duration,
 };
 
-use similar::TextDiff;
 use thiserror::Error;
 
+use self::diff::Diff;
 use crate::{
     case::{self, CaseFiles, Format},
     compare::{Comparator, Mismatch, Mode},
@@ -16,6 +16,8 @@ use crate::{
     process::{self, Execution},
     style,
 };
+
+mod diff;
 
 /// The name of the checker that is saved along with test cases if the problem has one.
 pub const CHECKER: &str = if cfg!(windows) {
@@ -31,8 +33,8 @@ const LINE_LENGTH: usize = 200;
 const MIN_DIFF_LINES: usize = 3;
 /// How much of the lines must match to show a diff without being asked, from 0 to 1.
 const MIN_DIFF_RATIO: f32 = 0.5;
-/// After this, a diff may be longer than needed.
-const DIFF_TIMEOUT: Duration = Duration::from_millis(200);
+/// The title of diffs, which are the only texts with colors.
+pub const DIFF_TITLE: &str = "diff (- expected, + output):";
 const MEGABYTE: u64 = 1_000_000;
 
 #[derive(Debug, Error)]
@@ -278,7 +280,7 @@ impl Runner {
             stderr_section(&outcome.execution).into_iter().collect()
         } else {
             let texts = Texts::read(case, outcome)?;
-            let mut diff = self.requested_diff(&texts);
+            let mut diff = self.requested_diff(&texts, LINE_LENGTH);
             if let Some(expected) = &texts.expected
                 && self.display == Display::Summary
                 && outcome.verdict == Verdict::WrongAnswer
@@ -292,9 +294,12 @@ impl Runner {
         for (i, (title, content)) in sections.into_iter().enumerate() {
             let content = if self.display == Display::All {
                 content
+            } else if title == DIFF_TITLE {
+                // Its lines are short already, and cutting them again could break the colors.
+                shorten(&content, None, usize::MAX)
             } else {
                 let is_compared = matches!(title, "output:" | "expected:");
-                shorten(&content, mismatch.filter(|_| is_compared))
+                shorten(&content, mismatch.filter(|_| is_compared), LINE_LENGTH)
             };
             if i > 0 {
                 report.push('\n');
@@ -315,13 +320,14 @@ impl Runner {
         outcome: &Outcome,
     ) -> Result<Vec<Section>, files::Error> {
         let texts = Texts::read(case, outcome)?;
-        let diff = self.requested_diff(&texts);
+        let diff = self.requested_diff(&texts, usize::MAX);
         Ok(texts.sections(outcome, diff))
     }
 
-    fn requested_diff(&self, texts: &Texts) -> Option<String> {
+    fn requested_diff(&self, texts: &Texts, line_length: usize) -> Option<String> {
         let expected = texts.expected.as_deref()?;
-        (self.display == Display::Diff).then(|| self.diff(&texts.output, expected).0)
+        (self.display == Display::Diff)
+            .then(|| self.diff(&texts.output, expected).render(line_length))
     }
 
     /// Returns a diff if it is easier to read than both outputs and shows only what matters.
@@ -330,29 +336,18 @@ impl Runner {
         if !self.comparator.is_exact() || is_short(output) || is_short(expected) {
             return None;
         }
-        let (diff, ratio) = self.diff(output, expected);
+        let diff = self.diff(output, expected);
         // The difference may be in the part of a long line that is cut.
-        let is_cut = diff
-            .lines()
-            .any(|line| line.chars().nth(LINE_LENGTH).is_some());
-        (ratio >= MIN_DIFF_RATIO && !is_cut).then_some(diff)
+        (diff.ratio >= MIN_DIFF_RATIO && !diff.has_longer_line(LINE_LENGTH))
+            .then(|| diff.render(LINE_LENGTH))
     }
 
-    /// Returns a unified diff, and how much of the lines match from 0 to 1.
-    fn diff(&self, output: &str, expected: &str) -> (String, f32) {
-        let normalize = |text: &str| {
-            if self.comparator.mode == Mode::ExactMatch {
-                text.to_owned()
-            } else {
-                text.replace("\r\n", "\n")
-            }
-        };
-        let (output, expected) = (normalize(output), normalize(expected));
-        let diff = TextDiff::configure()
-            .timeout(DIFF_TIMEOUT)
-            .diff_lines(&expected, &output);
-        let text = diff.unified_diff().header("expected", "output").to_string();
-        (text, diff.ratio())
+    fn diff(&self, output: &str, expected: &str) -> Diff {
+        if self.comparator.mode == Mode::ExactMatch {
+            return Diff::new(expected, output);
+        }
+        let normalize = |text: &str| text.replace("\r\n", "\n");
+        Diff::new(&normalize(expected), &normalize(output))
     }
 }
 
@@ -377,7 +372,7 @@ impl Texts {
     fn sections(self, outcome: &Outcome, diff: Option<String>) -> Vec<Section> {
         let mut sections = vec![("input:", self.input)];
         if let Some(diff) = diff {
-            sections.push(("diff:", diff));
+            sections.push((DIFF_TITLE, diff));
         } else {
             sections.push(("output:", self.output));
             sections.extend(self.expected.map(|expected| ("expected:", expected)));
@@ -410,7 +405,7 @@ pub fn load(dir: &Path, format: &Format) -> Result<(Vec<CaseFiles>, Option<PathB
 
 /// Cuts long lines and leaves out the middle of long texts, or what is far from the mismatch if that
 /// would hide it.
-fn shorten(text: &str, mismatch: Option<Mismatch>) -> String {
+fn shorten(text: &str, mismatch: Option<Mismatch>, line_length: usize) -> String {
     let lines: Vec<_> = text.lines().collect();
     let shown = HEAD_LINES + TAIL_LINES;
     let last_start = lines.len().saturating_sub(shown);
@@ -435,7 +430,7 @@ fn shorten(text: &str, mismatch: Option<Mismatch>) -> String {
         end = range.end;
         for i in range {
             let column = mismatch.filter(|m| m.line == i).map_or(0, |m| m.column);
-            result.push_str(&shorten_line(lines[i], column));
+            result.push_str(&shorten_line(lines[i], column, line_length));
             result.push('\n');
         }
     }
@@ -444,15 +439,15 @@ fn shorten(text: &str, mismatch: Option<Mismatch>) -> String {
 }
 
 /// Cuts a long line so that the character at `column` is left.
-fn shorten_line(line: &str, column: usize) -> String {
-    let start = if column < LINE_LENGTH {
+fn shorten_line(line: &str, column: usize, length: usize) -> String {
+    let start = if column < length {
         0
     } else {
-        column - LINE_LENGTH / 2
+        column - length / 2
     };
     let mut chars = line.chars().skip(start);
     let mut result = if start > 0 { "..." } else { "" }.to_owned();
-    result.extend(chars.by_ref().take(LINE_LENGTH));
+    result.extend(chars.by_ref().take(length));
     if chars.next().is_some() {
         result.push_str("...");
     }

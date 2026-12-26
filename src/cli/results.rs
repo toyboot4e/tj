@@ -6,7 +6,7 @@ use std::{
     thread,
 };
 
-use console::{Key, Term, measure_text_width, strip_ansi_codes, truncate_str};
+use console::{AnsiCodeIterator, Key, Term, measure_text_width, strip_ansi_codes, truncate_str};
 
 use super::{
     Error,
@@ -19,7 +19,7 @@ use crate::{
     case::CaseFiles,
     error::Chain,
     parallel, process,
-    runner::{self, Outcome, Runner, Verdict, summary},
+    runner::{self, DIFF_TITLE, Outcome, Runner, Verdict, summary},
     style,
 };
 
@@ -339,7 +339,13 @@ impl<'a> View<'a> {
         let mut lines = vec![];
         for (title, text) in sections {
             lines.push(style::bold(title));
-            wrap(cut(&text).trim_end(), width, &mut lines);
+            for line in cut(&text).trim_end().lines() {
+                if title == DIFF_TITLE {
+                    wrap(line, width, &mut lines);
+                } else {
+                    wrap(&strip_ansi_codes(line), width, &mut lines);
+                }
+            }
             if text.len() > TEXT_LIMIT {
                 lines.push(style::bold("(the rest is not shown)"));
             }
@@ -353,13 +359,22 @@ fn cut(text: &str) -> &str {
     &text[..text.floor_char_boundary(TEXT_LIMIT)]
 }
 
-/// Splits text into lines up to the width, without anything that would move the cursor.
-fn wrap(text: &str, width: usize, lines: &mut Vec<String>) {
-    for line in text.lines() {
-        let line = strip_ansi_codes(line).replace('\t', "    ");
-        let mut rest = String::new();
-        let mut column = 0;
-        for c in line.chars() {
+/// Splits a line up to the width, without anything that would move the cursor.
+///
+/// Each part has the colors of its own, so that it can be shown without the others.
+fn wrap(line: &str, width: usize, lines: &mut Vec<String>) {
+    const RESET: &str = "\x1b[0m";
+    let line = line.replace('\t', "    ");
+    let mut rest = String::new();
+    let mut column = 0;
+    let mut color = "";
+    for (text, is_code) in AnsiCodeIterator::new(&line) {
+        if is_code {
+            rest.push_str(text);
+            color = if text == RESET { "" } else { text };
+            continue;
+        }
+        for c in text.chars() {
             let c = if c.is_control() { '\u{fffd}' } else { c };
             let size = if c.is_ascii() {
                 1
@@ -367,14 +382,17 @@ fn wrap(text: &str, width: usize, lines: &mut Vec<String>) {
                 measure_text_width(c.encode_utf8(&mut [0; 4]))
             };
             if column + size > width && column > 0 {
-                lines.push(std::mem::take(&mut rest));
+                if !color.is_empty() {
+                    rest.push_str(RESET);
+                }
+                lines.push(std::mem::replace(&mut rest, color.to_owned()));
                 column = 0;
             }
             rest.push(c);
             column += size;
         }
-        lines.push(rest);
     }
+    lines.push(rest);
 }
 
 #[cfg(test)]

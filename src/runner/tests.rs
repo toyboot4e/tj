@@ -1,5 +1,6 @@
 use std::{fs, sync::Mutex};
 
+use console::strip_ansi_codes;
 use regex::Regex;
 
 use super::*;
@@ -85,7 +86,7 @@ fn reports() {
     assert!(report.contains("\nwrong\n\nexpected:\nright"), "{report}");
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    assert!(report.contains("-right\n+wrong"), "{report}");
+    assert!(report.contains("- right\n+ wrong"), "{report}");
     runner.silent = true;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert_eq!(report.lines().count(), 1);
@@ -165,12 +166,12 @@ fn no_cases() {
 #[test]
 fn shortens() {
     let lines = |n: usize| (0..n).fold(String::new(), |text, i| text + &i.to_string() + "\n");
-    assert_eq!(shorten(&lines(30), None), lines(30));
-    let short = shorten(&lines(100), None);
+    assert_eq!(shorten(&lines(30), None, LINE_LENGTH), lines(30));
+    let short = shorten(&lines(100), None, LINE_LENGTH);
     assert_eq!(short.lines().count(), 31);
     assert!(short.contains("19\n... (70 lines)\n90\n"), "{short}");
     assert_eq!(
-        shorten(&"あ".repeat(201), None),
+        shorten(&"あ".repeat(201), None, LINE_LENGTH),
         format!("{}...\n", "あ".repeat(200))
     );
 }
@@ -178,8 +179,8 @@ fn shortens() {
 #[test]
 fn shortens_around_the_mismatch() {
     let lines = (0..100).fold(String::new(), |text, i| text + &i.to_string() + "\n");
-    let at = |line| shorten(&lines, Some(Mismatch { line, column: 0 }));
-    assert_eq!(at(19), shorten(&lines, None));
+    let at = |line| shorten(&lines, Some(Mismatch { line, column: 0 }), LINE_LENGTH);
+    assert_eq!(at(19), shorten(&lines, None, LINE_LENGTH));
     let middle = at(50);
     assert!(middle.starts_with("... (35 lines)\n35\n"), "{middle}");
     assert!(middle.ends_with("\n64\n... (35 lines)\n"), "{middle}");
@@ -191,7 +192,7 @@ fn shortens_around_the_mismatch() {
     }
 
     let line = "a".repeat(300) + "b" + &"c".repeat(300);
-    let column = |column| shorten(&line, Some(Mismatch { line: 0, column }));
+    let column = |column| shorten(&line, Some(Mismatch { line: 0, column }), LINE_LENGTH);
     assert_eq!(column(199), format!("{}...\n", "a".repeat(200)));
     assert_eq!(column(200), format!("...{}...\n", "a".repeat(200)));
     let expected = format!("...{}b{}...\n", "a".repeat(100), "c".repeat(99));
@@ -209,7 +210,8 @@ fn shows_helpful_diffs() {
         runner.helpful_diff(output, expected)
     };
     let found = diff(exact, "1\r\n2\r\n4\r\n", "1\n2\n3\n").unwrap();
-    assert!(found.ends_with(" 1\n 2\n-3\n+4\n"), "{found}");
+    let found = strip_ansi_codes(&found);
+    assert_eq!(found, "  1\n  2\n- 3\n+ 4\n");
     assert_eq!(diff(exact, "1\n2\n", "1\n2\n3\n"), None);
     assert_eq!(diff(exact, "1\n2\n3\n", "1\n2\n"), None);
     assert_eq!(diff(exact, "1\n5\n6\n", "1\n2\n3\n"), None);
@@ -238,7 +240,7 @@ fn reports_diffs_of_wrong_answers() {
         ..Runner::default()
     };
     let report = |runner: &Runner| verdict(runner, "1\n2\n4\n", Some(expected)).1;
-    let has_diff = |report: &str| report.contains("diff:\n") && !report.contains("output:\n");
+    let has_diff = |report: &str| report.contains(DIFF_TITLE) && !report.contains("output:\n");
     assert!(has_diff(&report(&runner)));
     runner.checker = Some(stub("exit 1"));
     assert!(!has_diff(&report(&runner)));
