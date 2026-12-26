@@ -43,8 +43,9 @@ jobs:
       # The lint job doesn't see code for Windows.
       - if: runner.os == 'Windows'
         run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked --all-targets
-      - run: cargo test --locked --doc
+      - run: cargo install --locked just
+      - run: just test
+      - run: just test-system
 
   nix:
     strategy:
