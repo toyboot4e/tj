@@ -65,7 +65,7 @@ fn library_checker() {
     project.fail(&["test", "-c", "stub print 0"]);
 }
 
-/// Linux has no clipboard without a desktop.
+/// Copies code to the real clipboard, which Linux lacks without a desktop.
 #[cfg(any(windows, target_os = "macos"))]
 #[test]
 #[ignore = "overwrites the clipboard"]

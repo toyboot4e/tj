@@ -309,7 +309,8 @@ impl Target<'_> {
     ///
     /// # Errors
     ///
-    /// Fails if the command template is malformed or has unknown placeholders.
+    /// Fails if the command template is malformed or has unknown placeholders, or if `tempdir`
+    /// cannot be in a class path of Java.
     pub fn execute_command(
         &self,
         path: &Path,
@@ -329,11 +330,12 @@ impl Target<'_> {
         }
     }
 
-    /// Lists files that affect the result, other than the file itself.
+    /// Lists files that affect the result, which may include the file itself.
     ///
     /// # Errors
     ///
-    /// Fails if the command that lists the files fails, or if a directory cannot be read.
+    /// Fails if the command that lists the files is malformed or fails, or if a directory cannot be
+    /// read.
     pub fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
         let list = |filter: &dyn Fn(&Path) -> bool| {
             let files = files::list(basedir, filter)?;

@@ -12,7 +12,8 @@ static COMMENT: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// Collects `verification-helper: KEY value` comments. `competitive-verifier:` works as well.
+/// Collects `verification-helper: KEY value` comments. `verify-helper:` and
+/// `competitive-verifier:` work as well.
 ///
 /// ```
 /// let source = "// verification-helper: PROBLEM https://judge.yosupo.jp/problem/aplusb";

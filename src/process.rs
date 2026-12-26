@@ -76,7 +76,7 @@ impl Execution {
     }
 }
 
-/// Runs a command to completion, failing on a non-zero exit status.
+/// Shows a command on stderr and runs it.
 ///
 /// # Errors
 ///
@@ -121,7 +121,8 @@ pub fn output(argv: &[String]) -> Result<String, Error> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Runs a command with its output captured, killing it and its children after the time limit.
+/// Runs a command and captures its stdout. Kills it after the time limit, and in any case the
+/// processes that it leaves behind.
 ///
 /// # Errors
 ///

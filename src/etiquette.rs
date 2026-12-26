@@ -1,6 +1,7 @@
 //! How `tj` treats the servers it accesses.
 //!
-//! This file only declares the rules, and [`crate::http::Client`] applies them to every request.
+//! This file only declares the rules. [`crate::http::Client`] applies the spacing and the identity
+//! to every request.
 //!
 //! | Rule | Value |
 //! |---|---|
@@ -49,7 +50,7 @@ pub const HOSTS: &[Host] = &[
 /// The spacing for hosts that are not in [`HOSTS`].
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
 
-/// The time between looks at the submissions to an `AtCoder` contest.
+/// The time between looks at the submissions to an AtCoder contest.
 pub const ATCODER_POLL_INTERVAL: Duration = Duration::from_secs(5);
 /// The time between looks at the submissions of a Codeforces user.
 pub const CODEFORCES_POLL_INTERVAL: Duration = Duration::from_secs(3);

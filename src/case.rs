@@ -102,7 +102,8 @@ impl Format {
         ))
     }
 
-    /// Finds test cases in a directory, sorted by name. Other files are left alone.
+    /// Finds test cases in a directory and its subdirectories, sorted by name. Skips hidden files,
+    /// backups of editors and files that don't match the format.
     ///
     /// # Errors
     ///
@@ -142,7 +143,8 @@ impl Format {
     ///
     /// # Errors
     ///
-    /// Fails if the name would leave the directory, or if a file cannot be written.
+    /// Fails if the name is empty, starts with `.` or has any of [`FORBIDDEN_IN_NAMES`], or if a
+    /// file cannot be written.
     pub fn write(&self, dir: &Path, case: &Case) -> Result<(), Error> {
         if !is_safe_name(&case.name) {
             return Err(Error::UnsafeName(case.name.clone()));
@@ -187,7 +189,7 @@ fn mentions_output(title: &str) -> bool {
     title.contains("出力") || title.to_ascii_lowercase().contains("output")
 }
 
-/// Strips leading blanks and ends the text with exactly the newline it needs.
+/// Converts CRLF to LF, strips leading whitespace, and adds a newline to the end if there is none.
 fn text_file(text: &str) -> Vec<u8> {
     let mut text = text.replace("\r\n", "\n").trim_start().to_owned();
     if !text.ends_with('\n') {
@@ -196,7 +198,7 @@ fn text_file(text: &str) -> Vec<u8> {
     text.into_bytes()
 }
 
-/// Tells whether a name stays inside the directory, as names come from the network.
+/// Tells whether a name from the network makes a visible file that stays inside the directory.
 fn is_safe_name(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(FORBIDDEN_IN_NAMES)
 }

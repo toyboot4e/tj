@@ -65,7 +65,7 @@ impl Project {
         command
     }
 
-    /// Directories of programs that commands can use.
+    /// Lists the directories of programs that commands can use.
     fn programs(&self) -> Vec<PathBuf> {
         let mut dirs = vec![self.path("bin"), stub().parent().unwrap().into()];
         // The `cargo` of rustup doesn't work with another home directory, but the real one does.
@@ -75,7 +75,7 @@ impl Project {
         dirs
     }
 
-    /// Puts the test cases of a problem that asks for the input doubled in the cache.
+    /// Caches the test cases of a problem that asks to double the input, and returns its URL.
     pub(super) fn cache_problem(&self) -> &'static str {
         // The SHA-256 of the URL.
         const CACHE: &str = "75fa9e6e7849c512fa774a71cd0a886462601874daade8d4bcceaf5ceb66f766";

@@ -85,11 +85,13 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// Returns whether every test case is accepted.
+    /// Runs the solution, reports each result on stderr, and returns whether every test case is
+    /// accepted.
     ///
     /// # Errors
     ///
-    /// Fails if there are no test cases, or if a program cannot be started.
+    /// Fails if there are no test cases, if a file cannot be read, or if a program cannot be
+    /// started.
     pub fn run(&self, cases: &[CaseFiles]) -> Result<bool, Error> {
         self.run_in(cases, &Slots::new(self.jobs), &|report| eprint!("{report}"))
     }
@@ -98,7 +100,8 @@ impl Runner {
     ///
     /// # Errors
     ///
-    /// Fails if there are no test cases, or if a program cannot be started.
+    /// Fails if there are no test cases, if a file cannot be read, or if a program cannot be
+    /// started.
     pub fn run_in(
         &self,
         cases: &[CaseFiles],

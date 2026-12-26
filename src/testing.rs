@@ -7,7 +7,7 @@
 
 use std::env::{self, consts::EXE_SUFFIX};
 
-/// Returns a command that takes steps separated by spaces with `testing/stub.rs`.
+/// Returns a command that runs `testing/stub.rs` with steps separated by spaces.
 pub(crate) fn stub(steps: &str) -> Vec<String> {
     let name = format!("examples/stub{EXE_SUFFIX}");
     let stub = env::current_exe()

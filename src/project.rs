@@ -90,11 +90,11 @@ impl From<atcoder::Task> for Task {
 }
 
 impl Project {
-    /// Finds the project that contains the directory.
+    /// Finds the project that contains the directory, and returns it with its root directory.
     ///
     /// # Errors
     ///
-    /// Fails if no parent directory has a project, or if its file is malformed.
+    /// Fails if neither the directory nor its parents have a project, or if its file is malformed.
     pub fn find(dir: &Path) -> Result<(PathBuf, Self), Error> {
         let root = dir
             .ancestors()
@@ -321,7 +321,8 @@ impl Template {
         )
     }
 
-    /// Copies files for a task. Programs never overwrite existing files, but static files do.
+    /// Copies files for a task and runs the command of the template. Programs never overwrite
+    /// existing files, but static files do.
     ///
     /// # Errors
     ///

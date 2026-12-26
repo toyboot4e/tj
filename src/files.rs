@@ -176,7 +176,8 @@ pub fn entries(dir: &Path) -> Result<Vec<fs::DirEntry>, Error> {
         .map_err(Error::read(dir))
 }
 
-/// Lists files in order, except for hidden ones and build products of Cargo.
+/// Lists the files under a directory that pass the filter, sorted and relative to the directory.
+/// Skips hidden files and directories, and build products of Cargo.
 ///
 /// # Errors
 ///

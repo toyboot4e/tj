@@ -68,7 +68,7 @@ pub enum Problem {
     LibraryChecker(library_checker::Problem),
 }
 
-/// A contest on a judge that has contest pages.
+/// A contest on AtCoder or Codeforces.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContestId {
     AtCoder(String),
@@ -131,7 +131,7 @@ impl ContestId {
     ///
     /// # Errors
     ///
-    /// Fails if the contest doesn't exist or the judge cannot be reached.
+    /// Fails if the contest doesn't exist or is a gym, or if the judge cannot be reached.
     pub fn info(&self, client: &Client) -> Result<atcoder::Contest, Error> {
         match self {
             Self::AtCoder(id) => Ok(atcoder::contest(client, id)?),
@@ -143,7 +143,8 @@ impl ContestId {
     ///
     /// # Errors
     ///
-    /// Fails if the contest or its tasks are not available, such as before it starts.
+    /// Fails if the contest is a gym, or if it or its tasks are not available, such as before it
+    /// starts.
     pub fn fetch(&self, client: &Client) -> Result<(atcoder::Contest, Vec<atcoder::Task>), Error> {
         match self {
             Self::AtCoder(id) => Ok((atcoder::contest(client, id)?, atcoder::tasks(client, id)?)),

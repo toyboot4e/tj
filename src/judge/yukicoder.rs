@@ -120,7 +120,7 @@ pub fn languages(client: &Client) -> Result<Vec<Language>, http::Error> {
     client.get_json(&format!("{ORIGIN}/api/v1/languages"))
 }
 
-/// Tells whether there is a saved API key that works.
+/// Tells whether the client has an API key that works.
 ///
 /// # Errors
 ///

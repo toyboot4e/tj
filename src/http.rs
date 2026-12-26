@@ -86,7 +86,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Fails if the server cannot be reached, redirects too often or returns an error status.
+    /// Fails if the URL is malformed, or if the server cannot be reached, redirects too often or
+    /// returns an error status.
     pub fn get(&self, url: &str) -> Result<Vec<u8>, Error> {
         let mut url = parse_url(url)?;
         for _ in 0..=MAX_REDIRECTS {

@@ -15,7 +15,7 @@ pub enum Mode {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Comparator {
     pub mode: Mode,
-    /// Absolute or relative tolerance. It makes the exact modes compare words.
+    /// Absolute or relative tolerance. It makes the exact modes work like [`Mode::IgnoreSpaces`].
     pub error: Option<f64>,
 }
 

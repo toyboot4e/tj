@@ -215,7 +215,7 @@ impl Verifier<'_> {
         }
     }
 
-    /// Returns `false` if the file is ignored in every environment.
+    /// Verifies a file. Returns `false` if it is ignored in every environment.
     fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool, Error> {
         let language = Language::detect(self.config, path)?;
         // Hash files before reading and building them, in case someone edits them in the meantime.
@@ -339,7 +339,7 @@ fn number<T: FromStr>(attributes: &Attributes, key: &'static str) -> Result<Opti
     attributes.get(key).map(parse).transpose()
 }
 
-/// Finds verification files, except for hidden ones and build products of Cargo.
+/// Lists the verification files under a directory, skipping the same files as [`files::list`].
 ///
 /// # Errors
 ///

@@ -233,7 +233,7 @@ pub fn submissions(client: &Client, handle: &str) -> Result<Vec<Submission>, Err
     )
 }
 
-/// Waits for the verdict on the latest submission of a user.
+/// Waits for the verdict on the latest submission of a user, showing the progress on stderr.
 ///
 /// With a problem and an ID, it waits for a submission to the problem that is newer than the ID.
 ///

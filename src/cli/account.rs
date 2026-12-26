@@ -89,7 +89,7 @@ impl Service {
     }
 }
 
-/// Shows the status of each service. It fails if there are no working credentials.
+/// Shows the status of each service, and returns whether any of them has working credentials.
 pub(super) fn show_session(client: &Client) -> Result<bool, Error> {
     let mut any = false;
     for (name, service) in [

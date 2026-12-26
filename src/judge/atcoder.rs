@@ -69,7 +69,7 @@ pub struct Contest {
     pub url: String,
 }
 
-/// A row of the task list of a contest.
+/// A task of a contest on AtCoder or Codeforces.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: String,
@@ -86,7 +86,7 @@ pub struct Submission {
     /// The label on the page, such as `AC`, `WJ` or `2/7 WA`.
     status: String,
     is_judged: bool,
-    /// The execution time and the memory, which are missing for compile errors.
+    /// The execution time and the memory. Empty before the verdict and for compile errors.
     usage: Vec<String>,
 }
 
@@ -195,7 +195,8 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>, Error> {
     Ok(tasks)
 }
 
-/// Waits for the verdict on the latest submission of the user to a contest.
+/// Waits for the verdict on the latest submission of the user to a contest, showing the progress on
+/// stderr.
 ///
 /// # Errors
 ///
@@ -253,7 +254,7 @@ fn latest_submission(client: &Client, contest: &str) -> Result<Option<Submission
     parse_latest_submission(&html)
 }
 
-/// Tells whether the saved session works.
+/// Tells whether the session of the client works.
 ///
 /// # Errors
 ///
