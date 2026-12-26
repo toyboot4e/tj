@@ -347,6 +347,7 @@ just update       # update them, without committing. `--breaking` includes break
 ```
 
 - `just test-manual` submits with your accounts, so `tj login` first. Pass the start of a name to choose tests, such as `just test-manual listens`.
+- GitHub Actions runs `just test-live` every week, as the judges can change their pages at any time. It needs no account or API key.
 - `just test-contest atcoder` or `codeforces` leads you through what only a running contest shows, while you take part in one. You submit your own solution to A.
 - `git push` runs Clippy for Windows first, which is too slow for each commit.
 - On Windows, `just test` needs only Rust and a C++ compiler. Run `just check` in WSL.

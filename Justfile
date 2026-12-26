@@ -56,9 +56,10 @@ demo-update:
     UPDATE_DEMO=1 cargo test --test it demo::recordings_are_current
     git diff --stat -- demo
 
-# Run the tests that access the judges
+# Run the tests that access the judges, one by one as only a single `tj` spaces its requests
 test-live:
-    cargo test live:: -- --ignored
+    cargo build --examples
+    cargo test live:: -- --ignored --test-threads=1
 
 # Run the tests that need more languages, the clipboard or GitHub
 test-system:
