@@ -1,9 +1,13 @@
 /target/
 /result
 /result-*
-/.direnv/
+/tools/result
+/tools/result-*
+.direnv/
 /.verify-helper/
 /.claude/settings.local.json
 .DS_Store
 /mutants.out*/
 /.claude/worktrees/
+.env
+.env.*
