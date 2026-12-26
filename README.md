@@ -7,22 +7,22 @@ CI writes this branch. All the records are in `history.jsonl`.
 ```mermaid
 xychart-beta
     title "Darwin arm64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [6.931, 6.948]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [6.931, 6.948, 6.948]
 ```
 
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [9.088, 9.11]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [9.088, 9.11, 9.11]
 ```
 
 ```mermaid
 xychart-beta
     title "Windows_NT x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [8.005, 8.025]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [8.005, 8.025, 8.025]
 ```
 
 ## Dependencies (crates)
@@ -30,22 +30,22 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Darwin arm64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [188, 188]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [188, 188, 188]
 ```
 
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [183, 183]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [183, 183, 183]
 ```
 
 ```mermaid
 xychart-beta
     title "Windows_NT x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [203, 203]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [203, 203, 203]
 ```
 
 ## Clean release build (s)
@@ -53,22 +53,22 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Darwin arm64"
-    x-axis ["3e1d2b2"]
-    line [177.035]
+    x-axis ["3e1d2b2", "e55fc2a"]
+    line [177.035, 132.887]
 ```
 
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["3e1d2b2"]
-    line [79.726]
+    x-axis ["3e1d2b2", "e55fc2a"]
+    line [79.726, 78.767]
 ```
 
 ```mermaid
 xychart-beta
     title "Windows_NT x86_64"
-    x-axis ["3e1d2b2"]
-    line [228.305]
+    x-axis ["3e1d2b2", "e55fc2a"]
+    line [228.305, 159.125]
 ```
 
 ## `tj --version` (relative)
@@ -76,22 +76,22 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Darwin arm64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [2.044, 1.902]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [2.044, 1.902, 1.899]
 ```
 
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [1.798, 2.057]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [1.798, 2.057, 1.962]
 ```
 
 ```mermaid
 xychart-beta
     title "Windows_NT x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [1.196, 1.151]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [1.196, 1.151, 1.134]
 ```
 
 ## `tj test` with 50 cases (relative)
@@ -99,20 +99,20 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Darwin arm64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [1.056, 1.028]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [1.056, 1.028, 1.019]
 ```
 
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [1.09, 1.049]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [1.09, 1.049, 1.05]
 ```
 
 ```mermaid
 xychart-beta
     title "Windows_NT x86_64"
-    x-axis ["339cfd3", "3e1d2b2"]
-    line [1.052, 1.036]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a"]
+    line [1.052, 1.036, 1.041]
 ```
