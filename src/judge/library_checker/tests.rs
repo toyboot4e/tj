@@ -67,3 +67,39 @@ fn finds_problem() {
     fs::write(problem.join("info.toml"), INFO).unwrap();
     assert_eq!(find(repository.path(), "lca").unwrap(), problem);
 }
+
+#[test]
+fn only_independent_checkers_are_shared() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, content: &str| {
+        let path = dir.path().join(name);
+        fs::write(&path, content).unwrap();
+        path
+    };
+    write("testlib.h", "");
+    let saved = |path: &Path| Checker::new(path, dir.path()).unwrap().saved;
+    let same = [write("a.cpp", "1"), write("b.cpp", "1")].map(|path| saved(&path));
+    assert!(same[0].is_some());
+    assert_eq!(same[0], same[1]);
+    assert_ne!(same[0], saved(&write("c.cpp", "2")));
+    assert_eq!(saved(&write("d.cpp", "#include \"params.h\"")), None);
+
+    write("testlib.h", "2");
+    assert_ne!(same[0], saved(&dir.path().join("a.cpp")));
+}
+
+#[test]
+fn restores_saved_checkers() {
+    let dir = tempfile::tempdir().unwrap();
+    let checker = Checker {
+        source: PathBuf::new(),
+        saved: Some(dir.path().join("saved/checker")),
+    };
+    let target = dir.path().join("target");
+    assert!(!checker.restore(&target).unwrap());
+    let program = dir.path().join("program");
+    fs::write(&program, "x").unwrap();
+    checker.save(&program).unwrap();
+    assert!(checker.restore(&target).unwrap());
+    assert_eq!(fs::read(&target).unwrap(), b"x");
+}

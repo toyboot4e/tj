@@ -145,6 +145,19 @@ pub fn copy(from: &Path, to: &Path) -> Result<(), Error> {
     }
 }
 
+/// Does the same as [`copy`], but nobody sees an incomplete file. Creates the directory if needed.
+///
+/// # Errors
+///
+/// Fails if one of the files cannot be accessed or the directory cannot be created.
+pub fn copy_atomically(from: &Path, to: &Path) -> Result<(), Error> {
+    create_parent(to)?;
+    let file = NamedTempFile::new_in(parent(to)).map_err(Error::Temporary)?;
+    let partial = file.into_temp_path();
+    copy(from, &partial)?;
+    partial.persist(to).map_err(|e| Error::write(to)(e.error))
+}
+
 /// Creates a temporary file, which is deleted when the value is dropped.
 ///
 /// # Errors

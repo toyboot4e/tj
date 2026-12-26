@@ -14,6 +14,8 @@ pub const TEMPLATES: &str = "$XDG_CONFIG_HOME/tj/templates";
 pub const SESSION: &str = "$XDG_DATA_HOME/tj/session.json";
 /// Clone of the Library Checker problems, to generate test cases
 pub const LIBRARY_CHECKER: &str = "$XDG_CACHE_HOME/tj/library-checker-problems";
+/// Compiled checkers of Library Checker, which many problems share
+pub const CHECKERS: &str = "$XDG_CACHE_HOME/tj/library-checker-checkers";
 /// Settings of `tj verify`
 pub const VERIFY_CONFIG: &str = ".verify-helper/config.toml";
 /// Created by `tj verify` to ignore its cache

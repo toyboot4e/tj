@@ -162,13 +162,14 @@ fn generate(
     let build = files::temporary_dir()?;
     let common = repository.join("common");
     let checker = info.checker.as_deref().unwrap_or("checker.cpp");
-    let mut programs = vec![
-        (
-            problem.join("sol/correct.cpp"),
-            build.path().join("correct"),
-        ),
-        (problem.join(checker), build.path().join(CHECKER)),
-    ];
+    let checker = Checker::new(&problem.join(checker), &common)?;
+    let mut programs = vec![(
+        problem.join("sol/correct.cpp"),
+        build.path().join("correct"),
+    )];
+    if !checker.restore(&build.path().join(CHECKER))? {
+        programs.push((checker.source.clone(), build.path().join(CHECKER)));
+    }
     for test in &tests {
         if let Some(stem) = test.name.strip_suffix(".cpp") {
             programs.push((
@@ -183,6 +184,7 @@ fn generate(
     })
     .into_iter()
     .collect::<Result<(), _>>()?;
+    checker.save(&build.path().join(CHECKER))?;
 
     let sources = sources(&tests, problem, build.path())?;
     let path = problem.join("hash.json");
@@ -249,7 +251,63 @@ impl Source {
     }
 }
 
+/// A checker, whose program is kept for other problems with the same one.
+struct Checker {
+    source: PathBuf,
+    /// Where the program is kept, unless it depends on the problem.
+    saved: Option<PathBuf>,
+}
+
+impl Checker {
+    fn new(source: &Path, common: &Path) -> Result<Self, Error> {
+        let content = files::read(source)?;
+        let saved = if String::from_utf8_lossy(&content).contains("params.h") {
+            None
+        } else {
+            let command = compile_command(Path::new(""), Path::new(""), common)?;
+            let compiler = process::which(&command[0]).and_then(|path| path.canonicalize().ok());
+            let mut hasher = Sha256::new();
+            for part in [
+                &content,
+                &files::read(&common.join("testlib.h"))?,
+                format!("{command:?} {compiler:?}").as_bytes(),
+            ] {
+                hasher.update(Sha256::digest(part));
+            }
+            let name = format!("{:x}{}", hasher.finalize(), env::consts::EXE_SUFFIX);
+            Some(paths::resolve(paths::CHECKERS)?.join(name))
+        };
+        Ok(Self {
+            source: source.to_owned(),
+            saved,
+        })
+    }
+
+    /// Copies the program to the path if it was saved before.
+    fn restore(&self, target: &Path) -> Result<bool, files::Error> {
+        match &self.saved {
+            Some(saved) if saved.is_file() => files::copy(saved, target).map(|()| true),
+            _ => Ok(false),
+        }
+    }
+
+    fn save(&self, program: &Path) -> Result<(), files::Error> {
+        match &self.saved {
+            Some(saved) if !saved.is_file() => files::copy_atomically(program, saved),
+            _ => Ok(()),
+        }
+    }
+}
+
 fn compile(source: &Path, target: &Path, common: &Path) -> Result<(), process::Error> {
+    process::output(&compile_command(source, target, common)?).map(drop)
+}
+
+fn compile_command(
+    source: &Path,
+    target: &Path,
+    common: &Path,
+) -> Result<Vec<String>, process::Error> {
     let cxx = env::var("CXX").unwrap_or_else(|_| "g++".to_owned());
     let mut argv = process::split(&cxx)?;
     let stack_options = stack_options(&argv[0]);
@@ -262,7 +320,7 @@ fn compile(source: &Path, target: &Path, common: &Path) -> Result<(), process::E
         target.display().to_string(),
         source.display().to_string(),
     ]);
-    process::output(&argv).map(drop)
+    Ok(argv)
 }
 
 /// Compares a file with its hash in the repository, to detect generators that depend on the

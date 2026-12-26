@@ -252,6 +252,7 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 | `$XDG_CONFIG_HOME/tj/templates` | Templates, each in a directory with its name |
 | `$XDG_DATA_HOME/tj/session.json` | Saved credentials |
 | `$XDG_CACHE_HOME/tj/library-checker-problems` | Clone of the Library Checker problems, to generate test cases |
+| `$XDG_CACHE_HOME/tj/library-checker-checkers` | Compiled checkers of Library Checker, which many problems share |
 | `.verify-helper/config.toml` | Settings of `tj verify` |
 | `.verify-helper/.gitignore` | Created by `tj verify` to ignore its cache |
 | `.verify-helper/cache` | Test cases and temporary builds of `tj verify` |
