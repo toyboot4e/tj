@@ -16,6 +16,7 @@ use crate::{
     paths,
     process::which,
     project::{self, Project, Task, Template, check_format},
+    style::code,
 };
 
 #[derive(Default)]
@@ -26,8 +27,13 @@ struct Report {
 impl Report {
     fn problem(&mut self, text: impl Display) {
         self.has_problem = true;
-        println!("  ❌ {text}");
+        show("❌", text);
     }
+}
+
+fn show(emoji: &str, text: impl Display) {
+    let text = code(&text.to_string(), console::colors_enabled());
+    println!("  {emoji} {text}");
 }
 
 fn section(title: &str) {
@@ -35,12 +41,12 @@ fn section(title: &str) {
 }
 
 fn good(text: impl Display) {
-    println!("  ✅ {text}");
+    show("✅", text);
 }
 
 /// Shows what only some commands need.
 fn note(text: impl Display) {
-    println!("  💡 {text}");
+    show("💡", text);
 }
 
 /// Checks the setup of the user, and returns whether nothing is broken.

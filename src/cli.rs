@@ -19,6 +19,7 @@ use crate::{
     process::{self, kill_children_on_interrupt, raise_stack_limit},
     project, runner,
     session::{self, Session},
+    style,
 };
 
 mod account;
@@ -266,7 +267,7 @@ pub fn finish(result: &Result<bool, Error>) -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
-            eprintln!("error: {}", Chain(e));
+            eprintln!("error: {}", style::code_stderr(&Chain(e).to_string()));
             ExitCode::FAILURE
         }
     }

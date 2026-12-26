@@ -27,6 +27,7 @@ use crate::{
     paths, process,
     record::{self, Record, Records},
     runner::{self, Runner},
+    style,
 };
 
 #[derive(Debug, Error)]
@@ -212,7 +213,11 @@ impl Verifier<'_> {
                 Outcome::Ignored
             }
             Err(e) => {
-                log(&format!("error: {}: {}\n", path.display(), Chain(&e)));
+                log(&format!(
+                    "error: {}: {}\n",
+                    path.display(),
+                    style::code_stderr(&Chain(&e).to_string())
+                ));
                 if env::var_os("GITHUB_ACTIONS").is_some() {
                     println!("::error file={}::failed to verify", path.display());
                 }
@@ -241,7 +246,7 @@ impl Verifier<'_> {
             Ok(record) => self.records.save(path, &record)?,
             Err(e) => log(&format!(
                 "warning: this file will be verified again, as its dependencies are unknown: {}\n",
-                Chain(&e)
+                style::code_stderr(&Chain(&e).to_string())
             )),
         }
         Ok(true)

@@ -15,6 +15,7 @@ use crate::{
     judge::{ContestId, Kind, Problem, atcoder, codeforces},
     paths::{self, UnknownHome},
     project::{self, Directory, Project, Task, Template, format_name},
+    style,
 };
 
 /// The content of `config.toml` in the config directory.
@@ -198,11 +199,12 @@ impl TaskOptions {
             project.save(root)?;
         }
         if project.contest.url.starts_with("https://codeforces.com/") && !self.no_tests {
-            eprintln!(
+            let text = format!(
                 "to get samples, run `tj listen` in {} and click Competitive Companion on the \
                  contest page",
                 root.display()
             );
+            eprintln!("{}", style::code_stderr(&text));
         }
         Ok(())
     }
@@ -246,7 +248,11 @@ impl TaskOptions {
             );
             // Some tasks, such as interactive ones, have no samples.
             if let Err(e) = result {
-                eprintln!("warning: {}: {}", task.id, Chain(&e));
+                eprintln!(
+                    "warning: {}: {}",
+                    task.id,
+                    style::code_stderr(&Chain(&e).to_string())
+                );
             }
         }
         if let Some(template) = template {

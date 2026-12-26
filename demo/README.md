@@ -300,7 +300,7 @@ $ # Checks your setup, and fails if something is broken
 $ tj doctor
 Accounts
   ✅ AtCoder: logged in
-  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  💡 yukicoder: no API key; submission and system test cases need tj login yukicoder
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
@@ -308,10 +308,10 @@ Settings
 Current directory
   💡 not in a contest directory, which has contest.acc.json
 Programs
-  ✅ C++: g++, clang++ (for `tj verify`)
+  ✅ C++: g++, clang++ (for tj verify)
   ✅ git: installed (for Library Checker)
-  ✅ clipboard: pbcopy (for `tj submit`)
-  ✅ browser: firefox (for `tj submit`)
+  ✅ clipboard: pbcopy (for tj submit)
+  ✅ browser: firefox (for tj submit)
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -325,7 +325,7 @@ $ cd abc300
 $ tj doctor
 Accounts
   ✅ AtCoder: logged in
-  💡 yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+  💡 yukicoder: no API key; submission and system test cases need tj login yukicoder
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
@@ -333,10 +333,10 @@ Settings
 Current directory
   ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
 Programs
-  ✅ C++: g++, clang++ (for `tj verify`)
+  ✅ C++: g++, clang++ (for tj verify)
   ✅ git: installed (for Library Checker)
-  ✅ clipboard: pbcopy (for `tj submit`)
-  ✅ browser: firefox (for `tj submit`)
+  ✅ clipboard: pbcopy (for tj submit)
+  ✅ browser: firefox (for tj submit)
 ```
 
 ## verify

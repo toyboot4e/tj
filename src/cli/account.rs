@@ -7,7 +7,7 @@ use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
-    style::{bold, paint, url},
+    style::{bold, code_stderr, paint, url},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -53,10 +53,10 @@ impl Login {
                     "Log in with your browser first:\n{}\n",
                     url("https://atcoder.jp")
                 );
-                eprintln!(
-                    "Open the developer tools (F12), and copy the value of the `REVEL_SESSION` \
-                     cookie\nfrom `Application` (Chrome) or `Storage` (Firefox).\n"
-                );
+                let steps = "Open the developer tools (F12), and copy the value of the \
+                             `REVEL_SESSION` cookie\nfrom `Application` (Chrome) or `Storage` \
+                             (Firefox).\n";
+                eprintln!("{}", code_stderr(steps));
                 "REVEL_SESSION"
             }
             Service::Yukicoder => {

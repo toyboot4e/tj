@@ -23,6 +23,36 @@ pub fn bold(text: &str) -> String {
     paint("1", text)
 }
 
+/// Highlights what is in backticks and drops them, or keeps the text as it is without colors.
+///
+/// ```
+/// use tj::style::code;
+/// assert_eq!(code("run `tj login`", true), "run \x1b[1;36mtj login\x1b[0m");
+/// assert_eq!(code("run `tj login`", false), "run `tj login`");
+/// ```
+#[must_use]
+pub fn code(text: &str, has_colors: bool) -> String {
+    let parts: Vec<_> = text.split('`').collect();
+    // An even number of parts means that a backtick has no partner.
+    if !has_colors || parts.len().is_multiple_of(2) {
+        return text.to_owned();
+    }
+    let parts = parts.iter().enumerate().map(|(i, part)| {
+        if i % 2 == 1 && !part.is_empty() {
+            format!("\x1b[1;36m{part}\x1b[0m")
+        } else {
+            (*part).to_owned()
+        }
+    });
+    parts.collect()
+}
+
+/// Does the same as [`code`] for text on stderr.
+#[must_use]
+pub fn code_stderr(text: &str) -> String {
+    code(text, console::colors_enabled_stderr())
+}
+
 /// Makes a URL a link, unless there are no codes for the terminal.
 #[must_use]
 pub fn url(url: &str) -> String {
