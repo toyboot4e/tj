@@ -26,6 +26,8 @@ mod cases;
 mod contest;
 mod demo;
 mod history;
+mod results;
+mod screen;
 mod standings;
 mod submit;
 mod verify;

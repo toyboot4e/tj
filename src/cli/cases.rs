@@ -1,4 +1,5 @@
 use std::{
+    io::{self, IsTerminal as _},
     path::{Path, PathBuf},
     process::Stdio,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -8,7 +9,7 @@ use std::{
 
 use clap::Args;
 
-use super::{CaseArgs, Error, current_dir, parse_seconds};
+use super::{CaseArgs, Error, current_dir, parse_seconds, results};
 use crate::{
     case::{self, Case, DEFAULT_FORMAT, Format},
     companion,
@@ -168,6 +169,11 @@ pub(super) struct Test {
     /// Show only the result of each test case
     #[arg(short, long)]
     silent: bool,
+
+    /// Browse the results, with everything that each test case printed. Without a terminal, this
+    /// does nothing
+    #[arg(short, long, conflicts_with_all = ["silent", "full"])]
+    interactive: bool,
 }
 
 impl Test {
@@ -213,6 +219,9 @@ impl Test {
             },
             silent: self.silent,
         };
+        if self.interactive && io::stdout().is_terminal() && io::stdin().is_terminal() {
+            return results::show(&runner, &cases);
+        }
         Ok(runner.run(&cases)?)
     }
 }

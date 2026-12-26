@@ -141,6 +141,8 @@ To use system test cases of yukicoder or submit there, save an API key with `tj 
 
 It uses half of the CPUs, up to 8, as programs that compete for the CPU take longer. Use `-j 1` if a time is close to the limit.
 
+`tj test -i` opens a view to browse the results while the test cases run, with the full input, output, expected output and stderr of each. `j` and `k` choose a test case, `n` and `N` go to the next and the previous failure, space and `^B` scroll, and `q` quits.
+
 ### Finding a failing case
 
 Generate random inputs until your solution and a naive one disagree:

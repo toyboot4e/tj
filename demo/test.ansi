@@ -1,11 +1,11 @@
 $ tj test
-[32mAC[0m sample-1 (0.019 s, 2 MB)
-[32mAC[0m sample-2 (0.019 s, 2 MB)
-[32mAC[0m sample-3 (0.019 s, 2 MB)
-[32m3/3 accepted[0m (max 0.019 s, 2 MB)
+[32mAC[0m sample-1 (0.179 s, 2 MB)
+[32mAC[0m sample-2 (0.179 s, 2 MB)
+[32mAC[0m sample-3 (0.179 s, 2 MB)
+[32m3/3 accepted[0m (max 0.179 s, 2 MB)
 $ tj test -c ./wrong
-[32mAC[0m sample-1 (0.021 s, 2 MB)
-[31mRE[0m sample-2 (0.021 s, 2 MB)
+[32mAC[0m sample-1 (0.184 s, 2 MB)
+[31mRE[0m sample-2 (0.184 s, 2 MB)
 [1minput:[0m
 0
 [1moutput:[0m
@@ -14,16 +14,33 @@ $ tj test -c ./wrong
 0
 [1mnote:[0m
 exit status: 1
-[31mWA[0m sample-3 (0.021 s, 2 MB)
+[31mWA[0m sample-3 (0.184 s, 2 MB)
 [1minput:[0m
 2000000000
 [1moutput:[0m
 -294967296
 [1mexpected:[0m
 4000000000
-[31m1/3 accepted[0m (max 0.021 s, 2 MB)
+[31m1/3 accepted[0m (max 0.184 s, 2 MB)
+$ tj test -i -c ./wrong
+[31m1/3 accepted[0m (max 0.006 s, 2 MB)
+  [32mAC [0m sample-1 │ [31mRE[0m sample-2 (0.006 s, 2 MB)
+> [31mRE [0m [1msample-2[0m │ [1minput:[0m
+  [31mWA [0m sample-3 │ 0
+               │ [1moutput:[0m
+               │ [1mexpected:[0m
+               │ 0
+               │ [1mnote:[0m
+               │ exit status: 1
+               │ 
+               │ 
+               │ 
+               │ 
+               │ 
+               │ 
+j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 $ tj test -c ./wrong --diff sample-3
-[31mWA[0m sample-3 (0.003 s, 2 MB)
+[31mWA[0m sample-3 (0.004 s, 2 MB)
 [1minput:[0m
 2000000000
 [1mdiff:[0m
@@ -32,21 +49,21 @@ $ tj test -c ./wrong --diff sample-3
 @@ -1 +1 @@
 -4000000000
 +-294967296
-[31m0/1 accepted[0m (max 0.003 s, 2 MB)
+[31m0/1 accepted[0m (max 0.004 s, 2 MB)
 $ tj test -c ./debug sample-1 sample-2
-[32mAC[0m sample-1 (0.183 s, 2 MB)
+[32mAC[0m sample-1 (0.028 s, 2 MB)
 [1mstderr:[0m
 n = 3
-[32mAC[0m sample-2 (0.183 s, 2 MB)
+[32mAC[0m sample-2 (0.028 s, 2 MB)
 [1mstderr:[0m
 n = 0
-[32m2/2 accepted[0m (max 0.183 s, 2 MB)
+[32m2/2 accepted[0m (max 0.028 s, 2 MB)
 $ tj test -c ./slow --tle 0.2 sample-1
-[31mTLE[0m sample-1 (0.205 s, 2 MB)
+[31mTLE[0m sample-1 (0.202 s, 2 MB)
 [1minput:[0m
 3
 [1moutput:[0m
 
 [1mexpected:[0m
 6
-[31m0/1 accepted[0m (max 0.205 s, 2 MB)
+[31m0/1 accepted[0m (max 0.202 s, 2 MB)

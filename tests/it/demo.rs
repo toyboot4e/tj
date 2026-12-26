@@ -12,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use clap::CommandFactory as _;
@@ -118,6 +118,30 @@ fn every_command_is_recorded() {
     }
 }
 
+#[test]
+fn quitting_stops_solutions() {
+    let project = Project::new(&[]);
+    prepare(&project, "test");
+    script(&project, "home/stuck", "echo $$ > pid; exec sleep 30");
+    let root = project.path("").canonicalize().unwrap();
+    let start = Instant::now();
+    let command = "tj test -i -c ./stuck sample-1; echo $? > status; \
+                   sleep 0.2; kill -0 $(cat pid) 2> /dev/null || echo stopped >> status";
+    let dir = root.join("home");
+    let output = run_in_terminal(&project, &root, &dir, 80, command, |output| {
+        let is_running = output.contains("is running");
+        while is_running && !dir.join("pid").exists() {
+            assert!(start.elapsed() < Duration::from_secs(20));
+            thread::sleep(Duration::from_millis(10));
+        }
+        is_running
+    });
+    assert!(start.elapsed() < Duration::from_secs(20));
+    assert!(output.contains("0/1 finished"), "{output}");
+    let status = fs::read_to_string(dir.join("status")).unwrap();
+    assert_eq!(status, "1\nstopped\n");
+}
+
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
     let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
@@ -146,19 +170,26 @@ fn record(name: &str, recording: &str) -> String {
             dir.push(path);
             continue;
         }
-        let output = run_in_terminal(&project, &root, &dir, width, command);
+        let can_quit = |output: &str| {
+            command.starts_with("tj standings") && output.contains("j/k: ")
+                || command.starts_with("tj test -i") && output.contains("accepted")
+        };
+        let output = run_in_terminal(&project, &root, &dir, width, command, can_quit);
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));
     }
     text
 }
 
 /// Runs a command like a user does, and returns the text that stays on the screen.
+///
+/// Presses `q` once `can_quit` returns `true` for the output so far.
 fn run_in_terminal(
     project: &Project,
     root: &Path,
     dir: &Path,
     width: u16,
     command: &str,
+    can_quit: impl Fn(&str) -> bool,
 ) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     grantpt(&terminal).unwrap();
@@ -199,21 +230,17 @@ fn run_in_terminal(
     drop(shell);
 
     let mut terminal = File::from(terminal);
-    let mut keys = terminal.try_clone().unwrap();
-    let is_interactive = command.starts_with("tj standings");
-    let quit = thread::spawn(move || {
-        if is_interactive {
-            thread::sleep(Duration::from_millis(500));
-            keys.write_all(b"q").unwrap();
-        }
-    });
+    let mut has_quit = false;
     let mut output = vec![];
     let mut buffer = [0; 4096];
     // Linux reports the end as an error.
     while let Ok(count @ 1..) = terminal.read(&mut buffer) {
         output.extend_from_slice(&buffer[..count]);
+        if !has_quit && can_quit(&String::from_utf8_lossy(&output)) {
+            terminal.write_all(b"q").unwrap();
+            has_quit = true;
+        }
     }
-    quit.join().unwrap();
     child.wait().unwrap();
 
     let output = String::from_utf8(output).unwrap().replace("\r\n", "\n");

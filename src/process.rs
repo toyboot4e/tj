@@ -291,6 +291,11 @@ pub fn kill_children_on_interrupt() -> Result<(), Error> {
     Ok(ctrlc::set_handler(|| Group::kill_all_and_exit(130))?)
 }
 
+/// Stops the programs that [`execute`] still runs, and exits.
+pub fn kill_children_and_exit(code: i32) -> ! {
+    Group::kill_all_and_exit(code)
+}
+
 fn check(status: ExitStatus, command: impl FnOnce() -> Result<String, Error>) -> Result<(), Error> {
     if status.success() {
         Ok(())

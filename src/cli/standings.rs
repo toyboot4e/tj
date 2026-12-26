@@ -9,7 +9,11 @@ use std::{
 use clap::Args;
 use console::{Key, Term};
 
-use super::{Error, watch::atcoder_contest};
+use super::{
+    Error,
+    screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Screen, TICK, fit, is_quit, read_keys, scroll_bar},
+    watch::atcoder_contest,
+};
 use crate::{
     error::Chain,
     etiquette::{ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT},
@@ -21,8 +25,6 @@ use crate::{
     style,
 };
 
-/// How often to look at the clock and the size of the window.
-const TICK: Duration = Duration::from_millis(100);
 /// How long to highlight that the standings are new.
 const HIGHLIGHT: Duration = Duration::from_secs(3);
 
@@ -143,15 +145,7 @@ fn follow(
     thread::scope(|scope| {
         let keys = sender.clone();
         scope.spawn(move || {
-            // Reading a key changes the mode of the terminal, so this must not outlive the view.
-            let term = Term::stdout();
-            loop {
-                let key = term.read_key().unwrap_or(Key::Escape);
-                let is_last = is_quit(&key);
-                if keys.send(Event::Key(key)).is_err() || is_last {
-                    break;
-                }
-            }
+            read_keys(|key| keys.send(Event::Key(key)).is_ok());
         });
         let is_final = standings.is_final;
         scope.spawn(move || {
@@ -215,15 +209,6 @@ fn follow(
     })
 }
 
-const CTRL_B: char = '\x02';
-const CTRL_D: char = '\x04';
-const CTRL_F: char = '\x06';
-const CTRL_U: char = '\x15';
-
-const fn is_quit(key: &Key) -> bool {
-    matches!(key, Key::Char('q') | Key::Escape | Key::CtrlC)
-}
-
 fn page_size(height: usize) -> usize {
     height.saturating_sub(EXTRA_LINES).max(1)
 }
@@ -277,36 +262,6 @@ impl Status {
 struct Title {
     text: String,
     paint: fn(&str) -> String,
-}
-
-/// What the terminal shows.
-#[derive(Default)]
-struct Screen {
-    size: (usize, usize),
-    lines: Vec<String>,
-}
-
-impl Screen {
-    /// Writes only the lines that changed, as clearing everything flickers.
-    fn show(&mut self, term: &Term, size: (usize, usize), lines: Vec<String>) -> io::Result<()> {
-        // The terminal moves lines around when its size changes.
-        if self.size != size {
-            term.clear_screen()?;
-            self.lines.clear();
-            self.size = size;
-        }
-        let changes: Vec<_> = lines
-            .iter()
-            .enumerate()
-            .filter(|&(i, line)| self.lines.get(i) != Some(line))
-            .map(|(i, line)| format!("\x1b[{};1H\x1b[2K{line}", i + 1))
-            .collect();
-        if !changes.is_empty() {
-            term.write_str(&format!("{}\x1b[{};1H", changes.concat(), lines.len()))?;
-        }
-        self.lines = lines;
-        Ok(())
-    }
 }
 
 impl View {
@@ -399,30 +354,6 @@ impl View {
         lines.truncate(height);
         lines
     }
-}
-
-/// Cuts or pads text to the width.
-fn fit(text: &str, width: usize) -> String {
-    let text: String = text.chars().take(width).collect();
-    format!("{text:width$}")
-}
-
-/// Returns a character for each line of the page. It is blank if every row fits.
-fn scroll_bar(top: usize, page: usize, rows: usize) -> Vec<char> {
-    if rows <= page {
-        return vec![' '; page];
-    }
-    let length = (page * page / rows).max(1);
-    let start = top * (page - length) / (rows - page);
-    (0..page)
-        .map(|i| {
-            if (start..start + length).contains(&i) {
-                '█'
-            } else {
-                '│'
-            }
-        })
-        .collect()
 }
 
 fn is_mine(row: &Row, account: &Account) -> bool {

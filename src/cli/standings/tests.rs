@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use console::Key;
 
-use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, header, line, scroll_bar};
+use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, header, line};
 use crate::judge::atcoder::{Account, Standings};
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
@@ -142,17 +142,6 @@ fn fits_window() {
     let screen = draw(&view, &standings, (5, 80));
     assert!(screen[2].contains("not in the standings"));
     assert!(screen[4].starts_with("0-0 of 0"));
-}
-
-#[test]
-fn scroll_bars() {
-    let bar = |top, page, rows| scroll_bar(top, page, rows).into_iter().collect::<String>();
-    assert_eq!(bar(0, 4, 4), "    ");
-    assert_eq!(bar(0, 4, 8), "██││");
-    assert_eq!(bar(2, 4, 8), "│██│");
-    assert_eq!(bar(4, 4, 8), "││██");
-    assert_eq!(bar(0, 4, 9999), "█│││");
-    assert_eq!(bar(9995, 4, 9999), "│││█");
 }
 
 #[test]
