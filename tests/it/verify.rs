@@ -445,3 +445,75 @@ fn unit_tests_add_to_other_checks() {
     let stderr = crate::project::stderr(&output);
     assert!(stderr.contains("WA a"), "{stderr}");
 }
+
+/// Writes a problem that asks to multiply the input, as in the repository of Library Checker.
+fn write_library_checker(project: &Project, factor: u32) {
+    let repository = "../home/.cache/tj/library-checker-problems";
+    let write = |name: &str, content: &str| {
+        project.write(&format!("{repository}/{name}"), content);
+    };
+    write("common/testlib.h", "");
+    // The checker is not shared, as it includes the parameters.
+    write(
+        "math/times/checker.cpp",
+        "#include \"params.h\"\n#include <fstream>\n\
+         int main(int, char** argv) { int a, b; std::ifstream(argv[2]) >> a;\n\
+         std::ifstream(argv[3]) >> b; return a != b; }\n",
+    );
+    write(
+        "math/times/info.toml",
+        "[[tests]]\nname = 'example.in'\nnumber = 1\n",
+    );
+    write("math/times/gen/example_00.in", "1\n");
+    write(
+        "math/times/sol/correct.cpp",
+        &format!("#include <cstdio>\nint main() {{ std::puts(\"{factor}\"); }}\n"),
+    );
+    // The SHA-256 of the files.
+    let output = match factor {
+        2 => "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+        3 => "1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2",
+        _ => unreachable!(),
+    };
+    let input = "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865";
+    write(
+        "math/times/hash.json",
+        &format!(r#"{{"example_00.in": "{input}", "example_00.out": "{output}"}}"#),
+    );
+}
+
+#[test]
+fn library_checker_changes_test_cases() {
+    let project = Project::new(&[(
+        "a.test.steps",
+        "# verification-helper: PROBLEM https://judge.yosupo.jp/problem/times\nmultiply 2\n",
+    )]);
+    project.write(".verify-helper/config.toml", CONFIG);
+    // This fails, as the stub doesn't know the arguments of Git.
+    project.copy_stub(&format!("bin/git{}", std::env::consts::EXE_SUFFIX));
+    let fetched = "../home/.cache/tj/library-checker-problems/.git/FETCH_HEAD";
+    project.write(fetched, "x");
+    let verify = || crate::project::stderr(&project.run(&["verify"]));
+
+    write_library_checker(&project, 2);
+    let stderr = verify();
+    assert!(stderr.contains("1 verified"), "{stderr}");
+    let stderr = verify();
+    assert!(stderr.contains("1 unchanged"), "{stderr}");
+    assert!(!stderr.contains("git"), "{stderr}");
+
+    // Without a connection, the last known test cases stay.
+    project.write(fetched, "");
+    let stderr = verify();
+    assert!(stderr.contains("may be outdated"), "{stderr}");
+    assert!(stderr.contains("1 unchanged"), "{stderr}");
+
+    project.write(fetched, "x");
+    write_library_checker(&project, 3);
+    let stderr = verify();
+    assert!(stderr.contains("generate: 1 cases"), "{stderr}");
+    assert!(stderr.contains("1 failed"), "{stderr}");
+    write_library_checker(&project, 2);
+    let stderr = verify();
+    assert!(stderr.contains("1 verified"), "{stderr}");
+}

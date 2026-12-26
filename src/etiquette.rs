@@ -16,7 +16,7 @@
 //! | AtCoder Problems | only when `tj history` runs: one request for every [`ATCODER_PROBLEMS_PAGE`] submissions, and only for those since [`ATCODER_PROBLEMS_OVERLAP`] before the last one in the cache |
 //! | ac-predictor | two requests when `tj standings` starts, or one if the contest is unrated |
 //! | Identity | [`USER_AGENT`] |
-//! | Git | outside of the client: the problems of Library Checker are cloned once, and pulled at most once per run |
+//! | Git | outside of the client: the problems of Library Checker are cloned once, and pulled when `tj` needs them after [`LIBRARY_CHECKER_INTERVAL`] or for a problem that is not there, at most once per run |
 
 use std::time::Duration;
 
@@ -82,6 +82,9 @@ pub const ATCODER_PROBLEMS_PAGE: usize = 500;
 /// How long before the last known submission to look again, as AtCoder Problems can collect
 /// submissions late and AtCoder can judge them again.
 pub const ATCODER_PROBLEMS_OVERLAP: Duration = Duration::from_hours(48);
+
+/// How old the problems of Library Checker can be before `tj` pulls them again.
+pub const LIBRARY_CHECKER_INTERVAL: Duration = Duration::from_hours(24);
 
 /// The name, version and repository of `tj`, from `Cargo.toml`.
 pub const USER_AGENT: &str = concat!(

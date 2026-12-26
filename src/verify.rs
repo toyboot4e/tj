@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     env, io,
     path::{Path, PathBuf},
     process::{ExitStatus, Stdio},
@@ -150,6 +151,11 @@ pub fn run(
 ) -> Result<Summary, Error> {
     let basedir = env::current_dir().map_err(Error::CurrentDir)?;
     let start = Instant::now();
+    let urls: BTreeSet<_> = paths
+        .iter()
+        .filter_map(|path| guess_problem(path))
+        .collect();
+    Cache::remove_outdated(urls.iter().map(String::as_str));
     let verifier = Verifier {
         config,
         basedir: &basedir,
@@ -207,7 +213,8 @@ impl Verifier<'_> {
     }
 
     fn settings(&self, language: &Language) -> String {
-        format!("{} --tle {:?}", language.settings(), self.options.tle)
+        // Older records lack the versions of test cases.
+        format!("v2 {} --tle {:?}", language.settings(), self.options.tle)
     }
 
     fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
@@ -255,7 +262,11 @@ impl Verifier<'_> {
         }
         match record {
             None => {}
-            Some(Ok(record)) => self.records.save(path, &record)?,
+            Some(Ok(mut record)) => {
+                let urls = targets.iter().filter_map(|t| t.attributes.get("PROBLEM"));
+                record.add(urls.filter_map(|url| Cache::version(url)))?;
+                self.records.save(path, &record)?;
+            }
             Some(Err(e)) => log(&format!(
                 "warning: this file will be verified again, as its dependencies are unknown: {}\n",
                 style::code_stderr(&Chain(&e).to_string())

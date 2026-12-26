@@ -186,7 +186,8 @@ AtCoder problems are tested only with samples.
 
 - Files that passed are skipped until they, their dependencies, their `LOCALCASE` files, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
 - Dependencies are exact for C++. Elsewhere, every file of the same language counts, unless you configure `list_dependencies`.
-- On CI, keep `.verify-helper/cache` between runs.
+- They also run again when Library Checker changes the test cases, which `tj` looks for once a day.
+- On CI, keep `.verify-helper/cache` between runs, and `~/.cache/tj` too if you use Library Checker.
 
 ### Attributes
 
@@ -314,6 +315,7 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 
 - Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
+- The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when it needs them 24 hours after the last time, or needs a problem that is not there.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
 - `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
 - `tj standings` gets the data for performances from the server of ac-predictor once, when it starts, with up to two requests.

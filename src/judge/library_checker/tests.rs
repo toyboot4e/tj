@@ -1,4 +1,7 @@
-use std::fs;
+use std::{
+    fs,
+    time::{Duration, SystemTime},
+};
 
 use super::*;
 
@@ -143,6 +146,15 @@ fn generates_cases() {
     .into();
     write("hash.json", &serde_json::to_string(&hashes).unwrap());
 
+    let first = version(&problem).unwrap();
+    assert_eq!(first, version(&problem).unwrap());
+    write("checker.cpp", "#include \"params.h\"\nint main() {}\n\n");
+    let second = version(&problem).unwrap();
+    assert_ne!(first, second);
+    let json = fs::read_to_string(problem.join("hash.json")).unwrap();
+    write("hash.json", &format!("{json}\n"));
+    assert_ne!(second, version(&problem).unwrap());
+
     let format = Format::new(case::DEFAULT_FORMAT).unwrap();
     for (kind, expected) in [
         (Kind::Sample, &["example_00"][..]),
@@ -155,4 +167,29 @@ fn generates_cases() {
         assert_eq!(names, expected);
         assert!(dir.path().join(CHECKER).is_file());
     }
+}
+
+#[test]
+fn repositories_get_old() {
+    let repository = tempfile::tempdir().unwrap();
+    let write = |name: &str, content: &str, age: Duration| {
+        let path = repository.path().join(".git").join(name);
+        files::write(&path, content).unwrap();
+        let file = fs::File::options().append(true).open(path).unwrap();
+        file.set_modified(SystemTime::now().checked_sub(age).unwrap())
+            .unwrap();
+    };
+    let old = LIBRARY_CHECKER_INTERVAL + Duration::from_mins(1);
+    let recent = LIBRARY_CHECKER_INTERVAL / 2;
+    assert!(is_old(repository.path()));
+    write("HEAD", "x", recent);
+    assert!(!is_old(repository.path()));
+    write("HEAD", "x", old);
+    assert!(is_old(repository.path()));
+    write("FETCH_HEAD", "x", recent);
+    assert!(!is_old(repository.path()));
+    write("FETCH_HEAD", "", recent);
+    assert!(is_old(repository.path()));
+    write("FETCH_HEAD", "x", old);
+    assert!(is_old(repository.path()));
 }

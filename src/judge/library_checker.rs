@@ -3,7 +3,7 @@ use std::{
     env,
     path::{Path, PathBuf},
     process::Stdio,
-    sync::OnceLock,
+    sync::{Mutex, PoisonError},
 };
 
 use serde::Deserialize;
@@ -14,12 +14,15 @@ use super::Kind;
 use crate::{
     case::{self, Case, Format},
     compare::crlf_to_lf,
+    error::Chain,
+    etiquette::LIBRARY_CHECKER_INTERVAL,
     files,
     language::stack_options,
     parallel,
     paths::{self, UnknownHome},
     process,
     runner::CHECKER,
+    style,
 };
 
 const REPOSITORY: &str = "https://github.com/yosupo06/library-checker-problems";
@@ -107,29 +110,96 @@ impl Problem {
     }
 
     pub(super) fn generate(&self, kind: Kind, dir: &Path, format: &Format) -> Result<(), Error> {
-        let repository = update_repository()?;
-        let problem = find(repository, &self.id)?;
-        generate(repository, &problem, kind, dir, format)
+        let (repository, problem) = self.locate()?;
+        generate(&repository, &problem, kind, dir, format)
+    }
+
+    /// Identifies the test cases and the checker in the repository, to tell when they change.
+    pub(super) fn version(&self) -> Result<String, Error> {
+        version(&self.locate()?.1)
+    }
+
+    /// Returns the directories of the repository and the problem.
+    fn locate(&self) -> Result<(PathBuf, PathBuf), Error> {
+        let mut repository = update_repository(false)?;
+        let problem = match find(&repository, &self.id) {
+            // The problem may be new.
+            Err(Error::NotFound(_)) => {
+                repository = update_repository(true)?;
+                find(&repository, &self.id)?
+            }
+            found => found?,
+        };
+        Ok((repository, problem))
     }
 }
 
-/// Clones or updates the repository, once per run.
-fn update_repository() -> Result<&'static Path, Error> {
-    static UPDATED: OnceLock<PathBuf> = OnceLock::new();
-    if let Some(path) = UPDATED.get() {
-        return Ok(path);
-    }
+/// Clones the repository if it is missing. Otherwise updates it if it is old or `is_outdated`, at
+/// most once per run, and falls back to the old one without a connection.
+pub(super) fn update_repository(is_outdated: bool) -> Result<PathBuf, Error> {
+    static UPDATED: Mutex<bool> = Mutex::new(false);
+    let mut updated = UPDATED.lock().unwrap_or_else(PoisonError::into_inner);
     let path = paths::resolve(paths::LIBRARY_CHECKER)?;
     let target = path.display().to_string();
-    if path.exists() {
-        process::run(&["git", "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned))?;
-    } else {
+    if !path.exists() {
         files::create_parent(&path)?;
         process::run(
             &["git", "clone", "--quiet", "--depth=1", REPOSITORY, &target].map(str::to_owned),
         )?;
+        *updated = true;
+    } else if !*updated && (is_outdated || is_old(&path)) {
+        *updated = true;
+        let pull = ["git", "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned);
+        if let Err(e) = process::run(&pull) {
+            eprintln!(
+                "warning: the problems of Library Checker may be outdated: {}",
+                style::code_stderr(&Chain(&e).to_string())
+            );
+        }
     }
-    Ok(UPDATED.get_or_init(|| path))
+    drop(updated);
+    Ok(path)
+}
+
+/// Tells whether the last update of the repository was long ago or failed.
+fn is_old(repository: &Path) -> bool {
+    let git = repository.join(".git");
+    // Fetching empties this file first. It doesn't exist before the first update.
+    let last_update = match git.join("FETCH_HEAD").metadata() {
+        Ok(metadata) if metadata.len() == 0 => return true,
+        Ok(metadata) => metadata.modified(),
+        Err(_) => git.join("HEAD").metadata().and_then(|m| m.modified()),
+    };
+    // A time in the future is not old.
+    last_update.map_or(true, |time| {
+        time.elapsed()
+            .is_ok_and(|elapsed| elapsed >= LIBRARY_CHECKER_INTERVAL)
+    })
+}
+
+fn version(problem: &Path) -> Result<String, Error> {
+    let mut hasher = Sha256::new();
+    for path in [
+        problem.join("hash.json"),
+        problem.join(read_info(problem)?.checker()),
+    ] {
+        hasher.update(Sha256::digest(files::read(&path)?));
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn read_info(problem: &Path) -> Result<Info, Error> {
+    let path = problem.join("info.toml");
+    toml::from_str(&files::read_to_string(&path)?).map_err(|e| Error::Info {
+        path,
+        source: e.into(),
+    })
+}
+
+impl Info {
+    fn checker(&self) -> &str {
+        self.checker.as_deref().unwrap_or("checker.cpp")
+    }
 }
 
 fn find(repository: &Path, id: &str) -> Result<PathBuf, Error> {
@@ -147,11 +217,7 @@ fn generate(
     dir: &Path,
     format: &Format,
 ) -> Result<(), Error> {
-    let path = problem.join("info.toml");
-    let info: Info = toml::from_str(&files::read_to_string(&path)?).map_err(|e| Error::Info {
-        path,
-        source: e.into(),
-    })?;
+    let info = read_info(problem)?;
     files::write(&problem.join("params.h"), params_header(&info.params)?)?;
 
     let tests: Vec<_> = info
@@ -161,8 +227,7 @@ fn generate(
         .collect();
     let build = files::temporary_dir()?;
     let common = repository.join("common");
-    let checker = info.checker.as_deref().unwrap_or("checker.cpp");
-    let checker = Checker::new(&problem.join(checker), &common)?;
+    let checker = Checker::new(&problem.join(info.checker()), &common)?;
     let mut programs = vec![(
         problem.join("sol/correct.cpp"),
         build.path().join("correct"),

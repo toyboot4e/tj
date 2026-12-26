@@ -10,6 +10,7 @@ use url::Url;
 
 use crate::{
     case::{self, Case, DEFAULT_FORMAT, Format},
+    error::Chain,
     files,
     http::{self, Client},
     paths::{TEST_DIR, VERIFY_CACHE, VERIFY_RECORDS},
@@ -244,6 +245,9 @@ fn write_cases(dir: &Path, format: &Format, cases: &[Case]) -> Result<(), Error>
     Ok(())
 }
 
+/// The file that identifies the test cases of Library Checker in [`Cache`].
+const VERSION: &str = "version";
+
 /// Test cases for verification, in the current directory.
 #[derive(Debug)]
 pub struct Cache;
@@ -274,10 +278,50 @@ impl Cache {
             eprintln!("download:\n{}", style::url(url));
             let format = Format::new(DEFAULT_FORMAT)?;
             fill(&dir, |dir| {
-                problem.download(client, kind, &dir.join(TEST_DIR), &format)
+                problem.download(client, kind, &dir.join(TEST_DIR), &format)?;
+                if let Problem::LibraryChecker(problem) = &problem {
+                    files::write(&dir.join(VERSION), problem.version()?)?;
+                }
+                Ok(())
             })?;
         }
         Ok(dir)
+    }
+
+    /// Returns a file that changes with the test cases of a problem, if they can change.
+    #[must_use]
+    pub fn version(url: &str) -> Option<PathBuf> {
+        Some(Self::find(url)?.join(VERSION)).filter(|path| path.exists())
+    }
+
+    /// Deletes the test cases that changed on Library Checker, so that they are generated again.
+    ///
+    /// Only warns if it cannot tell, such as without a connection.
+    pub fn remove_outdated<'a>(urls: impl IntoIterator<Item = &'a str>) {
+        let cached: Vec<_> = urls
+            .into_iter()
+            .filter_map(|url| match Problem::from_url(url) {
+                Ok(Problem::LibraryChecker(problem)) => Some((problem, Self::find(url)?)),
+                _ => None,
+            })
+            .collect();
+        if cached.is_empty() {
+            return;
+        }
+        let warn = |error: &Error| {
+            eprintln!(
+                "warning: test cases of Library Checker may be outdated: {}",
+                style::code_stderr(&Chain(error).to_string())
+            );
+        };
+        if let Err(e) = library_checker::update_repository(false) {
+            return warn(&e.into());
+        }
+        for (problem, dir) in cached {
+            if let Err(e) = remove_if_outdated(&problem, &dir) {
+                warn(&e);
+            }
+        }
     }
 }
 
@@ -298,6 +342,14 @@ pub fn build_dir() -> Result<TempDir, files::Error> {
         .prefix("build-")
         .tempdir_in(VERIFY_CACHE)
         .map_err(files::Error::Temporary)
+}
+
+fn remove_if_outdated(problem: &library_checker::Problem, dir: &Path) -> Result<(), Error> {
+    let version = problem.version()?;
+    if fs::read_to_string(dir.join(VERSION)).is_ok_and(|cached| cached == version) {
+        return Ok(());
+    }
+    Ok(remove_dir_if_exists(dir)?)
 }
 
 fn is_cached(dir: &Path, problem: &Problem) -> bool {

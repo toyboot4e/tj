@@ -3,7 +3,7 @@
 use tj::etiquette::{
     AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, ATCODER_PROBLEMS_OVERLAP, ATCODER_PROBLEMS_PAGE,
     ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT, CODEFORCES_POLL_INTERVAL,
-    DEFAULT_INTERVAL, HOSTS, POLL_TIMEOUT, USER_AGENT,
+    DEFAULT_INTERVAL, HOSTS, LIBRARY_CHECKER_INTERVAL, POLL_TIMEOUT, USER_AGENT,
 };
 
 fn main() {
@@ -18,6 +18,11 @@ fn main() {
          Other downloads from a judge go one by one."
     );
     println!("- `tj verify` downloads the test cases of later files while it runs earlier ones.");
+    println!(
+        "- The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when \
+         it needs them {} hours after the last time, or needs a problem that is not there.",
+        LIBRARY_CHECKER_INTERVAL.as_secs() / 3600
+    );
     println!(
         "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
          every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
