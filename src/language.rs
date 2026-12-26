@@ -56,14 +56,24 @@ pub enum TemplateError {
     UnknownPlaceholder(String),
 }
 
-/// Linker options for a large stack, on systems where C++ programs don't inherit the limit.
-pub const STACK_OPTIONS: &[&str] = if cfg!(target_os = "macos") {
-    &["-Wl,-stack_size,0x10000000"]
-} else if cfg!(windows) {
-    &["-Wl,--stack=0x10000000"]
-} else {
-    &[]
-};
+/// Returns the linker options of a compiler for a large stack, on systems where C++ programs don't
+/// inherit the limit.
+#[must_use]
+pub fn stack_options(cxx: &str) -> &'static [&'static str] {
+    if cfg!(target_os = "macos") {
+        &["-Wl,-stack_size,0x10000000"]
+    } else if cfg!(windows) {
+        // Clang uses the linker of either Visual Studio or MinGW, depending on how it was built.
+        let target = process::output(&[cxx.to_owned(), "-dumpmachine".to_owned()]);
+        if target.is_ok_and(|target| target.contains("msvc")) {
+            &["-Wl,/STACK:0x10000000"]
+        } else {
+            &["-Wl,--stack=0x10000000"]
+        }
+    } else {
+        &[]
+    }
+}
 
 const CPP_EXTENSIONS: [&str; 4] = ["cpp", "hpp", "cc", "h"];
 
@@ -505,10 +515,10 @@ fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {
 }
 
 fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
-    let default_flags = || {
+    let default_flags = |cxx: &str| {
         ["--std=c++17", "-O2", "-Wall"]
             .iter()
-            .chain(STACK_OPTIONS)
+            .chain(stack_options(cxx))
             .map(|&flag| flag.to_owned())
             .collect::<Vec<_>>()
     };
@@ -517,9 +527,10 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
         ["g++", "clang++"]
             .into_iter()
             .filter_map(process::which)
+            .map(|cxx| display(&cxx))
             .map(|cxx| Compiler {
-                cxx: display(&cxx),
-                flags: default_flags(),
+                flags: default_flags(&cxx),
+                cxx,
             })
             .collect()
     };
@@ -528,7 +539,7 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
             .iter()
             .map(|e| Compiler {
                 cxx: e.cxx.clone(),
-                flags: e.cxxflags.clone().unwrap_or_else(default_flags),
+                flags: e.cxxflags.clone().unwrap_or_else(|| default_flags(&e.cxx)),
             })
             .collect()
     };

@@ -15,7 +15,7 @@ use crate::{
     case::{self, Case, Format},
     compare::crlf_to_lf,
     files,
-    language::STACK_OPTIONS,
+    language::stack_options,
     parallel,
     paths::{self, UnknownHome},
     process,
@@ -252,8 +252,9 @@ impl Source {
 fn compile(source: &Path, target: &Path, common: &Path) -> Result<(), process::Error> {
     let cxx = env::var("CXX").unwrap_or_else(|_| "g++".to_owned());
     let mut argv = process::split(&cxx)?;
+    let stack_options = stack_options(&argv[0]);
     argv.extend(["-O2", "-std=c++17", "-w"].map(str::to_owned));
-    argv.extend(STACK_OPTIONS.iter().map(|&option| option.to_owned()));
+    argv.extend(stack_options.iter().map(|&option| option.to_owned()));
     argv.extend([
         "-I".to_owned(),
         common.display().to_string(),
