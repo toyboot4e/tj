@@ -352,8 +352,7 @@ fn hides_secrets() {
 
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
-    let varying =
-        Regex::new(r"\d+\.\d{3} s(?:,| ━━) \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
+    let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
     varying.replace_all(text, "_").into_owned()
 }
 

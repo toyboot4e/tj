@@ -10,7 +10,7 @@ $ tj test hack-000
 43
 [1mexpected:[0m
 42
-[1;31m━━ WA 0/1 ━━ 0.004 s ━━ 2 MB ━━[0m
+[1;31m━━ WA 0/1 (./a.out) ━━ max 0.004 s, 2 MB ━━[0m
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2

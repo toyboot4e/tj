@@ -1,23 +1,23 @@
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-2xjop3/a.out double.test.cpp
-✅ [1;32mAC[0m 1 (0.067 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-kOXRrF/a.out double.test.cpp
+✅ [1;32mAC[0m 1 (0.180 s, 1 MB)
 ✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
 ✅ [1;32mAC[0m 3 (0.002 s, 1 MB)
-[1;32m━━ AC 3/3 ━━ 0.067 s ━━ 1 MB ━━[0m
+[1;32m━━ AC 3/3 (double.test.cpp) ━━ max 0.180 s, 1 MB ━━[0m
 verify: double_int.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-exIq9u/a.out double_int.test.cpp
-✅ [1;32mAC[0m 1 (0.081 s, 1 MB)
-✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
-❌ [1;31mWA[0m 3 (0.002 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-BMHFpf/a.out double_int.test.cpp
+✅ [1;32mAC[0m 1 (0.292 s, 1 MB)
+✅ [1;32mAC[0m 2 (0.004 s, 1 MB)
+❌ [1;31mWA[0m 3 (0.004 s, 1 MB)
 [1minput:[0m
 2000000000
 [1moutput:[0m
 -294967296
 [1mexpected:[0m
 4000000000
-[1;31m━━ WA 2/3 ━━ 0.081 s ━━ 1 MB ━━[0m
+[1;31m━━ WA 2/3 (double_int.test.cpp) ━━ max 0.292 s, 1 MB ━━[0m
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged

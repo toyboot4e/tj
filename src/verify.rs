@@ -259,7 +259,11 @@ impl Verifier<'_> {
                 .run(|| self.add_dependencies(record, &targets, path))
         });
         for target in &targets {
-            self.verify_target(target, path, log)?;
+            let title = match target.environment() {
+                Some(name) if targets.len() > 1 => format!("{}, {name}", path.display()),
+                _ => path.display().to_string(),
+            };
+            self.verify_target(target, path, title, log)?;
         }
         if targets.is_empty() {
             return Ok(false);
@@ -337,7 +341,13 @@ impl Verifier<'_> {
         })
     }
 
-    fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<(), Error> {
+    fn verify_target(
+        &self,
+        target: &Target<'_>,
+        path: &Path,
+        title: String,
+        log: Log<'_>,
+    ) -> Result<(), Error> {
         let options = self.options;
         let attributes = &target.attributes;
         check_unit_tests(attributes)?;
@@ -354,6 +364,7 @@ impl Verifier<'_> {
         };
 
         let mut runner = Runner {
+            title,
             comparator: Comparator {
                 error: number(attributes, "ERROR")?,
                 ..Comparator::default()

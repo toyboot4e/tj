@@ -35,6 +35,7 @@ fn draw(view: &mut View<'_>, size: (usize, usize)) -> Vec<String> {
 
 fn runner(command: Vec<String>) -> Runner {
     Runner {
+        title: "stub".into(),
         command,
         time_limit: Some(Duration::from_secs(60)),
         ..Runner::default()
@@ -69,7 +70,7 @@ fn shows_progress_and_the_first_failure() {
     assert!(!view.is_finished());
 
     finish(&mut view, 0);
-    assert!(draw(&mut view, (20, 80))[0].starts_with("━━ WA 1/3 ━━ "));
+    assert!(draw(&mut view, (20, 80))[0].starts_with("━━ WA 1/3 (stub) ━━ max "));
     assert!(view.is_finished());
     assert!(!view.result().unwrap());
 }

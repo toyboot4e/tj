@@ -280,6 +280,16 @@ impl Language {
 }
 
 impl Target<'_> {
+    /// Returns a name that tells the target apart from others of the file, if it can have several.
+    #[must_use]
+    pub fn environment(&self) -> Option<&str> {
+        match &self.builder {
+            Builder::Cpp(compiler) => Some(compiler.name()),
+            Builder::Nim(environment) => Some(&environment.compile_to),
+            _ => None,
+        }
+    }
+
     /// Returns the command to build the file, or `None` if there is nothing to build.
     ///
     /// # Errors

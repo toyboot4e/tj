@@ -180,3 +180,18 @@ fn config_dir_follows_absolute_xdg_paths() {
     assert_eq!(config_dir(xdg.to_str().unwrap()), xdg.join("tj"));
     assert!(config_dir("relative").ends_with("home/.config/tj"));
 }
+
+#[test]
+fn results_tell_the_task() {
+    let project = Project::new(&[("contest.acc.json", PROJECT), ("a/tests/x.in", "")]);
+    let test = |dir: &str| {
+        let args = ["test", "-d", "tests", "-c", "stub print 1"];
+        let dir = project.work().join(dir);
+        stderr(&project.command_in(&dir, &args).output().unwrap())
+    };
+    let output = test("a");
+    assert!(output.contains("━━ AC 1/1 (abc300 A) ━━ max "), "{output}");
+    project.write("other/tests/x.in", "");
+    let output = test("other");
+    assert!(output.contains("(stub print 1)"), "{output}");
+}

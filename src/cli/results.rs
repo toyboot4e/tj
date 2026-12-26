@@ -299,7 +299,7 @@ impl<'a> View<'a> {
         });
         let outcomes: Vec<_> = outcomes.collect();
         if outcomes.len() == self.cases.len() {
-            return summary(&outcomes);
+            return summary(&self.runner.title, &outcomes);
         }
         let count = |f: fn(&State) -> bool| self.states.iter().filter(|state| f(state)).count();
         let failed = count(State::is_failure);

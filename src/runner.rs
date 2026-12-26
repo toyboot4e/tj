@@ -142,6 +142,8 @@ impl Outcome {
 /// Runs a solution against test cases.
 #[derive(Debug, Clone, Default)]
 pub struct Runner {
+    /// What is tested, for the summary.
+    pub title: String,
     pub command: Vec<String>,
     pub comparator: Comparator,
     /// A command that takes the input, the actual output and the expected output as files.
@@ -198,7 +200,7 @@ impl Runner {
         .into_iter()
         .collect::<Result<Vec<_>, Error>>()?;
 
-        log(&format!("{}\n", summary(&results)));
+        log(&format!("{}\n", summary(&self.title, &results)));
         Ok(results.iter().all(Measurements::is_accepted))
     }
 
@@ -358,22 +360,28 @@ fn display(path: &Path) -> String {
     path.display().to_string()
 }
 
-/// Shows the first verdict other than AC, if any, the number of accepted test cases, the longest
-/// time and the peak memory usage. Lines set this apart from [`Outcome::headline`].
+/// Sums up the test cases in one line, which looks different from [`Outcome::headline`].
+///
+/// It has the first verdict other than AC, if any, the number of accepted test cases, the title
+/// unless it is empty, the longest time and the peak memory usage.
 #[must_use]
-pub fn summary(results: &[Measurements]) -> String {
+pub fn summary(title: &str, results: &[Measurements]) -> String {
     let accepted = results.iter().filter(|r| r.is_accepted()).count();
     let verdict = results
         .iter()
         .find(|r| !r.is_accepted())
         .map_or(Verdict::Accepted, |r| r.verdict);
+    let title = if title.is_empty() {
+        String::new()
+    } else {
+        format!(" ({title})")
+    };
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
     verdict.paint(&format!(
-        "━━ {verdict} {accepted}/{} ━━ {:.3} s ━━ {} MB ━━",
+        "━━ {verdict} {accepted}/{}{title} ━━ max {} ━━",
         results.len(),
-        slowest.as_secs_f64(),
-        heaviest / MEGABYTE
+        measured(slowest, heaviest)
     ))
 }
 

@@ -605,3 +605,31 @@ fn splits_files() {
         assert!(stderr.contains("--split-"), "{stderr}");
     }
 }
+
+#[test]
+fn summaries_tell_what_was_tested() {
+    let source = format!(
+        "// verification-helper: PROBLEM {URL}\n#include <cstdio>\n\
+         int main() {{ int x; std::scanf(\"%d\", &x); std::printf(\"%d\\n\", x * 2); }}\n"
+    );
+    let project = project(&[("a.test.cpp", &source), ("lib/b.test.steps", &solution(2))]);
+    let environment = "[[languages.cpp.environments]]\nCXX = 'c++'\n";
+    let verify = |environments: &str| {
+        project.write(
+            ".verify-helper/config.toml",
+            &format!("{CONFIG}{environments}"),
+        );
+        crate::project::stderr(&project.run(&["verify", "--force"]))
+    };
+    let stderr = verify(environment);
+    assert!(
+        stderr.contains("━━ AC 1/1 (a.test.cpp) ━━ max "),
+        "{stderr}"
+    );
+    let path = std::path::Path::new("lib").join("b.test.steps");
+    let title = format!("━━ AC 1/1 ({}) ━━ max ", path.display());
+    assert!(stderr.contains(&title), "{stderr}");
+    let stderr = verify(&environment.repeat(2));
+    let title = "━━ AC 1/1 (a.test.cpp, c++) ━━ max ";
+    assert_eq!(stderr.matches(title).count(), 2, "{stderr}");
+}

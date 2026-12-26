@@ -20,7 +20,7 @@ use crate::{
     parallel,
     paths::{CONTEST_TEST_DIR, TEST_DIR},
     process,
-    project::Project,
+    project::{Project, current_task},
     runner::{self, Display, Runner},
     style,
 };
@@ -205,7 +205,12 @@ impl Test {
             Some(command) => Some(process::split(&command)?),
             None => checker.map(|path| vec![path.display().to_string()]),
         };
+        let title = current_task().map_or_else(
+            |_| self.command.clone(),
+            |(_, project, task)| format!("{} {}", project.contest.id, task.label),
+        );
         let runner = Runner {
+            title,
             command: process::split(&self.command)?,
             comparator: Comparator {
                 mode,
