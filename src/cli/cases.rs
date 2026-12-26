@@ -1,7 +1,6 @@
 use std::{
     io::{self, IsTerminal as _},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     thread,
     time::Duration,
@@ -19,7 +18,7 @@ use crate::{
     judge::{Kind, Problem},
     parallel,
     paths::{CONTEST_TEST_DIR, TEST_DIR},
-    process,
+    process::{self, Stdio},
     project::{Project, current_task},
     runner::{self, Display, Runner},
     style,
@@ -315,11 +314,41 @@ impl GenerateInput {
             .map(|i| format!("{prefix}-{i:03}"))
             .filter(|name| !dir.join(format.path(name, "in")).exists());
 
+        let generate = |seed| {
+            generate(
+                &generator,
+                reference.as_deref(),
+                hack.as_deref(),
+                self.tle,
+                seed,
+            )
+        };
+        let mut save_all = |cases: &mut dyn Iterator<Item = Result<Option<Generated>, Error>>| {
+            let mut saved = 0;
+            for case in cases {
+                if let Some((input, output)) = case? {
+                    let name = names.next().unwrap_or_default();
+                    save(&format, dir, name, input, output)?;
+                    saved += 1;
+                }
+                if saved == count {
+                    return Ok(true);
+                }
+            }
+            if saved != count {
+                eprintln!("found {saved} of {count} cases in {attempts} attempts");
+            }
+            Ok(saved == count)
+        };
+        if self.jobs <= 1 || !parallel::HAS_THREADS {
+            return save_all(&mut (0..attempts).map(generate));
+        }
+
         let next_seed = AtomicUsize::new(0);
         let is_done = AtomicBool::new(false);
         let (sender, receiver) = std::sync::mpsc::channel();
         thread::scope(|scope| {
-            for _ in 0..self.jobs.max(1) {
+            for _ in 0..self.jobs {
                 let sender = sender.clone();
                 scope.spawn(|| {
                     let sender = sender;
@@ -328,14 +357,7 @@ impl GenerateInput {
                         if seed >= attempts {
                             break;
                         }
-                        let case = generate(
-                            &generator,
-                            reference.as_deref(),
-                            hack.as_deref(),
-                            self.tle,
-                            seed,
-                        );
-                        if sender.send(case).is_err() {
+                        if sender.send(generate(seed)).is_err() {
                             break;
                         }
                     }
@@ -343,25 +365,9 @@ impl GenerateInput {
             }
             drop(sender);
 
-            let mut saved = 0;
-            let result = (|| {
-                for case in &receiver {
-                    if let Some((input, output)) = case? {
-                        let name = names.next().unwrap_or_default();
-                        save(&format, dir, name, input, output)?;
-                        saved += 1;
-                    }
-                    if saved == count {
-                        break;
-                    }
-                }
-                Ok(saved == count)
-            })();
+            let result = save_all(&mut receiver.iter());
             is_done.store(true, Ordering::Relaxed);
             drop(receiver);
-            if matches!(result, Ok(false)) {
-                eprintln!("found {saved} of {count} cases in {attempts} attempts");
-            }
             result
         })
     }

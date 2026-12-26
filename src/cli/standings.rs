@@ -1,6 +1,5 @@
 use std::{
     io::{self, IsTerminal as _},
-    panic::resume_unwind,
     sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
@@ -25,7 +24,7 @@ use crate::{
         self,
         atcoder::{self, Account, Predictor, Row, Score, Standings},
     },
-    style,
+    parallel, style,
 };
 
 /// How long to highlight that the standings are new.
@@ -102,12 +101,11 @@ impl ShowStandings {
         let mut account = atcoder::account(client).map_err(judge::Error::from)?;
         account.favorites.extend(self.users);
         // The predictions come from another server, so they can overlap.
-        let (standings, predictor) = thread::scope(|scope| {
-            let predictor = scope.spawn(|| atcoder::predictor(client, &contest));
-            (atcoder::standings(client, &contest), predictor.join())
-        });
+        let (standings, predictor) = parallel::join(
+            || atcoder::standings(client, &contest),
+            || atcoder::predictor(client, &contest),
+        );
         let mut standings = standings.map_err(judge::Error::from)?;
-        let predictor = predictor.unwrap_or_else(|panic| resume_unwind(panic));
         let (predictor, problem) = match predictor {
             Ok(predictor) => (predictor, None),
             Err(e) => (None, Some(format!("no performances: {}", Chain(&e)))),

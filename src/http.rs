@@ -1,12 +1,10 @@
-use std::{string::FromUtf8Error, sync::Arc, time::Duration};
+use std::{string::FromUtf8Error, time::Duration};
 
-use rustls::crypto::{CryptoProvider, ring};
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 use ureq::{
     AsSendBody,
     http::{Request, request},
-    tls::TlsConfig,
 };
 use url::Url;
 
@@ -66,20 +64,17 @@ impl Client {
     }
 
     fn with_limiter(session: Session, limiter: Limiter) -> Self {
-        let tls = TlsConfig::builder()
-            .unversioned_rustls_crypto_provider(Arc::new(crypto_provider()))
-            .build();
         // `get` follows redirects itself, so that each request waits for its host and has only the
         // credentials for it.
-        let agent = ureq::Agent::config_builder()
+        let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
             .max_idle_connections_per_host(AOJ_CONNECTIONS)
             .timeout_global(Some(TIMEOUT))
-            .user_agent(USER_AGENT)
-            .tls_config(tls)
-            .build()
-            .into();
+            .user_agent(USER_AGENT);
+        #[cfg(not(target_os = "wasi"))]
+        let config = config.tls_config(tls_config());
+        let agent = config.build().into();
         Self {
             agent,
             session,
@@ -300,9 +295,17 @@ pub fn validate_credential(value: &str) -> Result<(), Error> {
     }
 }
 
+#[cfg(not(target_os = "wasi"))]
+fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(crypto_provider()))
+        .build()
+}
+
+#[cfg(not(target_os = "wasi"))]
 #[expect(deprecated, reason = "`Cargo.toml` has why this is `ring`")]
-fn crypto_provider() -> CryptoProvider {
-    ring::default_provider()
+fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 #[cfg(test)]

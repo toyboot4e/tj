@@ -3,7 +3,6 @@
 use std::{
     env, io,
     path::{Path, PathBuf},
-    process::ExitStatus,
 };
 
 use regex::{Captures, Regex};
@@ -43,7 +42,7 @@ pub enum Error {
     #[error("failed to start the template command")]
     Start(#[source] io::Error),
     #[error("the template command failed: {0}")]
-    Failed(ExitStatus),
+    Failed(process::ExitStatus),
     #[error("the current directory is unknown")]
     CurrentDir(#[source] io::Error),
     #[error("this isn't the directory of a task")]

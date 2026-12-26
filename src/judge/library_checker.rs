@@ -2,7 +2,6 @@ use std::{
     collections::BTreeMap,
     env,
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{Mutex, PoisonError},
 };
 
@@ -20,7 +19,7 @@ use crate::{
     language::stack_options,
     parallel,
     paths::{self, UnknownHome},
-    process,
+    process::{self, Stdio},
     runner::CHECKER,
     style,
 };

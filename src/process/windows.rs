@@ -2,7 +2,7 @@ use std::{
     io,
     os::windows::{io::AsRawHandle, process::CommandExt},
     path::Path,
-    process::{Child, Command},
+    process::Child,
     sync::{Mutex, PoisonError},
     thread,
     time::Duration,
@@ -12,6 +12,9 @@ use sysinfo::{Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, Syste
 use win32job::{ExtendedLimitInfo, Job};
 
 use super::Orphan;
+pub(super) use std::env::split_paths;
+pub(super) use std::process::Output;
+pub use std::process::{Command, ExitStatus, Stdio};
 
 /// How often to look whether our parent is still there.
 const PARENT_INTERVAL: Duration = Duration::from_secs(1);
@@ -82,8 +85,9 @@ pub(super) fn when_orphaned(exit: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// Finds the orphans other than `own_pid`.
-pub(super) fn orphans(own_pid: u32) -> Option<Vec<Orphan>> {
+/// Finds the orphans other than us.
+pub(super) fn orphans() -> Option<Vec<Orphan>> {
+    let own_pid = std::process::id();
     let system = System::new_with_specifics(
         RefreshKind::nothing()
             .with_processes(ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet)),

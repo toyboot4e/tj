@@ -1,27 +1,36 @@
 use std::{
     env::{self, consts::EXE_SUFFIX},
-    io::{self, PipeReader, PipeWriter, Read, Write as _},
+    io::{self, Write as _},
     path::{Path, PathBuf},
-    process::{Command, ExitStatus, Output, Stdio},
+    time::Duration,
+};
+#[cfg(not(target_os = "wasi"))]
+use std::{
+    io::{PipeReader, PipeWriter, Read},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use thiserror::Error;
+#[cfg(not(target_os = "wasi"))]
 use wait4::Wait4;
 
-use platform::Group;
-pub use platform::{raise_stack_limit, shell};
+pub use platform::{Command, ExitStatus, Stdio, raise_stack_limit, shell};
+use platform::{Group, Output};
 
 #[cfg_attr(unix, path = "process/unix.rs")]
 #[cfg_attr(windows, path = "process/windows.rs")]
+#[cfg_attr(target_os = "wasi", path = "process/wasi.rs")]
 mod platform;
 
 /// How long to wait for the terminal before exiting, as it blocks when nobody reads from it.
+#[cfg(not(target_os = "wasi"))]
 const CLEANUP_LIMIT: Duration = Duration::from_secs(1);
+#[cfg(not(target_os = "wasi"))]
 const OUTPUT_LIMIT: u64 = 1 << 30;
 /// How much of stderr to keep. Programs can print more, which is dropped.
+#[cfg(not(target_os = "wasi"))]
 const ERROR_LIMIT: u64 = 1 << 26;
 
 #[derive(Debug, Error)]
@@ -42,6 +51,7 @@ pub enum Error {
     Pipe(#[source] io::Error),
     #[error("a thread that watches {0} panicked")]
     Panicked(String),
+    #[cfg(not(target_os = "wasi"))]
     #[error("failed to handle interrupts")]
     Interrupt(#[from] ctrlc::Error),
 }
@@ -153,12 +163,28 @@ fn wait_with_output(argv: &[String], command: &mut Command) -> Result<Output, Er
 ///
 /// Fails if the command cannot be started. The exit status and the time limit are in the result.
 pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution, Error> {
-    let start = Instant::now();
     let mut command = command(argv)?;
-    command
-        .stdin(stdin)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    command.stdin(stdin);
+    run_with_limit(argv, command, limit)
+}
+
+#[cfg(target_os = "wasi")]
+fn run_with_limit(
+    argv: &[String],
+    mut command: Command,
+    limit: Option<Duration>,
+) -> Result<Execution, Error> {
+    command.execute(limit).map_err(Error::start(argv))
+}
+
+#[cfg(not(target_os = "wasi"))]
+fn run_with_limit(
+    argv: &[String],
+    mut command: Command,
+    limit: Option<Duration>,
+) -> Result<Execution, Error> {
+    let start = Instant::now();
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let (mut child, group) = Group::spawn(&mut command).map_err(Error::start(argv))?;
     drop(command);
     let mut stdout = child.stdout.take();
@@ -247,6 +273,7 @@ pub fn capture(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
 /// # Errors
 ///
 /// Fails if one of the programs cannot be started.
+#[cfg(not(target_os = "wasi"))]
 pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, ExitStatus), Error> {
     let (solution_stdin, judge_stdout) = io::pipe().map_err(Error::Pipe)?;
     let (judge_stdin, solution_stdout) = io::pipe().map_err(Error::Pipe)?;
@@ -268,6 +295,16 @@ pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, Ex
     let judge_status = judge_process.wait().map_err(Error::lost(judge))?;
     judge_group.kill();
     Ok((solution_status, judge_status))
+}
+
+/// Fails, as only one program can run at a time.
+///
+/// # Errors
+///
+/// Always fails.
+#[cfg(target_os = "wasi")]
+pub fn interact(solution: &[String], _judge: &[String]) -> Result<(ExitStatus, ExitStatus), Error> {
+    Err(Error::start(solution)(io::ErrorKind::Unsupported.into()))
 }
 
 /// Splits a command like a shell does, except that `#` starts no comment, and that `\` separates
@@ -295,7 +332,7 @@ pub fn join(argv: &[String]) -> Result<String, Error> {
 
 #[must_use]
 pub fn which(name: &str) -> Option<PathBuf> {
-    env::split_paths(&env::var_os("PATH")?)
+    platform::split_paths(&env::var_os("PATH")?)
         .flat_map(|dir| [dir.join(name), dir.join(format!("{name}{EXE_SUFFIX}"))])
         .find(|path| platform::is_executable(path))
 }
@@ -326,7 +363,7 @@ pub struct Orphan {
 /// Finds the orphans of the user, or returns `None` if the system cannot list processes.
 #[must_use]
 pub fn orphans() -> Option<Vec<Orphan>> {
-    platform::orphans(std::process::id())
+    platform::orphans()
 }
 
 /// Makes Ctrl-C and the end of the process that started us stop the programs under test too, before
@@ -335,7 +372,21 @@ pub fn orphans() -> Option<Vec<Orphan>> {
 /// # Errors
 ///
 /// Fails if there is a handler already.
+#[cfg_attr(
+    target_os = "wasi",
+    expect(clippy::unnecessary_wraps, reason = "it can fail on other systems")
+)]
 pub fn kill_children_on_interrupt(cleanup: fn()) -> Result<(), Error> {
+    // The host stops us along with the programs.
+    #[cfg(target_os = "wasi")]
+    let _ = cleanup;
+    #[cfg(not(target_os = "wasi"))]
+    stop_on_interrupt(cleanup)?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "wasi"))]
+fn stop_on_interrupt(cleanup: fn()) -> Result<(), Error> {
     let exit = move || {
         Group::kill_all_and_exit(130, || {
             let (done, is_done) = mpsc::channel();

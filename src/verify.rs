@@ -2,13 +2,11 @@ use std::{
     collections::BTreeSet,
     env, io,
     path::{Path, PathBuf},
-    process::{ExitStatus, Stdio},
     str::FromStr,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    thread,
     time::{Duration, Instant, TryFromFloatSecsError},
 };
 
@@ -25,7 +23,8 @@ use crate::{
     judge::{self, Cache, Downloads, Judge, Problem},
     language::{self, Language, Target},
     parallel::{self, InOrder, Slots},
-    paths, process,
+    paths,
+    process::{self, ExitStatus, Stdio},
     record::{self, Record, Records},
     runner::{self, Runner},
     style,
@@ -181,13 +180,13 @@ pub fn run(
     let printer = InOrder::new(|text: &str| eprint!("{text}"));
     let indexed: Vec<_> = paths.iter().enumerate().collect();
     let finished = AtomicBool::new(false);
-    let outcomes = thread::scope(|scope| {
-        scope.spawn(|| {
-            verifier.download_ahead(&paths, || {
-                finished.load(Ordering::Relaxed)
-                    || options.timeout.is_some_and(|t| start.elapsed() >= t)
-            });
+    let download_ahead = || {
+        verifier.download_ahead(&paths, || {
+            finished.load(Ordering::Relaxed)
+                || options.timeout.is_some_and(|t| start.elapsed() >= t)
         });
+    };
+    let ((), outcomes) = parallel::join(download_ahead, || {
         let outcomes = parallel::map(&indexed, options.jobs, |&(i, path)| {
             let outcome = verify(path, &|text| printer.write(i, text));
             printer.finish(i);

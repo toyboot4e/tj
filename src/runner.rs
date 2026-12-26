@@ -1,7 +1,6 @@
 use std::{
     fmt,
     path::{Path, PathBuf},
-    process::Stdio,
     time::Duration,
 };
 
@@ -13,7 +12,7 @@ use crate::{
     compare::{Comparator, Mismatch, Mode},
     files,
     parallel::{self, InOrder, Slots},
-    process::{self, Execution},
+    process::{self, Execution, Stdio},
     style,
 };
 

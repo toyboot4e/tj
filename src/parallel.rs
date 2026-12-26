@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    panic::resume_unwind,
     sync::{
         Condvar, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -7,12 +8,18 @@ use std::{
     thread,
 };
 
+/// Whether the system has threads.
+pub const HAS_THREADS: bool = cfg!(not(target_os = "wasi"));
+
 /// Applies `f` to every item on up to `jobs` threads, keeping the order of the results.
 ///
 /// ```
 /// assert_eq!(tj::parallel::map(&[1, 2, 3], 2, |x| x * 2), [2, 4, 6]);
 /// ```
 pub fn map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if !HAS_THREADS {
+        return items.iter().map(f).collect();
+    }
     let next = AtomicUsize::new(0);
     let results = Mutex::new(Vec::with_capacity(items.len()));
     thread::scope(|scope| {
@@ -33,6 +40,22 @@ pub fn map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Syn
     let mut results = results.into_inner().unwrap_or_else(PoisonError::into_inner);
     results.sort_by_key(|&(i, _)| i);
     results.into_iter().map(|(_, result)| result).collect()
+}
+
+/// Runs both at the same time if there are threads, and returns the results.
+///
+/// ```
+/// assert_eq!(tj::parallel::join(|| 1, || "a"), (1, "a"));
+/// ```
+pub fn join<A: Send, B>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B) -> (A, B) {
+    if !HAS_THREADS {
+        return (a(), b());
+    }
+    thread::scope(|scope| {
+        let a = scope.spawn(a);
+        let b = b();
+        (a.join().unwrap_or_else(|panic| resume_unwind(panic)), b)
+    })
 }
 
 /// Does the same as [`map`], but starts nothing more once an item fails.

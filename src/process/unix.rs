@@ -2,7 +2,7 @@ use std::{
     io::{self, PipeWriter, Write as _},
     os::unix::{fs::PermissionsExt, process::CommandExt},
     path::Path,
-    process::{Child, Command, Stdio},
+    process::Child,
     sync::{LazyLock, Mutex, PoisonError},
     thread,
     time::Duration,
@@ -13,6 +13,9 @@ use rustix::process::{
 };
 
 use super::Orphan;
+pub(super) use std::env::split_paths;
+pub(super) use std::process::Output;
+pub use std::process::{Command, ExitStatus, Stdio};
 
 /// What to stop when we end, as it doesn't get our signals.
 static RUNNING: Mutex<Vec<Target>> = Mutex::new(Vec::new());
@@ -151,8 +154,9 @@ pub(super) fn when_orphaned(exit: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// Finds the orphans other than `own_pid`.
-pub(super) fn orphans(own_pid: u32) -> Option<Vec<Orphan>> {
+/// Finds the orphans other than us.
+pub(super) fn orphans() -> Option<Vec<Orphan>> {
+    let own_pid = std::process::id();
     // BusyBox takes only the second form.
     [
         &["x", "-o", "pid=,ppid=,tty=,etime=,command="][..],

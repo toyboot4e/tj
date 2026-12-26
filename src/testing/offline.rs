@@ -18,6 +18,13 @@ use tj::{
 };
 
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
+    // WASI programs start in the root directory, and don't know where temporary files go.
+    #[cfg(target_os = "wasi")]
+    {
+        env::set_current_dir(env::var("PWD")?)?;
+        tempfile::env::override_temp_dir("/tmp".as_ref())
+            .map_err(|_| "a directory is set already")?;
+    }
     let pages = PathBuf::from(env::var("TJ_PAGES")?);
     let now = UNIX_EPOCH + Duration::from_secs(env::var("TJ_NOW")?.parse()?);
     let client = || {
