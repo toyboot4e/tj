@@ -1,3 +1,14 @@
+alias c := check
+alias f := fix
+alias d := doc
+alias t := test
+alias tu := test-unit
+alias td := test-doc
+alias tl := test-live
+alias m := mutants
+alias n := nix
+alias r := run
+
 set windows-shell := ["cmd.exe", "/C"]
 
 default: check test
@@ -33,6 +44,10 @@ test-system:
 # Look for code that no test checks
 mutants *args:
     cargo mutants {{ args }}
+
+# Build the API documentation. `just doc --open` shows it in the browser
+doc *args:
+    cargo doc --no-deps {{ args }}
 
 # Build the Nix package and run its checks
 nix:
