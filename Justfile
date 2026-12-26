@@ -8,6 +8,7 @@ alias tu := test-unit
 alias td := test-doc
 alias tl := test-live
 alias m := mutants
+alias mi := mutants-iterate
 alias n := nix
 alias r := run
 
@@ -46,6 +47,10 @@ test-system:
 # Look for code that no test checks
 mutants *args:
     cargo mutants {{ args }}
+
+# Look again, skipping what the tests caught in earlier runs
+mutants-iterate *args:
+    cargo mutants --iterate {{ args }}
 
 # Build the API documentation. `just doc --open` shows it in the browser
 doc *args:
