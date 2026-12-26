@@ -32,9 +32,9 @@
         <button type="button" class="recording" data-line="cat ~/recordings/login.ansi"><b>login</b></button>
         <button type="button" data-line="cd ~ && rm -rf contest-demo-2 && tj new contest-demo-2"><b>new</b> contest</button>
         <button type="button" data-line="cd ~/contest-demo/a && rm -rf tests && tj download -d tests https://atcoder.jp/contests/contest-demo/tasks/contest-demo_a"><b>download</b></button>
-        <button type="button" data-line="cd ~/contest-demo/a && tj test -c 'python3 main.py'"><b>test</b></button>
+        <button type="button" data-line="cd ~/contest-demo && tj test -c 'python3 a/main.py' -d a/tests"><b>test</b></button>
         <button type="button" data-line="cd ~/table && tj test -c 'python3 wrong.py'"><b>test</b> a wrong one</button>
-        <button type="button" data-line="cd ~/contest-demo/a && tj test -c 'python3 slow.py' --tle 1  # One by one in this page, but in parallel on your machine"><b>test</b> a slow one</button>
+        <button type="button" data-line="cd ~/contest-demo && tj test -c 'python3 a/slow.py' -d a/tests --tle 1  # One by one in this page, but in parallel on your machine"><b>test</b> a slow one</button>
         <button type="button" class="recording" data-line="cat ~/recordings/test-interactive.ansi"><b>test</b> -i</button>
         <button type="button" class="recording" data-line="cat ~/recordings/test-reactive.ansi"><b>test-reactive</b></button>
         <button type="button" data-line="cd ~/contest-demo/a && tj generate-input 'python3 gen.py {seed}' -c 'python3 main.py' --hack 'python3 wrong.py'"><b>generate-input</b> to hack</button>
