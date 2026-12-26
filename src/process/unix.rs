@@ -23,6 +23,8 @@ static GUARD_PIPE: LazyLock<Option<PipeWriter>> = LazyLock::new(|| start_guard()
 const PARENT_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Reads the targets that start and end. Groups are negative, like for `kill`.
+///
+/// The `kill` of dash takes `--` only after `-s`.
 const GUARD: &str = r#"
 trap '' HUP INT TERM
 targets=' '
@@ -34,7 +36,7 @@ while read -r sign target; do
 done
 for target in $targets; do
     case $target in
-        -*) kill -9 -- "$target" ;;
+        -*) kill -s KILL -- "$target" ;;
         *) kill "$target" ;;
     esac
 done
