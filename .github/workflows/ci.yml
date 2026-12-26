@@ -43,7 +43,9 @@ jobs:
       # The lint job doesn't see code for Windows.
       - if: runner.os == 'Windows'
         run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo install --locked just
+      - uses: taiki-e/install-action@v2.91.3
+        with:
+          tool: just
       # Clang on the Windows runner is older than what the headers of its Visual Studio accept.
       - run: just test
         env:
