@@ -7,7 +7,7 @@ use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
-    style::{bold, url},
+    style::{bold, paint, url},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -35,7 +35,16 @@ impl Login {
         // Without credentials, the answer needs no request.
         let is_logged_in =
             self.service.has_credential(client.session()) && self.service.is_logged_in(&client)?;
-        eprintln!("{}: {}\n", self.service.name(), status(is_logged_in));
+        let status = format!("{}: {}", self.service.name(), status(is_logged_in));
+        if is_logged_in {
+            eprintln!("✅ {}", paint("1;32", &status));
+            eprintln!(
+                "A new login replaces this one, but only if it works. Press Ctrl+C to keep this \
+                 one.\n"
+            );
+        } else {
+            eprintln!("💡 {}\n", bold(&status));
+        }
 
         let prompt = match self.service {
             Service::AtCoder => {

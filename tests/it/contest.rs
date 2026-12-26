@@ -137,13 +137,19 @@ fn saves_only_working_credentials() {
     assert!(!session.exists());
 
     let page = [("https://yukicoder.me/api/v1/authUser", "")];
-    for status in ["yukicoder: not logged in\n", "yukicoder: logged in\n"] {
+    for status in ["💡 yukicoder: not logged in\n", "✅ yukicoder: logged in\n"] {
         let output = login(&page);
         assert!(output.status.success(), "{}", stderr(&output));
         assert!(stderr(&output).starts_with(status), "{}", stderr(&output));
     }
-    let session = std::fs::read_to_string(session).unwrap();
-    assert!(session.contains("secret"), "{session}");
+    let saved = std::fs::read_to_string(&session).unwrap();
+    assert!(saved.contains("secret"), "{saved}");
+
+    // A login that fails keeps the last one.
+    std::fs::remove_dir_all(project.path("pages")).unwrap();
+    project.write("key", "wrong\n");
+    assert!(!login(&[]).status.success());
+    assert_eq!(std::fs::read_to_string(&session).unwrap(), saved);
 }
 
 #[test]
