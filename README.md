@@ -7,8 +7,8 @@ CI writes this branch. All the records are in `history.jsonl`.
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345"]
-    line [9.088, 9.11, 9.11, 9.16, 9.338, 9.463, 6.313, 6.314, 6.32, 6.449, 6.458]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345", "d32e6d1"]
+    line [9.088, 9.11, 9.11, 9.16, 9.338, 9.463, 6.313, 6.314, 6.32, 6.449, 6.458, 6.458]
 ```
 
 ## Dependencies (crates)
@@ -16,8 +16,8 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345"]
-    line [183, 183, 183, 183, 183, 183, 148, 148, 148, 153, 153]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345", "d32e6d1"]
+    line [183, 183, 183, 183, 183, 183, 148, 148, 148, 153, 153, 153]
 ```
 
 ## Clean release build (s)
@@ -25,8 +25,8 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345"]
-    line [79.726, 78.767, 75.023, 88.279, 105.276, 74.28, 85.682, 78.109, 70.251, 69.806]
+    x-axis ["3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345", "d32e6d1"]
+    line [79.726, 78.767, 75.023, 88.279, 105.276, 74.28, 85.682, 78.109, 70.251, 69.806, 80.64]
 ```
 
 ## `tj --version` (relative)
@@ -34,8 +34,8 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345"]
-    line [1.798, 2.057, 1.962, 2.02, 1.911, 1.944, 1.822, 1.842, 1.748, 1.718, 1.593]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345", "d32e6d1"]
+    line [1.798, 2.057, 1.962, 2.02, 1.911, 1.944, 1.822, 1.842, 1.748, 1.718, 1.593, 1.78]
 ```
 
 ## `tj test` with 50 cases (relative)
@@ -43,6 +43,6 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Linux x86_64"
-    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345"]
-    line [1.09, 1.049, 1.05, 1.047, 1.035, 0.718, 0.633, 0.689, 0.63, 0.651, 0.678]
+    x-axis ["339cfd3", "3e1d2b2", "e55fc2a", "fdfedc7", "f5110e0", "ce85a6c", "4b5cffa", "8877f75", "9fccdfa", "cb29c40", "f7e5345", "d32e6d1"]
+    line [1.09, 1.049, 1.05, 1.047, 1.035, 0.718, 0.633, 0.689, 0.63, 0.651, 0.678, 0.639]
 ```
