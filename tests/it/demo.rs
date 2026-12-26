@@ -19,7 +19,7 @@ use clap::CommandFactory as _;
 use regex::Regex;
 use rustix::{
     pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt},
-    termios::{LocalModes, OptionalActions, Winsize, tcgetattr, tcsetattr, tcsetwinsize},
+    termios::{LocalModes, OptionalActions, Winsize, tcdrain, tcgetattr, tcsetattr, tcsetwinsize},
 };
 use similar::TextDiff;
 use tj::{
@@ -253,13 +253,18 @@ fn run_in_terminal(
         .env("TERM", "xterm-256color")
         .stdin(Stdio::from(side.try_clone().unwrap()))
         .stdout(Stdio::from(side.try_clone().unwrap()))
-        .stderr(Stdio::from(side));
+        .stderr(Stdio::from(side.try_clone().unwrap()));
     for variable in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "GITHUB_ACTIONS"] {
         shell.env_remove(variable);
     }
     let mut child = shell.spawn().unwrap();
-    // The output ends when nobody has the other side of the terminal.
     drop(shell);
+    // The output ends when nobody has the other side of the terminal. macOS then drops what is not
+    // read yet, so this keeps it open until everything is.
+    let closer = thread::spawn(move || {
+        child.wait().unwrap();
+        tcdrain(&side).unwrap();
+    });
 
     let mut terminal = File::from(terminal);
     let mut has_pressed = false;
@@ -273,7 +278,7 @@ fn run_in_terminal(
             has_pressed = true;
         }
     }
-    child.wait().unwrap();
+    closer.join().unwrap();
 
     let output = String::from_utf8(output).unwrap().replace("\r\n", "\n");
     last_screen(&output).unwrap_or(output)
