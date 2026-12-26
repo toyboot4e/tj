@@ -286,7 +286,7 @@ impl Verifier<'_> {
     fn add_dependencies(
         &self,
         mut record: Record,
-        targets: &[Target<'_>],
+        targets: &[Target],
         path: &Path,
     ) -> Result<Record, Error> {
         for target in targets {
@@ -343,7 +343,7 @@ impl Verifier<'_> {
 
     fn verify_target(
         &self,
-        target: &Target<'_>,
+        target: &Target,
         path: &Path,
         title: String,
         log: Log<'_>,

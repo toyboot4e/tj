@@ -80,7 +80,7 @@ fn plans(config: &Config, path: &Path, basedir: &Path) -> Result<Vec<Plan>, Box<
         .collect()
 }
 
-fn plan(target: &Target<'_>, path: &Path, basedir: &Path) -> Result<Plan, Box<dyn Error>> {
+fn plan(target: &Target, path: &Path, basedir: &Path) -> Result<Plan, Box<dyn Error>> {
     let tempdir = Path::new(".temp");
     Ok(Plan {
         problem: target.attributes.get("PROBLEM").cloned(),
