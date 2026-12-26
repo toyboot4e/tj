@@ -26,7 +26,7 @@ pub enum Error {
     #[error("yukicoder returned {status}: {message}")]
     Refused { status: u16, message: String },
     #[error("invalid ZIP file")]
-    InvalidZip(#[from] ZipError),
+    InvalidZip(#[source] Box<ZipError>),
     #[error("failed to extract the ZIP file")]
     Extract(#[from] io::Error),
     #[error(transparent)]
@@ -35,6 +35,12 @@ pub enum Error {
     Selector(#[from] InvalidSelector),
     #[error(transparent)]
     Case(#[from] case::Error),
+}
+
+impl From<ZipError> for Error {
+    fn from(error: ZipError) -> Self {
+        Self::InvalidZip(Box::new(error))
+    }
 }
 
 /// A problem on [yukicoder](https://yukicoder.me).
@@ -149,7 +155,7 @@ fn parse_zip(data: &[u8]) -> Result<Vec<Case>, Error> {
     let mut outputs = BTreeMap::new();
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
-        let path = file.name().to_owned();
+        let path = file.name()?.into_owned();
         let (files, name) = if let Some(name) = path.strip_prefix("test_in/") {
             (&mut inputs, name)
         } else if let Some(name) = path.strip_prefix("test_out/") {
