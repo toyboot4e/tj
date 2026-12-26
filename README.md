@@ -140,8 +140,8 @@ System test cases of yukicoder and submitting there need an API key, from `tj lo
 ### Running test cases
 
 - `tj test` runs them in parallel on half of the CPUs, up to 8. Use `-j 1` if a time is close to the limit.
-- `tj test -i` browses the results: `j`/`k` choose a test case, `n`/`N` jump between failures, space/`^B` scroll and `q` quits.
-- The mouse scrolls there and in `tj standings`, except on Windows. Hold Shift, or Option in some terminals, to select text.
+- `tj test -i` browses the results: <kbd>j</kbd>/<kbd>k</kbd> choose a test case, <kbd>n</kbd>/<kbd>N</kbd> jump between failures, <kbd>Space</kbd>/<kbd>Ctrl</kbd>+<kbd>B</kbd> scroll and <kbd>q</kbd> quits.
+- The mouse scrolls there and in `tj standings`, except on Windows. Hold <kbd>Shift</kbd>, or <kbd>Option</kbd> in some terminals, to select text.
 
 ### Finding a failing case
 
