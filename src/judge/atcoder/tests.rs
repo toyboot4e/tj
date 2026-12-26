@@ -25,20 +25,20 @@ fn current_layout() {
     let statement = [
         "<span class='lang'><span class='lang-ja'>",
         &part("入力", "<var>N</var>"),
-        &part("入力例 1", "3 125\r\n200\r\n"),
-        &part("出力例 1", "2\r\n"),
+        &part("入力例 1", "1 2\r\n3\r\n"),
+        &part("出力例 1", "4\r\n"),
         &part("入力例 2", "1 &lt; 2"),
         &part("出力例 2", "Yes"),
         "</span><span class='lang-en'>",
         &part("Input", "<var>N</var>"),
-        &part("Sample Input 1", "3 125\r\n200\r\n"),
-        &part("Sample Output 1", "2\r\n"),
+        &part("Sample Input 1", "1 2\r\n3\r\n"),
+        &part("Sample Output 1", "4\r\n"),
         "</span></span>",
     ]
     .concat();
     assert_eq!(
         samples(&statement),
-        [pair("3 125\n200\n", "2\n"), pair("1 < 2\n", "Yes\n")]
+        [pair("1 2\n3\n", "4\n"), pair("1 < 2\n", "Yes\n")]
     );
 }
 

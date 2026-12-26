@@ -5,27 +5,23 @@ use crate::project::Project;
 #[test]
 #[ignore = "accesses judges"]
 fn downloads_samples() {
-    for (url, input, output) in [
+    for (url, solution) in [
         (
-            "https://atcoder.jp/contests/abc300/tasks/abc300_a",
-            "3 125 175\n200 300 400\n",
-            "2\n",
+            "https://atcoder.jp/contests/abc140/tasks/abc140_a",
+            "stub cube",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/problems/ITP1_1_B",
-            "2\n",
-            "8\n",
+            "stub cube",
         ),
         (
             "https://yukicoder.me/problems/no/9000",
-            "yukicoder\n",
-            "Hello World!\n",
+            "stub print 'Hello World!'",
         ),
     ] {
         let project = Project::new(&[]);
         project.succeed(&["download", url]);
-        assert_eq!(project.read("test/sample-1.in"), input, "{url}");
-        assert_eq!(project.read("test/sample-1.out"), output, "{url}");
+        project.succeed(&["test", "-c", solution]);
     }
 }
 

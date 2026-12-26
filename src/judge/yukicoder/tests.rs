@@ -8,13 +8,13 @@ use super::*;
 fn samples() {
     let cases = parse_samples(
         "<pre>x</pre><div class='sample'><h5>サンプル1</h5><div class='paragraph'>\
-         <h6>入力</h6><pre>yukicoder\n</pre><h6>出力</h6><pre>Hello World!\n</pre>\
+         <h6>入力</h6><pre>1 2\n</pre><h6>出力</h6><pre>3\n</pre>\
          <p>note</p><pre>y</pre></div></div>",
     )
     .unwrap();
     assert_eq!(cases.len(), 1);
-    assert_eq!(cases[0].input, b"yukicoder\n");
-    assert_eq!(cases[0].output, b"Hello World!\n");
+    assert_eq!(cases[0].input, b"1 2\n");
+    assert_eq!(cases[0].output, b"3\n");
 }
 
 #[test]
