@@ -1,7 +1,4 @@
 use std::{
-    env,
-    fs::{self, File},
-    io::Write as _,
     path::{Path, PathBuf},
     process::Stdio,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -9,14 +6,14 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, anyhow, ensure};
 use clap::Args;
 
-use super::{CaseArgs, parse_seconds};
+use super::{CaseArgs, Error, current_dir, parse_seconds};
 use crate::{
-    case::{Case, DEFAULT_FORMAT, Format},
+    case::{self, Case, DEFAULT_FORMAT, Format},
     companion,
     compare::{Comparator, Mode},
+    files,
     http::Client,
     judge::{Kind, Problem},
     parallel,
@@ -40,7 +37,7 @@ impl CaseArgs {
         })
     }
 
-    fn format(&self) -> Result<Format> {
+    fn format(&self) -> Result<Format, case::Error> {
         Format::new(&self.format)
     }
 }
@@ -63,19 +60,15 @@ pub(super) struct Download {
 }
 
 impl Download {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let kind = if self.system {
             Kind::System
         } else {
             Kind::Sample
         };
         let format = Format::new(&self.format)?;
-        if self.directory.exists() {
-            ensure!(
-                format.find(&self.directory)?.is_empty(),
-                "{} already has test cases",
-                self.directory.display()
-            );
+        if self.directory.exists() && !format.find(&self.directory)?.is_empty() {
+            return Err(Error::HasCases(self.directory));
         }
         Problem::from_url(&self.url)?.download(client, kind, &self.directory, &format)?;
         let count = format.find(&self.directory)?.len();
@@ -95,10 +88,10 @@ pub(super) struct Listen {
 }
 
 impl Listen {
-    pub(super) fn run(self) -> Result<()> {
+    pub(super) fn run(self) -> Result<(), Error> {
         let format = Format::new(DEFAULT_FORMAT)?;
-        let project = Project::find(&env::current_dir()?).ok();
-        companion::receive(self.port, |problem| {
+        let project = Project::find(&current_dir()?).ok();
+        let result = companion::receive(self.port, |problem| {
             let dir = project
                 .as_ref()
                 .and_then(|(root, project)| {
@@ -114,7 +107,8 @@ impl Listen {
             }
             eprintln!("{}: saved to {}", problem.url, dir.display());
             Ok(())
-        })
+        });
+        Ok(result?)
     }
 }
 
@@ -176,14 +170,14 @@ pub(super) struct Test {
 }
 
 impl Test {
-    pub(super) fn run(self) -> Result<bool> {
+    pub(super) fn run(self) -> Result<bool, Error> {
         let (mut cases, checker) = runner::load(self.cases.directory(), &self.cases.format()?)?;
         if let Some(name) = self
             .names
             .iter()
             .find(|name| cases.iter().all(|c| c.name != **name))
         {
-            return Err(anyhow!("test case {name} not found"));
+            return Err(Error::CaseNotFound(name.clone()));
         }
         if !self.names.is_empty() {
             cases.retain(|case| self.names.contains(&case.name));
@@ -199,7 +193,7 @@ impl Test {
             Some(command) => Some(process::split(&command)?),
             None => checker.map(|path| vec![path.display().to_string()]),
         };
-        Runner {
+        let runner = Runner {
             command: process::split(&self.command)?,
             comparator: Comparator {
                 mode,
@@ -217,8 +211,8 @@ impl Test {
                 Display::Summary
             },
             silent: self.silent,
-        }
-        .run(&cases)
+        };
+        Ok(runner.run(&cases)?)
     }
 }
 
@@ -233,7 +227,7 @@ pub(super) struct TestReactive {
 }
 
 impl TestReactive {
-    pub(super) fn run(self) -> Result<bool> {
+    pub(super) fn run(self) -> Result<bool, Error> {
         let (solution, judge) = process::interact(
             &process::split(&self.command)?,
             &process::split(&self.judge)?,
@@ -282,7 +276,7 @@ pub(super) struct GenerateInput {
 
 impl GenerateInput {
     /// Returns whether all the test cases are found.
-    pub(super) fn run(self) -> Result<bool> {
+    pub(super) fn run(self) -> Result<bool, Error> {
         let format = self.cases.format()?;
         let dir = self.cases.directory();
         let generator = process::split(&self.generator)?;
@@ -332,7 +326,7 @@ impl GenerateInput {
             let result = (|| {
                 for case in &receiver {
                     if let Some((input, output)) = case? {
-                        let name = names.next().context("too many files")?;
+                        let name = names.next().unwrap_or_default();
                         save(&format, dir, name, input, output)?;
                         saved += 1;
                     }
@@ -365,18 +359,17 @@ fn generate(
     hack: Option<&[String]>,
     tle: Option<Duration>,
     seed: usize,
-) -> Result<Option<Generated>> {
+) -> Result<Option<Generated>, Error> {
     let generator: Vec<_> = generator
         .iter()
         .map(|word| word.replace("{seed}", &seed.to_string()))
         .collect();
-    let input = capture(&generator, Stdio::null(), tle)?;
-    let mut file = tempfile::NamedTempFile::new()?;
-    file.write_all(&input)?;
-    let stdin = || anyhow::Ok(Stdio::from(File::open(file.path())?));
+    let input = process::capture(&generator, Stdio::null(), tle)?;
+    let file = files::temporary(&input)?;
+    let stdin = || files::open(file.path()).map(Stdio::from);
 
     let output = reference
-        .map(|command| capture(command, stdin()?, tle))
+        .map(|command| Ok::<_, Error>(process::capture(command, stdin()?, tle)?))
         .transpose()?;
     if let Some(command) = hack {
         let execution = process::execute(command, stdin()?, tle)?;
@@ -391,24 +384,13 @@ fn generate(
     Ok(Some((input, output)))
 }
 
-fn capture(argv: &[String], stdin: Stdio, tle: Option<Duration>) -> Result<Vec<u8>> {
-    let execution = process::execute(argv, stdin, tle)?;
-    ensure!(
-        execution.succeeded(),
-        "{} failed: {}",
-        process::join(argv)?,
-        execution.status
-    );
-    Ok(execution.stdout)
-}
-
 fn save(
     format: &Format,
     dir: &Path,
     name: String,
     input: Vec<u8>,
     output: Option<Vec<u8>>,
-) -> Result<()> {
+) -> Result<(), case::Error> {
     let has_output = output.is_some();
     let case = Case {
         name,
@@ -417,7 +399,7 @@ fn save(
     };
     format.write(dir, &case)?;
     if !has_output {
-        fs::remove_file(dir.join(format.path(&case.name, "out")))?;
+        files::remove(&dir.join(format.path(&case.name, "out")))?;
     }
     eprintln!("saved {}", case.name);
     Ok(())
@@ -442,19 +424,16 @@ pub(super) struct GenerateOutput {
 }
 
 impl GenerateOutput {
-    pub(super) fn run(self) -> Result<()> {
+    pub(super) fn run(self) -> Result<(), Error> {
         let format = self.cases.format()?;
         let dir = self.cases.directory();
         let command = process::split(&self.command)?;
         let mut cases = format.find(dir)?;
         cases.retain(|case| case.output.is_none());
         parallel::map(&cases, self.jobs, |case| {
-            let output = capture(&command, File::open(&case.input)?.into(), self.tle)?;
+            let output = process::capture(&command, files::open(&case.input)?.into(), self.tle)?;
             let path = dir.join(format.path(&case.name, "out"));
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(&path, output)?;
+            files::write(&path, output)?;
             eprintln!("saved {}", path.display());
             Ok(())
         })

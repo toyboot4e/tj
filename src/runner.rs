@@ -1,18 +1,17 @@
 use std::{
-    fmt::{self, Write as _},
-    fs::{self, File},
-    io::Write as _,
+    fmt,
     path::{Path, PathBuf},
     process::Stdio,
     time::Duration,
 };
 
-use anyhow::{Context, Result, ensure};
 use similar::TextDiff;
+use thiserror::Error;
 
 use crate::{
-    case::{CaseFiles, Format},
+    case::{self, CaseFiles, Format},
     compare::Comparator,
+    files,
     parallel::{self, Slots},
     process::{self, Execution},
     style,
@@ -29,6 +28,16 @@ const HEAD_LINES: usize = 20;
 const TAIL_LINES: usize = 10;
 const LINE_LENGTH: usize = 200;
 const MEGABYTE: u64 = 1_000_000;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("no test cases found")]
+    NoCases,
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error(transparent)]
+    Process(#[from] process::Error),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
@@ -81,7 +90,7 @@ impl Runner {
     /// # Errors
     ///
     /// Fails if there are no test cases, or if a program cannot be started.
-    pub fn run(&self, cases: &[CaseFiles]) -> Result<bool> {
+    pub fn run(&self, cases: &[CaseFiles]) -> Result<bool, Error> {
         self.run_in(cases, &Slots::new(self.jobs), &|report| eprint!("{report}"))
     }
 
@@ -95,15 +104,17 @@ impl Runner {
         cases: &[CaseFiles],
         slots: &Slots,
         log: &(dyn Fn(&str) + Sync),
-    ) -> Result<bool> {
-        ensure!(!cases.is_empty(), "no test cases found");
+    ) -> Result<bool, Error> {
+        if cases.is_empty() {
+            return Err(Error::NoCases);
+        }
         let results = parallel::map(cases, self.jobs, |case| {
             let (verdict, execution, report) = slots.run(|| self.run_case(case))?;
             log(&report);
-            anyhow::Ok((verdict, execution.elapsed, execution.memory))
+            Ok((verdict, execution.elapsed, execution.memory))
         })
         .into_iter()
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Result<Vec<_>, Error>>()?;
 
         let accepted = results
             .iter()
@@ -125,11 +136,10 @@ impl Runner {
         Ok(accepted == cases.len())
     }
 
-    fn run_case(&self, case: &CaseFiles) -> Result<(Verdict, Execution, String)> {
-        let input = File::open(&case.input)
-            .with_context(|| format!("failed to open {}", case.input.display()))?;
+    fn run_case(&self, case: &CaseFiles) -> Result<(Verdict, Execution, String), Error> {
+        let input = files::open(&case.input)?;
         let execution = process::execute(&self.command, input.into(), self.time_limit)?;
-        let expected = case.output.as_deref().map(fs::read).transpose()?;
+        let expected = case.output.as_deref().map(files::read).transpose()?;
 
         let mut notes = String::new();
         let verdict = if execution.timed_out {
@@ -140,7 +150,7 @@ impl Runner {
         {
             Verdict::MemoryLimitExceeded
         } else if !execution.status.success() {
-            writeln!(notes, "{}", execution.status)?;
+            notes = format!("{}\n", execution.status);
             Verdict::RuntimeError
         } else if self.is_accepted(case, &execution.stdout, expected.as_deref(), &mut notes)? {
             Verdict::Accepted
@@ -158,12 +168,11 @@ impl Runner {
         actual: &[u8],
         expected: Option<&[u8]>,
         notes: &mut String,
-    ) -> Result<bool> {
+    ) -> Result<bool, Error> {
         let Some(checker) = &self.checker else {
             return Ok(expected.is_none_or(|expected| self.comparator.matches(actual, expected)));
         };
-        let mut actual_file = tempfile::NamedTempFile::new()?;
-        actual_file.write_all(actual)?;
+        let actual_file = files::temporary(actual)?;
         let mut argv = checker.clone();
         argv.push(display(&case.input));
         argv.push(display(actual_file.path()));
@@ -180,7 +189,7 @@ impl Runner {
         execution: &Execution,
         expected: Option<&[u8]>,
         notes: &str,
-    ) -> Result<String> {
+    ) -> Result<String, files::Error> {
         let label = verdict.to_string();
         let label = if verdict == Verdict::Accepted {
             style::green(&label)
@@ -205,26 +214,26 @@ impl Runner {
             } else {
                 shorten(&content)
             };
-            writeln!(report, "{}\n{}", style::bold(title), content.trim_end())
+            report.extend([&style::bold(title), "\n", content.trim_end(), "\n"]);
         };
-        section("input:", &fs::read(&case.input)?)?;
+        section("input:", &files::read(&case.input)?);
         match expected {
             Some(expected) if self.display == Display::Diff => {
                 let expected = String::from_utf8_lossy(expected);
                 let actual = String::from_utf8_lossy(&execution.stdout);
                 let diff = TextDiff::from_lines(&expected, &actual);
                 let diff = diff.unified_diff().header("expected", "output").to_string();
-                section("diff:", diff.as_bytes())?;
+                section("diff:", diff.as_bytes());
             }
             _ => {
-                section("output:", &execution.stdout)?;
+                section("output:", &execution.stdout);
                 if let Some(expected) = expected {
-                    section("expected:", expected)?;
+                    section("expected:", expected);
                 }
             }
         }
         if !notes.is_empty() {
-            section("note:", notes.as_bytes())?;
+            section("note:", notes.as_bytes());
         }
         Ok(report)
     }
@@ -235,7 +244,7 @@ impl Runner {
 /// # Errors
 ///
 /// Fails if the directory cannot be read, or if an output has no input.
-pub fn load(dir: &Path, format: &Format) -> Result<(Vec<CaseFiles>, Option<PathBuf>)> {
+pub fn load(dir: &Path, format: &Format) -> Result<(Vec<CaseFiles>, Option<PathBuf>), case::Error> {
     let checker = dir.join(CHECKER);
     Ok((format.find(dir)?, checker.is_file().then_some(checker)))
 }

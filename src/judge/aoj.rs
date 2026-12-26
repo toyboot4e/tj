@@ -1,15 +1,28 @@
-use anyhow::{Context, Result};
-use scraper::{Html, Selector};
+use scraper::Html;
 use serde::Deserialize;
+use thiserror::Error;
 use url::Url;
 
-use super::atcoder::{previous_element, text};
+use super::{
+    InvalidSelector,
+    atcoder::{previous_element, selector, text},
+};
 use crate::{
-    case::{Case, pair_samples},
-    http::Client,
+    case::{self, Case, pair_samples},
+    http::{self, Client},
 };
 
 const DATA: &str = "https://judgedat.u-aizu.ac.jp/testcases";
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    Http(#[from] http::Error),
+    #[error(transparent)]
+    Selector(#[from] InvalidSelector),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+}
 
 /// A problem on [Aizu Online Judge](https://onlinejudge.u-aizu.ac.jp).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +76,7 @@ impl Problem {
         format!("https://onlinejudge.u-aizu.ac.jp/problems/{}", self.id)
     }
 
-    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>> {
+    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>, Error> {
         let samples: Vec<Sample> = client.get_json(&format!("{DATA}/samples/{}", self.id))?;
         if samples.is_empty() {
             // Old problems have samples only in their statements.
@@ -83,7 +96,7 @@ impl Problem {
             .collect())
     }
 
-    pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>> {
+    pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>, Error> {
         let cases: Cases = client.get_json(&format!("{DATA}/{}/header", self.id))?;
         cases
             .headers
@@ -101,17 +114,17 @@ impl Problem {
     }
 }
 
-fn parse_samples(html: &str) -> Result<Vec<Case>> {
+fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {
     let html = Html::parse_fragment(html);
-    let pre = Selector::parse("pre").ok().context("invalid selector")?;
-    pair_samples(html.select(&pre).filter_map(|pre| {
+    let pre = selector("pre")?;
+    Ok(pair_samples(html.select(&pre).filter_map(|pre| {
         let title = previous_element(pre).filter(|e| e.value().name() == "h3")?;
         let title = text(title);
         ["入力例", "出力例", "Sample Input", "Sample Output"]
             .iter()
             .any(|s| title.contains(s))
             .then(|| (title, text(pre)))
-    }))
+    }))?)
 }
 
 #[cfg(test)]

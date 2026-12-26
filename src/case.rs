@@ -1,11 +1,12 @@
 use std::{
     collections::BTreeMap,
-    fs,
     path::{MAIN_SEPARATOR, Path, PathBuf},
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use regex::Regex;
+use thiserror::Error;
+
+use crate::files;
 
 pub const DEFAULT_FORMAT: &str = "%s.%e";
 
@@ -14,6 +15,24 @@ pub const FORBIDDEN_IN_NAMES: &[char] = if cfg!(windows) {
 } else {
     &['/', '\\', '\0']
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("the format needs one `%s` and one `%e`: {0}")]
+    InvalidFormat(String),
+    #[error(transparent)]
+    Pattern(#[from] regex::Error),
+    #[error("{} has no input file", .0.display())]
+    NoInput(PathBuf),
+    #[error("refusing to use {0:?} as a file name")]
+    UnsafeName(String),
+    #[error("no output for `{0}`")]
+    NoOutput(String),
+    #[error("unexpected order of samples: `{first}`, `{second}`")]
+    UnexpectedOrder { first: String, second: String },
+    #[error(transparent)]
+    File(#[from] files::Error),
+}
 
 /// A downloaded test case.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,11 +63,10 @@ impl Format {
     /// # Errors
     ///
     /// Fails unless the format has exactly one `%s` and one `%e`.
-    pub fn new(format: &str) -> Result<Self> {
-        ensure!(
-            format.matches("%s").count() == 1 && format.matches("%e").count() == 1,
-            "the format needs one `%s` and one `%e`: {format}"
-        );
+    pub fn new(format: &str) -> Result<Self, Error> {
+        if format.matches("%s").count() != 1 || format.matches("%e").count() != 1 {
+            return Err(Error::InvalidFormat(format.to_owned()));
+        }
         let pattern = regex::escape(format)
             .replace("%s", "(?P<name>.+)")
             .replace("%e", "(?P<ext>in|out)");
@@ -63,7 +81,7 @@ impl Format {
     /// ```
     /// let format = tj::case::Format::new("%e/%s.txt")?;
     /// assert_eq!(format.path("random_01", "in"), "in/random_01.txt");
-    /// # anyhow::Ok(())
+    /// # Ok::<_, tj::case::Error>(())
     /// ```
     #[must_use]
     pub fn path(&self, name: &str, ext: &str) -> String {
@@ -89,7 +107,7 @@ impl Format {
     /// # Errors
     ///
     /// Fails if the directory cannot be read, or if an output has no input.
-    pub fn find(&self, dir: &Path) -> Result<Vec<CaseFiles>> {
+    pub fn find(&self, dir: &Path) -> Result<Vec<CaseFiles>, Error> {
         let mut inputs = BTreeMap::new();
         let mut outputs = BTreeMap::new();
         for path in walk(dir)? {
@@ -114,8 +132,8 @@ impl Format {
                 input,
             })
             .collect();
-        if let Some(path) = outputs.values().next() {
-            bail!("{} has no input file", path.display());
+        if let Some(path) = outputs.into_values().next() {
+            return Err(Error::NoInput(path));
         }
         Ok(cases)
     }
@@ -125,19 +143,12 @@ impl Format {
     /// # Errors
     ///
     /// Fails if the name would leave the directory, or if a file cannot be written.
-    pub fn write(&self, dir: &Path, case: &Case) -> Result<()> {
-        ensure!(
-            is_safe_name(&case.name),
-            "refusing to use {:?} as a file name",
-            case.name
-        );
+    pub fn write(&self, dir: &Path, case: &Case) -> Result<(), Error> {
+        if !is_safe_name(&case.name) {
+            return Err(Error::UnsafeName(case.name.clone()));
+        }
         for (ext, content) in [("in", &case.input), ("out", &case.output)] {
-            let path = dir.join(self.path(&case.name, ext));
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(&path, content)
-                .with_context(|| format!("failed to write {}", path.display()))?;
+            files::write(&dir.join(self.path(&case.name, ext)), content)?;
         }
         Ok(())
     }
@@ -148,17 +159,21 @@ impl Format {
 /// # Errors
 ///
 /// Fails if the blocks don't alternate between inputs and outputs, judging by their titles.
-pub fn pair_samples(blocks: impl IntoIterator<Item = (String, String)>) -> Result<Vec<Case>> {
+pub fn pair_samples(
+    blocks: impl IntoIterator<Item = (String, String)>,
+) -> Result<Vec<Case>, Error> {
     let mut blocks = blocks.into_iter();
     let mut cases = vec![];
     while let Some((input_title, input)) = blocks.next() {
-        let (output_title, output) = blocks
-            .next()
-            .with_context(|| format!("no output for `{input_title}`"))?;
-        ensure!(
-            !mentions_output(&input_title) && mentions_output(&output_title),
-            "unexpected order of samples: `{input_title}`, `{output_title}`"
-        );
+        let Some((output_title, output)) = blocks.next() else {
+            return Err(Error::NoOutput(input_title));
+        };
+        if mentions_output(&input_title) || !mentions_output(&output_title) {
+            return Err(Error::UnexpectedOrder {
+                first: input_title,
+                second: output_title,
+            });
+        }
         cases.push(Case {
             name: format!("sample-{}", cases.len() + 1),
             input: text_file(&input),
@@ -192,22 +207,21 @@ fn is_backup_or_hidden(path: &Path) -> bool {
     })
 }
 
-fn walk(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut files = vec![];
+fn walk(dir: &Path) -> Result<Vec<PathBuf>, files::Error> {
+    let mut found = vec![];
     let mut pending = vec![dir.to_owned()];
     while let Some(dir) = pending.pop() {
-        let entries =
-            fs::read_dir(&dir).with_context(|| format!("failed to read {}", dir.display()))?;
-        for entry in entries {
-            let entry = entry?;
-            if entry.file_type()?.is_dir() {
-                pending.push(entry.path());
+        for entry in files::entries(&dir)? {
+            let path = entry.path();
+            let file_type = entry.file_type().map_err(files::Error::read(&path))?;
+            if file_type.is_dir() {
+                pending.push(path);
             } else {
-                files.push(entry.path());
+                found.push(path);
             }
         }
     }
-    Ok(files)
+    Ok(found)
 }
 
 #[cfg(test)]

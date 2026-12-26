@@ -3,21 +3,55 @@
 //! [Competitive Companion]: https://github.com/jmerle/competitive-companion
 
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, TcpListener},
+    num::ParseIntError,
     time::Duration,
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
+use thiserror::Error;
 
-use crate::case::Case;
+use crate::{
+    case::{self, Case},
+    error::Chain,
+};
 
 pub const DEFAULT_PORT: u16 = 10043;
 
 const HEADER_LIMIT: u64 = 64 << 10;
 const BODY_LIMIT: u64 = 64 << 20;
 const TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("failed to listen on port {port}")]
+    Listen { port: u16, source: io::Error },
+    #[error("failed to accept a connection")]
+    Connection(#[source] io::Error),
+    #[error(transparent)]
+    Save(#[from] case::Error),
+}
+
+#[derive(Debug, Error)]
+enum RequestError {
+    #[error("the connection is broken")]
+    Connection(#[from] io::Error),
+    #[error("not a POST request")]
+    NotPost,
+    #[error("incomplete header")]
+    IncompleteHeader,
+    #[error("sent from a website: {0}")]
+    Website(String),
+    #[error("no Content-Length")]
+    NoLength,
+    #[error("invalid Content-Length")]
+    InvalidLength(#[from] ParseIntError),
+    #[error("the request is too large")]
+    TooLarge,
+    #[error("unexpected request")]
+    Unexpected(#[source] serde_json::Error),
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Problem {
@@ -54,7 +88,7 @@ impl Problem {
     ///     r#"{"name": "A. Two / Sum", "url": "https://example.com", "tests": []}"#,
     /// )?;
     /// assert_eq!(problem.directory(), "A-Two-Sum");
-    /// # anyhow::Ok(())
+    /// # Ok::<_, serde_json::Error>(())
     /// ```
     #[must_use]
     pub fn directory(&self) -> String {
@@ -90,17 +124,22 @@ impl Problem {
 /// # Errors
 ///
 /// Fails if the port is not available or `save` fails. Malformed requests are only reported.
-pub fn receive(port: u16, mut save: impl FnMut(&Problem) -> Result<()>) -> Result<()> {
+pub fn receive(
+    port: u16,
+    mut save: impl FnMut(&Problem) -> Result<(), case::Error>,
+) -> Result<(), Error> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
-        .with_context(|| format!("failed to listen on port {port}"))?;
+        .map_err(|source| Error::Listen { port, source })?;
     eprintln!(
         "waiting for Competitive Companion on port {}",
-        listener.local_addr()?.port()
+        listener.local_addr().map_err(Error::Connection)?.port()
     );
     let mut received = 0;
     for stream in listener.incoming() {
-        let mut stream = stream?;
-        stream.set_read_timeout(Some(TIMEOUT))?;
+        let mut stream = stream.map_err(Error::Connection)?;
+        stream
+            .set_read_timeout(Some(TIMEOUT))
+            .map_err(Error::Connection)?;
         let problem = read_problem(&stream);
         let status = if problem.is_ok() {
             "200 OK"
@@ -120,22 +159,26 @@ pub fn receive(port: u16, mut save: impl FnMut(&Problem) -> Result<()>) -> Resul
                     break;
                 }
             }
-            Err(e) => eprintln!("warning: ignored a request: {e:#}"),
+            Err(e) => eprintln!("warning: ignored a request: {}", Chain(&e)),
         }
     }
     Ok(())
 }
 
-fn read_problem(stream: impl Read) -> Result<Problem> {
+fn read_problem(stream: impl Read) -> Result<Problem, RequestError> {
     let mut reader = BufReader::new(stream);
     let mut header = reader.by_ref().take(HEADER_LIMIT);
     let mut line = String::new();
     header.read_line(&mut line)?;
-    ensure!(line.starts_with("POST "), "not a POST request");
+    if !line.starts_with("POST ") {
+        return Err(RequestError::NotPost);
+    }
     let mut length = None;
     loop {
         line.clear();
-        ensure!(header.read_line(&mut line)? > 0, "incomplete header");
+        if header.read_line(&mut line)? == 0 {
+            return Err(RequestError::IncompleteHeader);
+        }
         let Some((name, value)) = line.trim_end().split_once(':') else {
             break;
         };
@@ -143,13 +186,17 @@ fn read_problem(stream: impl Read) -> Result<Problem> {
         match name.to_ascii_lowercase().as_str() {
             "content-length" => length = Some(value.parse::<u64>()?),
             // Any website can send requests to localhost, but only extensions have other origins.
-            "origin" if value.starts_with("http") => bail!("sent from a website: {value}"),
+            "origin" if value.starts_with("http") => {
+                return Err(RequestError::Website(value.to_owned()));
+            }
             _ => {}
         }
     }
-    let length = length.context("no Content-Length")?;
-    ensure!(length <= BODY_LIMIT, "the request is too large");
-    serde_json::from_reader(reader.take(length)).context("unexpected request")
+    let length = length.ok_or(RequestError::NoLength)?;
+    if length > BODY_LIMIT {
+        return Err(RequestError::TooLarge);
+    }
+    serde_json::from_reader(reader.take(length)).map_err(RequestError::Unexpected)
 }
 
 #[cfg(test)]

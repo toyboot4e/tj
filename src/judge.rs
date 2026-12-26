@@ -5,14 +5,15 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
+use thiserror::Error;
 use url::Url;
 
 use crate::{
-    case::{Case, DEFAULT_FORMAT, Format},
-    http::Client,
+    case::{self, Case, DEFAULT_FORMAT, Format},
+    files,
+    http::{self, Client},
     paths::{TEST_DIR, VERIFY_CACHE, VERIFY_RECORDS},
     runner::CHECKER,
 };
@@ -24,6 +25,43 @@ pub mod library_checker;
 pub mod yukicoder;
 
 const DOWNLOAD_INTERVAL: Duration = Duration::from_secs(2);
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("unsupported URL: {0}")]
+    UnsupportedUrl(String),
+    #[error("unsupported contest: {0}")]
+    UnsupportedContest(String),
+    #[error("AtCoder no longer publishes its system test cases")]
+    AtCoderSystemCases,
+    #[error("Codeforces shows problems only to browsers: use `tj listen` instead")]
+    CodeforcesSamples,
+    #[error("Codeforces doesn't publish its system test cases")]
+    CodeforcesSystemCases,
+    #[error("no test cases found")]
+    NoCases,
+    #[error(transparent)]
+    AtCoder(#[from] atcoder::Error),
+    #[error(transparent)]
+    Aoj(#[from] aoj::Error),
+    #[error(transparent)]
+    Codeforces(#[from] codeforces::Error),
+    #[error(transparent)]
+    Yukicoder(#[from] yukicoder::Error),
+    #[error(transparent)]
+    LibraryChecker(#[from] library_checker::Error),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error(transparent)]
+    Http(#[from] http::Error),
+}
+
+/// A CSS selector of this program is malformed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("invalid selector: {0}")]
+pub struct InvalidSelector(&'static str);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
@@ -55,13 +93,13 @@ impl ContestId {
     ///     assert_eq!(ContestId::parse(name)?.url(), url);
     /// }
     /// assert!(ContestId::parse("https://example.com/contest/1900").is_err());
-    /// # anyhow::Ok(())
+    /// # Ok::<_, tj::judge::Error>(())
     /// ```
     ///
     /// # Errors
     ///
     /// Fails if it is neither an ID nor the URL of a contest on AtCoder or Codeforces.
-    pub fn parse(name: &str) -> Result<Self> {
+    pub fn parse(name: &str) -> Result<Self, Error> {
         if let Ok(id) = name.parse() {
             return Ok(Self::Codeforces(codeforces::ContestId {
                 id,
@@ -71,7 +109,7 @@ impl ContestId {
         if atcoder::is_id(name) {
             return Ok(Self::AtCoder(name.to_owned()));
         }
-        let url = Url::parse(name).with_context(|| format!("invalid contest: {name}"))?;
+        let url = Url::parse(name).map_err(|_| Error::UnsupportedContest(name.to_owned()))?;
         let path: Vec<_> = url.path_segments().into_iter().flatten().collect();
         let contest = match (url.host_str().unwrap_or_default(), &*path) {
             ("atcoder.jp", ["contests", id, ..]) if atcoder::is_id(id) => {
@@ -82,7 +120,7 @@ impl ContestId {
             }
             _ => None,
         };
-        contest.with_context(|| format!("unsupported contest: {name}"))
+        contest.ok_or_else(|| Error::UnsupportedContest(name.to_owned()))
     }
 
     #[must_use]
@@ -98,9 +136,9 @@ impl ContestId {
     /// # Errors
     ///
     /// Fails if the contest doesn't exist or the judge cannot be reached.
-    pub fn info(&self, client: &Client) -> Result<atcoder::Contest> {
+    pub fn info(&self, client: &Client) -> Result<atcoder::Contest, Error> {
         match self {
-            Self::AtCoder(id) => atcoder::contest(client, id),
+            Self::AtCoder(id) => Ok(atcoder::contest(client, id)?),
             Self::Codeforces(id) => Ok(id.fetch(client)?.0),
         }
     }
@@ -110,10 +148,10 @@ impl ContestId {
     /// # Errors
     ///
     /// Fails if the contest or its tasks are not available, such as before it starts.
-    pub fn fetch(&self, client: &Client) -> Result<(atcoder::Contest, Vec<atcoder::Task>)> {
+    pub fn fetch(&self, client: &Client) -> Result<(atcoder::Contest, Vec<atcoder::Task>), Error> {
         match self {
             Self::AtCoder(id) => Ok((atcoder::contest(client, id)?, atcoder::tasks(client, id)?)),
-            Self::Codeforces(id) => id.fetch(client),
+            Self::Codeforces(id) => Ok(id.fetch(client)?),
         }
     }
 }
@@ -133,18 +171,17 @@ impl Problem {
     /// let problem = Problem::from_url("https://atcoder.jp/contests/abc300/tasks/abc300_a")?;
     /// assert!(matches!(problem, Problem::AtCoder(_)));
     /// assert!(Problem::from_url("https://example.com/").is_err());
-    /// # anyhow::Ok(())
+    /// # Ok::<_, tj::judge::Error>(())
     /// ```
     ///
     /// # Errors
     ///
     /// Fails if the URL is not of a problem on a supported judge.
-    pub fn from_url(url: &str) -> Result<Self> {
-        let parsed = Url::parse(url)?;
-        ensure!(
-            matches!(parsed.scheme(), "http" | "https"),
-            "unsupported URL: {url}"
-        );
+    pub fn from_url(url: &str) -> Result<Self, Error> {
+        let parsed = http::parse_url(url)?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(Error::UnsupportedUrl(url.to_owned()));
+        }
         let host = parsed.host_str().unwrap_or_default();
         let path: Vec<_> = parsed
             .path_segments()
@@ -166,10 +203,7 @@ impl Problem {
             }
             _ => None,
         };
-        match problem {
-            Some(problem) => Ok(problem),
-            None => bail!("unsupported URL: {url}"),
-        }
+        problem.ok_or_else(|| Error::UnsupportedUrl(url.to_owned()))
     }
 
     /// Saves the test cases, and the checker if there is one.
@@ -177,30 +211,32 @@ impl Problem {
     /// # Errors
     ///
     /// Fails if the judge doesn't provide this kind of cases, or if they cannot be downloaded or saved.
-    pub fn download(&self, client: &Client, kind: Kind, dir: &Path, format: &Format) -> Result<()> {
+    pub fn download(
+        &self,
+        client: &Client,
+        kind: Kind,
+        dir: &Path,
+        format: &Format,
+    ) -> Result<(), Error> {
         let cases = match (self, kind) {
             (Self::AtCoder(problem), Kind::Sample) => problem.samples(client)?,
-            (Self::AtCoder(_), Kind::System) => {
-                bail!("AtCoder no longer publishes its system test cases")
-            }
+            (Self::AtCoder(_), Kind::System) => return Err(Error::AtCoderSystemCases),
             (Self::Aoj(problem), Kind::Sample) => problem.samples(client)?,
             (Self::Aoj(problem), Kind::System) => problem.system_cases(client)?,
-            (Self::Codeforces(_), Kind::Sample) => {
-                bail!("Codeforces shows problems only to browsers: use `tj listen` instead")
-            }
-            (Self::Codeforces(_), Kind::System) => {
-                bail!("Codeforces doesn't publish its system test cases")
-            }
+            (Self::Codeforces(_), Kind::Sample) => return Err(Error::CodeforcesSamples),
+            (Self::Codeforces(_), Kind::System) => return Err(Error::CodeforcesSystemCases),
             (Self::Yukicoder(problem), Kind::Sample) => problem.samples(client)?,
             (Self::Yukicoder(problem), Kind::System) => problem.system_cases(client)?,
-            (Self::LibraryChecker(problem), _) => return problem.generate(kind, dir, format),
+            (Self::LibraryChecker(problem), _) => return Ok(problem.generate(kind, dir, format)?),
         };
         write_cases(dir, format, &cases)
     }
 }
 
-fn write_cases(dir: &Path, format: &Format, cases: &[Case]) -> Result<()> {
-    ensure!(!cases.is_empty(), "no test cases found");
+fn write_cases(dir: &Path, format: &Format, cases: &[Case]) -> Result<(), Error> {
+    if cases.is_empty() {
+        return Err(Error::NoCases);
+    }
     for case in cases {
         format.write(dir, case)?;
     }
@@ -227,7 +263,7 @@ impl Cache {
     /// # Errors
     ///
     /// Fails if the URL is not supported or the download fails.
-    pub fn problem(&mut self, client: &Client, url: &str) -> Result<PathBuf> {
+    pub fn problem(&mut self, client: &Client, url: &str) -> Result<PathBuf, Error> {
         let problem = Problem::from_url(url)?;
         let kind = if matches!(problem, Problem::AtCoder(_)) {
             Kind::Sample
@@ -261,11 +297,12 @@ pub fn records_dir() -> PathBuf {
 /// # Errors
 ///
 /// Fails if the directory cannot be created.
-pub fn build_dir() -> Result<TempDir> {
-    fs::create_dir_all(VERIFY_CACHE)?;
-    Ok(tempfile::Builder::new()
+pub fn build_dir() -> Result<TempDir, files::Error> {
+    files::create_dir(Path::new(VERIFY_CACHE))?;
+    tempfile::Builder::new()
         .prefix("build-")
-        .tempdir_in(VERIFY_CACHE)?)
+        .tempdir_in(VERIFY_CACHE)
+        .map_err(files::Error::Temporary)
 }
 
 fn is_cached(dir: &Path, problem: &Problem) -> bool {
@@ -282,19 +319,18 @@ fn cache_dir(root: &Path, url: &str) -> PathBuf {
 }
 
 /// Creates a directory atomically, so that an interrupted download is never reused.
-fn fill(dir: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+fn fill(dir: &Path, write: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
     let partial = dir.with_extension("partial");
     remove_dir_if_exists(&partial)?;
-    fs::create_dir_all(&partial)?;
+    files::create_dir(&partial)?;
     write(&partial)?;
     remove_dir_if_exists(dir)?;
-    fs::rename(&partial, dir)?;
-    Ok(())
+    Ok(fs::rename(&partial, dir).map_err(files::Error::write(dir))?)
 }
 
-fn remove_dir_if_exists(path: &Path) -> io::Result<()> {
+fn remove_dir_if_exists(path: &Path) -> Result<(), files::Error> {
     match fs::remove_dir_all(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(files::Error::delete(path)(e)),
         _ => Ok(()),
     }
 }

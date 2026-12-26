@@ -1,17 +1,17 @@
 use std::{
-    env, fs,
+    env,
     io::Write as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 
-use super::{contest::Settings, watch::watch};
+use super::{Error, contest::Settings, watch::watch};
 use crate::{
+    files,
     http::Client,
-    judge::{Problem, codeforces, yukicoder},
+    judge::{self, Problem, codeforces, yukicoder},
     process::which,
     project,
 };
@@ -60,31 +60,31 @@ pub(super) struct Submit {
 }
 
 impl Submit {
-    pub(super) fn run(self, client: &Client) -> Result<bool> {
+    pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
         let (url, file) = match (self.url, self.file) {
             (Some(url), Some(file)) => (url, file),
             (url, file) => {
-                let (root, _, task) = project::current_task()
-                    .context("give both a file and --url outside contest directories")?;
+                let (root, _, task) = project::current_task().map_err(Error::NothingToSubmit)?;
                 let file = file
                     .or_else(|| {
                         let directory = task.directory.as_ref()?;
                         Some(root.join(&directory.path).join(directory.submit.as_ref()?))
                     })
-                    .context("give a file, as the template doesn't tell which one to submit")?;
+                    .ok_or(Error::NoFile)?;
                 (url.unwrap_or(task.url), file)
             }
         };
         let problem = Problem::from_url(&url)?;
-        let code = fs::read(&file).with_context(|| format!("failed to read {}", file.display()))?;
-        ensure!(!code.is_empty(), "{} is empty", file.display());
+        let code = files::read(&file)?;
+        if code.is_empty() {
+            return Err(Error::EmptyFile(file));
+        }
 
         match &problem {
             Problem::Yukicoder(problem) => {
-                ensure!(
-                    client.session().yukicoder.is_some(),
-                    "run `tj login yukicoder` first"
-                );
+                if client.session().yukicoder.is_none() {
+                    return Err(Error::NoKey);
+                }
                 let language = find_language(
                     yukicoder::languages(client)?,
                     self.language.as_deref().unwrap_or_default(),
@@ -98,7 +98,10 @@ impl Submit {
                 if !self.yes && !confirm()? {
                     return Ok(false);
                 }
-                println!("{}", problem.submit(client, &language.id, &code)?);
+                let response = problem
+                    .submit(client, &language.id, &code)
+                    .map_err(judge::Error::from)?;
+                println!("{response}");
             }
             // These judges accept submissions only from browsers.
             Problem::AtCoder(problem) => hand_over(&problem.submit_url(), &file, &code)?,
@@ -108,7 +111,8 @@ impl Submit {
                     hand_over(&problem.submit_url(), &file, &code)?;
                     return Ok(true);
                 };
-                let latest = codeforces::submissions(client, &handle)?
+                let latest = codeforces::submissions(client, &handle)
+                    .map_err(judge::Error::from)?
                     .first()
                     .map_or(0, |submission| submission.id);
                 hand_over(&problem.submit_url(), &file, &code)?;
@@ -122,7 +126,10 @@ impl Submit {
     }
 }
 
-fn find_language(languages: Vec<yukicoder::Language>, query: &str) -> Result<yukicoder::Language> {
+fn find_language(
+    languages: Vec<yukicoder::Language>,
+    query: &str,
+) -> Result<yukicoder::Language, Error> {
     let query = query.to_lowercase();
     let mut matches: Vec<_> = languages
         .into_iter()
@@ -137,10 +144,10 @@ fn find_language(languages: Vec<yukicoder::Language>, query: &str) -> Result<yuk
     for language in &matches {
         eprintln!("{}\t{} ({})", language.id, language.name, language.ver);
     }
-    bail!("choose one language with --language");
+    Err(Error::AmbiguousLanguage)
 }
 
-fn confirm() -> Result<bool> {
+fn confirm() -> Result<bool, Error> {
     Ok(dialoguer::Confirm::new()
         .with_prompt("Submit?")
         .default(false)
@@ -148,7 +155,7 @@ fn confirm() -> Result<bool> {
 }
 
 /// Copies the code and opens the page to paste it.
-fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<()> {
+fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
     if copy(code)? {
         eprintln!("copied {} to the clipboard", file.display());
     } else {
@@ -164,27 +171,40 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<()> {
             .args(args)
             .arg(url)
             .status()
-            .with_context(|| format!("failed to run {program}"))?;
-        ensure!(status.success(), "{program} failed: {status}");
+            .map_err(|source| Error::Start {
+                program: program.clone(),
+                source,
+            })?;
+        if !status.success() {
+            return Err(Error::Failed {
+                program: program.clone(),
+                status,
+            });
+        }
     }
     Ok(())
 }
 
-fn copy(content: &[u8]) -> Result<bool> {
+fn copy(content: &[u8]) -> Result<bool, Error> {
     let command = find_command(CLIPBOARDS);
     let Some([program, args @ ..]) = command.as_deref() else {
         return Ok(false);
     };
-    let mut child = Command::new(program)
-        .args(args)
-        .stdin(Stdio::piped())
-        .spawn()?;
-    child
-        .stdin
-        .take()
-        .context("stdin is not captured")?
-        .write_all(content)?;
-    Ok(child.wait()?.success())
+    let run = || {
+        let mut child = Command::new(program)
+            .args(args)
+            .stdin(Stdio::piped())
+            .spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(content)?;
+        }
+        child.wait()
+    };
+    let status = run().map_err(|source| Error::Start {
+        program: program.clone(),
+        source,
+    })?;
+    Ok(status.success())
 }
 
 /// Finds the first command that is installed.

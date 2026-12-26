@@ -1,10 +1,10 @@
 use std::io::{IsTerminal, stdin};
 
-use anyhow::{Result, ensure};
 use clap::{Args, ValueEnum};
 
+use super::Error;
 use crate::{
-    http::{Client, validate_credential},
+    http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
 };
@@ -30,7 +30,7 @@ pub(super) struct Logout {
 }
 
 impl Login {
-    pub(super) fn run(&self) -> Result<bool> {
+    pub(super) fn run(&self) -> Result<bool, Error> {
         let prompt = match self.service {
             Service::AtCoder => {
                 eprintln!(
@@ -62,14 +62,14 @@ impl Login {
 }
 
 impl Logout {
-    pub(super) fn run(&self) -> Result<()> {
+    pub(super) fn run(&self) -> Result<(), Error> {
         let mut session = Session::load_saved()?;
         for &service in Service::value_variants() {
             if self.service.is_none_or(|s| s == service) {
                 *service.credential(&mut session) = None;
             }
         }
-        session.save()
+        Ok(session.save()?)
     }
 }
 
@@ -81,7 +81,7 @@ impl Service {
         }
     }
 
-    fn is_logged_in(self, client: &Client) -> Result<bool> {
+    fn is_logged_in(self, client: &Client) -> Result<bool, http::Error> {
         match self {
             Self::AtCoder => atcoder::is_logged_in(client),
             Self::Yukicoder => yukicoder::is_logged_in(client),
@@ -90,7 +90,7 @@ impl Service {
 }
 
 /// Shows the status of each service. It fails if there are no working credentials.
-pub(super) fn show_session(client: &Client) -> Result<bool> {
+pub(super) fn show_session(client: &Client) -> Result<bool, Error> {
     let mut any = false;
     for (name, service) in [
         ("atcoder", Service::AtCoder),
@@ -110,15 +110,17 @@ pub(super) fn show_session(client: &Client) -> Result<bool> {
     Ok(any)
 }
 
-fn read_secret(prompt: &str) -> Result<String> {
+fn read_secret(prompt: &str) -> Result<String, Error> {
     let secret = if stdin().is_terminal() {
         dialoguer::Password::new().with_prompt(prompt).interact()?
     } else {
         let mut line = String::new();
-        stdin().read_line(&mut line)?;
+        stdin().read_line(&mut line).map_err(Error::Stdin)?;
         line
     };
     let secret = secret.trim();
-    ensure!(!secret.is_empty(), "nothing is given");
+    if secret.is_empty() {
+        return Err(Error::NoSecret);
+    }
     Ok(secret.to_owned())
 }

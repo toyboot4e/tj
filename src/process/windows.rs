@@ -1,26 +1,27 @@
 use std::{
+    io,
     os::windows::{io::AsRawHandle, process::CommandExt},
     path::Path,
     process::{Child, Command},
     sync::{Mutex, PoisonError},
 };
 
-use anyhow::Result;
 use win32job::{ExtendedLimitInfo, Job};
 
 /// A program along with every process it starts, which die when the job is closed.
 pub(super) struct Group(Mutex<Option<Job>>);
 
 impl Group {
-    pub(super) fn spawn(command: &mut Command) -> Result<(Child, Self)> {
-        let job = Job::create_with_limit_info(ExtendedLimitInfo::new().limit_kill_on_job_close())?;
+    pub(super) fn spawn(command: &mut Command) -> io::Result<(Child, Self)> {
+        let job = Job::create_with_limit_info(ExtendedLimitInfo::new().limit_kill_on_job_close())
+            .map_err(io::Error::other)?;
         let mut child = command.spawn()?;
         if let Err(e) = job.assign_process(child.as_raw_handle() as isize) {
             // A process that has already exited cannot join a job, which is fine.
             if child.try_wait()?.is_none() {
                 child.kill()?;
                 child.wait()?;
-                return Err(e.into());
+                return Err(io::Error::other(e));
             }
         }
         Ok((child, Self(Mutex::new(Some(job)))))

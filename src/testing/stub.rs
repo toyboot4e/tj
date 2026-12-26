@@ -4,7 +4,9 @@
 
 use std::{
     collections::VecDeque,
-    env, fs,
+    env,
+    error::Error,
+    fs,
     io::{self, Read as _, Write as _},
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
@@ -12,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, bail};
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 fn main() -> Result<ExitCode> {
     let executable = env::current_exe()?;
@@ -31,7 +33,7 @@ fn main() -> Result<ExitCode> {
         let mut argument = || {
             steps
                 .pop_front()
-                .with_context(|| format!("{step} needs an argument"))
+                .ok_or_else(|| format!("{step} needs an argument"))
         };
         match step.as_str() {
             "print" => println!("{}", argument()?),
@@ -43,7 +45,7 @@ fn main() -> Result<ExitCode> {
             "add" => {
                 let numbers = read_stdin()?;
                 let numbers = numbers.split_whitespace().map(str::parse::<i64>);
-                println!("{}", numbers.sum::<Result<i64, _>>()?);
+                println!("{}", numbers.sum::<std::result::Result<i64, _>>()?);
             }
             "expect" => {
                 if read_line()? != argument()? {
@@ -92,14 +94,14 @@ fn main() -> Result<ExitCode> {
             }
             "save-stdin" => fs::write(home()?.join("clipboard"), read_stdin()?)?,
             "save-url" => fs::write(home()?.join("opened"), argument()?)?,
-            _ => bail!("unknown step: {step}"),
+            _ => return Err(format!("unknown step: {step}").into()),
         }
     }
     Ok(ExitCode::SUCCESS)
 }
 
 fn home() -> Result<PathBuf> {
-    let home = env::var_os("HOME").context("$HOME is not set")?;
+    let home = env::var_os("HOME").ok_or("$HOME is not set")?;
     Ok(Path::new(&home).to_owned())
 }
 

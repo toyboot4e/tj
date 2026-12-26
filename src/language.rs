@@ -3,15 +3,58 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result, bail, ensure};
-
 use serde::Deserialize;
+use thiserror::Error;
 
 use crate::{
     attributes::{self, Attributes},
     config::{Config, CppEnvironmentConfig, LanguageConfig},
     files, process,
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("the file has no extension")]
+    NoExtension,
+    #[error("languages.{0}: the built-in C++ support cannot be overwritten")]
+    BuiltinCpp(String),
+    #[error("unsupported language: add [languages.{0}] to the config file")]
+    Unsupported(String),
+    #[error("languages.{0}.list_attributes is not supported: use `verification-helper:` comments")]
+    ListAttributes(String),
+    #[error("languages.{0}.execute is not specified")]
+    NoExecute(String),
+    #[error("no C++ compilers found")]
+    NoCompilers,
+    #[error("the compiler printed no dependencies")]
+    NoDependencies,
+    #[error("Cargo.toml not found")]
+    NoManifest,
+    #[error("unexpected output of `cargo metadata`")]
+    Metadata(#[from] serde_json::Error),
+    #[error("{} is not a binary or an example", .0.display())]
+    NotCargoTarget(PathBuf),
+    #[error("invalid command template `{template}`")]
+    Template {
+        template: String,
+        source: TemplateError,
+    },
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error(transparent)]
+    Process(#[from] process::Error),
+}
+
+/// What is wrong with a command template.
+#[derive(Debug, Error)]
+pub enum TemplateError {
+    #[error(transparent)]
+    Split(#[from] process::Error),
+    #[error("unmatched brace; write `{{{{` or `}}}}` for a literal one")]
+    UnmatchedBrace,
+    #[error("unknown `{{{0}}}`")]
+    UnknownPlaceholder(String),
+}
 
 /// Linker options for a large stack, on systems where C++ programs don't inherit the limit.
 pub const STACK_OPTIONS: &[&str] = if cfg!(target_os = "macos") {
@@ -119,15 +162,14 @@ impl Language {
     ///
     /// Fails if the language is not supported or its settings are incomplete, or if there is no C++
     /// compiler.
-    pub fn detect(config: &Config, path: &Path) -> Result<Self> {
-        let ext = extension(path).context("the file has no extension")?;
+    pub fn detect(config: &Config, path: &Path) -> Result<Self, Error> {
+        let ext = extension(path).ok_or(Error::NoExtension)?;
         let language = config.languages.get(ext);
 
         if CPP_EXTENSIONS.contains(&ext) {
-            ensure!(
-                language.is_none_or(|l| l.compile.is_none() && l.execute.is_none()),
-                "languages.{ext}: the built-in C++ support cannot be overwritten"
-            );
+            if language.is_some_and(|l| l.compile.is_some() || l.execute.is_some()) {
+                return Err(Error::BuiltinCpp(ext.to_owned()));
+            }
             return Ok(Self::Cpp(compilers(config.languages.get("cpp"))?));
         }
 
@@ -135,15 +177,13 @@ impl Language {
             return Ok(Self::Cargo);
         }
         let (default_compile, default_execute) = script(ext).unzip();
-        ensure!(
-            language.is_some() || default_execute.is_some(),
-            "unsupported language: add [languages.{ext}] to the config file"
-        );
+        if language.is_none() && default_execute.is_none() {
+            return Err(Error::Unsupported(ext.to_owned()));
+        }
         let language = language.cloned().unwrap_or_default();
-        ensure!(
-            language.list_attributes.is_none(),
-            "languages.{ext}.list_attributes is not supported: use `verification-helper:` comments"
-        );
+        if language.list_attributes.is_some() {
+            return Err(Error::ListAttributes(ext.to_owned()));
+        }
         Ok(Self::Templates {
             compile: language
                 .compile
@@ -151,7 +191,7 @@ impl Language {
             execute: language
                 .execute
                 .or_else(|| default_execute.map(str::to_owned))
-                .with_context(|| format!("languages.{ext}.execute is not specified"))?,
+                .ok_or_else(|| Error::NoExecute(ext.to_owned()))?,
             list_dependencies: language.list_dependencies,
         })
     }
@@ -181,9 +221,8 @@ impl Language {
     /// # Errors
     ///
     /// Fails if the file cannot be read or preprocessed, or if no Cargo target has it as its source.
-    pub fn targets(&self, path: &Path, basedir: &Path) -> Result<Vec<Target<'_>>> {
-        let source =
-            fs::read(path).with_context(|| format!("failed to read {}", path.display()))?;
+    pub fn targets(&self, path: &Path, basedir: &Path) -> Result<Vec<Target<'_>>, Error> {
+        let source = files::read(path)?;
         let comments = attributes::from_comments(&String::from_utf8_lossy(&source));
 
         let targets = match self {
@@ -216,7 +255,7 @@ impl Language {
                         builder: Builder::Cpp(compiler),
                     })
                 })
-                .collect::<Result<_>>()?,
+                .collect::<Result<_, Error>>()?,
         };
         Ok(targets.into_iter().filter(|t| !t.is_ignored()).collect())
     }
@@ -233,7 +272,7 @@ impl Target<'_> {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Option<Vec<String>>> {
+    ) -> Result<Option<Vec<String>>, Error> {
         match &self.builder {
             Builder::Cpp(compiler) => {
                 let mut argv = compiler.base_command(basedir);
@@ -257,7 +296,7 @@ impl Target<'_> {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Vec<String>, Error> {
         match &self.builder {
             Builder::Cpp(_) => Ok(vec![executable(tempdir)]),
             Builder::Cargo(target) => Ok(vec![target.executable.clone()]),
@@ -270,7 +309,7 @@ impl Target<'_> {
     /// # Errors
     ///
     /// Fails if the command that lists the files fails, or if a directory cannot be read.
-    pub fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>> {
+    pub fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
         let list = |filter: &dyn Fn(&Path) -> bool| {
             let files = files::list(basedir, filter)?;
             Ok(files.iter().map(|file| basedir.join(file)).collect())
@@ -334,14 +373,14 @@ struct MetadataTarget {
 }
 
 impl CargoTarget {
-    fn find(path: &Path) -> Result<Self> {
+    fn find(path: &Path) -> Result<Self, Error> {
         // Cargo prints paths without the `\\?\` prefix of Windows.
-        let path = dunce::canonicalize(path)?;
+        let path = dunce::canonicalize(path).map_err(files::Error::read(path))?;
         let manifest = path
             .ancestors()
             .map(|dir| dir.join("Cargo.toml"))
             .find(|manifest| manifest.is_file())
-            .context("Cargo.toml not found")?;
+            .ok_or(Error::NoManifest)?;
         let metadata = process::output(&[
             "cargo".into(),
             "metadata".into(),
@@ -353,7 +392,7 @@ impl CargoTarget {
         Self::from_metadata(&metadata, &path)
     }
 
-    fn from_metadata(metadata: &str, path: &Path) -> Result<Self> {
+    fn from_metadata(metadata: &str, path: &Path) -> Result<Self, Error> {
         let metadata: Metadata = serde_json::from_str(metadata)?;
         for package in metadata.packages {
             for target in package.targets {
@@ -374,7 +413,7 @@ impl CargoTarget {
                 }
             }
         }
-        bail!("{} is not a binary or an example", path.display())
+        Err(Error::NotCargoTarget(path.to_owned()))
     }
 
     fn build_command(&self) -> Vec<String> {
@@ -398,13 +437,13 @@ impl Compiler {
         argv
     }
 
-    fn macros(&self, path: &Path, basedir: &Path) -> Result<Attributes> {
+    fn macros(&self, path: &Path, basedir: &Path) -> Result<Attributes, process::Error> {
         let mut argv = self.base_command(basedir);
         argv.extend(["-dM".into(), "-E".into(), display(path)]);
         Ok(attributes::from_macros(&process::output(&argv)?))
     }
 
-    fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>> {
+    fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
         let mut argv = self.base_command(basedir);
         argv.extend(["-MM".into(), display(path)]);
         let mut files = parse_make_rule(&process::output(&argv)?)?;
@@ -432,10 +471,8 @@ impl Compiler {
 }
 
 /// Lists the prerequisites of a rule that a compiler prints with `-MM`.
-fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>> {
-    let (_, files) = rule
-        .split_once(": ")
-        .context("the compiler printed no dependencies")?;
+fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>, Error> {
+    let (_, files) = rule.split_once(": ").ok_or(Error::NoDependencies)?;
     let mut found = vec![];
     let mut file = String::new();
     let mut chars = files.chars().peekable();
@@ -467,7 +504,7 @@ fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {
         .map(|&(_, compile, execute)| (compile, execute))
 }
 
-fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
+fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
     let default_flags = || {
         ["--std=c++17", "-O2", "-Wall"]
             .iter()
@@ -498,31 +535,41 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
     let compilers: Vec<_> = config
         .and_then(|c| c.environments.as_ref())
         .map_or_else(installed, configured);
-    ensure!(!compilers.is_empty(), "no C++ compilers found");
+    if compilers.is_empty() {
+        return Err(Error::NoCompilers);
+    }
     Ok(compilers)
 }
 
 /// Splits a command template into words and fills in the placeholders.
 ///
 /// Splitting comes first so that a path with spaces stays one argument.
-fn expand(template: &str, path: &Path, basedir: &Path, tempdir: &Path) -> Result<Vec<String>> {
+fn expand(
+    template: &str,
+    path: &Path,
+    basedir: &Path,
+    tempdir: &Path,
+) -> Result<Vec<String>, Error> {
+    let lookup = |name: &str| match name {
+        "path" => Some(display(path)),
+        "basedir" => Some(display(basedir)),
+        "tempdir" => Some(display(tempdir)),
+        _ => None,
+    };
     process::split(template)
-        .with_context(|| format!("invalid command template `{template}`"))?
-        .iter()
-        .map(|word| {
-            format_word(word, |name| match name {
-                "path" => Some(display(path)),
-                "basedir" => Some(display(basedir)),
-                "tempdir" => Some(display(tempdir)),
-                _ => None,
-            })
-            .with_context(|| format!("invalid command template `{template}`"))
+        .map_err(TemplateError::from)
+        .and_then(|words| words.iter().map(|word| format_word(word, lookup)).collect())
+        .map_err(|source| Error::Template {
+            template: template.to_owned(),
+            source,
         })
-        .collect()
 }
 
 /// Expands `{name}`, with `{{` and `}}` as escapes, like Python's `str.format`.
-fn format_word(word: &str, lookup: impl Fn(&str) -> Option<String>) -> Result<String> {
+fn format_word(
+    word: &str,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Result<String, TemplateError> {
     let mut result = String::new();
     let mut rest = word;
     while let Some(i) = rest.find(['{', '}']) {
@@ -538,8 +585,10 @@ fn format_word(word: &str, lookup: impl Fn(&str) -> Option<String>) -> Result<St
             let (name, tail) = rest
                 .strip_prefix('{')
                 .and_then(|r| r.split_once('}'))
-                .context("unmatched brace; write `{{` or `}}` for a literal one")?;
-            result.push_str(&lookup(name).with_context(|| format!("unknown `{{{name}}}`"))?);
+                .ok_or(TemplateError::UnmatchedBrace)?;
+            let value =
+                lookup(name).ok_or_else(|| TemplateError::UnknownPlaceholder(name.to_owned()))?;
+            result.push_str(&value);
             rest = tail;
         }
     }

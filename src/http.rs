@@ -1,7 +1,7 @@
-use std::time::Duration;
+use std::{string::FromUtf8Error, time::Duration};
 
-use anyhow::{Context, Result, bail, ensure};
 use serde::de::DeserializeOwned;
+use thiserror::Error;
 use url::Url;
 
 use crate::session::Session;
@@ -10,6 +10,30 @@ const BODY_LIMIT: u64 = 1 << 30;
 const MAX_REDIRECTS: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(120);
 const USER_AGENT: &str = concat!("tj/", env!("CARGO_PKG_VERSION"));
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("invalid URL: {url}")]
+    InvalidUrl {
+        url: String,
+        source: url::ParseError,
+    },
+    #[error("failed to access {url}")]
+    Access { url: Url, source: Box<ureq::Error> },
+    #[error("{url} returned {status}")]
+    Status { url: Url, status: u16 },
+    #[error("too many redirects: {0}")]
+    TooManyRedirects(Url),
+    #[error("{url} is not UTF-8")]
+    NotUtf8 { url: String, source: FromUtf8Error },
+    #[error("unexpected response from {url}")]
+    Unexpected {
+        url: String,
+        source: serde_json::Error,
+    },
+    #[error("this doesn't look like a valid cookie or token")]
+    InvalidCredential,
+}
 
 /// An HTTP client that attaches the credentials for each judge.
 pub struct Client {
@@ -47,17 +71,22 @@ impl Client {
     /// # Errors
     ///
     /// Fails if the server cannot be reached, redirects too often or returns an error status.
-    pub fn get(&self, url: &str) -> Result<Vec<u8>> {
-        let mut url = Url::parse(url)?;
+    pub fn get(&self, url: &str) -> Result<Vec<u8>, Error> {
+        let mut url = parse_url(url)?;
         for _ in 0..=MAX_REDIRECTS {
             let response = self.get_once(&url)?;
             match (response.status, response.location) {
                 (200..=299, _) => return Ok(response.body),
-                (300..=399, Some(location)) => url = url.join(&location)?,
-                (status, _) => bail!("{url} returned {status}"),
+                (300..=399, Some(location)) => {
+                    url = url.join(&location).map_err(|source| Error::InvalidUrl {
+                        url: location,
+                        source,
+                    })?;
+                }
+                (status, _) => return Err(Error::Status { url, status }),
             }
         }
-        bail!("too many redirects: {url}")
+        Err(Error::TooManyRedirects(url))
     }
 
     /// Does the same as [`Client::get`] for text.
@@ -65,8 +94,11 @@ impl Client {
     /// # Errors
     ///
     /// Fails like [`Client::get`], or if the page is not UTF-8.
-    pub fn get_text(&self, url: &str) -> Result<String> {
-        String::from_utf8(self.get(url)?).with_context(|| format!("{url} is not UTF-8"))
+    pub fn get_text(&self, url: &str) -> Result<String, Error> {
+        String::from_utf8(self.get(url)?).map_err(|source| Error::NotUtf8 {
+            url: url.to_owned(),
+            source,
+        })
     }
 
     /// Does the same as [`Client::get`] for JSON.
@@ -74,9 +106,11 @@ impl Client {
     /// # Errors
     ///
     /// Fails like [`Client::get`], or if the response doesn't have the expected form.
-    pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
-        serde_json::from_slice(&self.get(url)?)
-            .with_context(|| format!("unexpected response from {url}"))
+    pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, Error> {
+        serde_json::from_slice(&self.get(url)?).map_err(|source| Error::Unexpected {
+            url: url.to_owned(),
+            source,
+        })
     }
 
     /// Sends a GET request without following redirects.
@@ -84,7 +118,7 @@ impl Client {
     /// # Errors
     ///
     /// Fails if the server cannot be reached. An error status is not a failure.
-    pub fn get_once(&self, url: &Url) -> Result<Response> {
+    pub fn get_once(&self, url: &Url) -> Result<Response, Error> {
         let mut request = self.agent.get(url.as_str());
         if let Some((name, value)) = credentials(&self.session, url) {
             request = request.header(name, value);
@@ -97,7 +131,7 @@ impl Client {
     /// # Errors
     ///
     /// Fails if the server cannot be reached. An error status is not a failure.
-    pub fn post(&self, url: &Url, content_type: &str, body: &[u8]) -> Result<Response> {
+    pub fn post(&self, url: &Url, content_type: &str, body: &[u8]) -> Result<Response, Error> {
         let mut request = self.agent.post(url.as_str()).content_type(content_type);
         if let Some((name, value)) = credentials(&self.session, url) {
             request = request.header(name, value);
@@ -106,11 +140,27 @@ impl Client {
     }
 }
 
+/// Parses a URL.
+///
+/// # Errors
+///
+/// Fails if the URL is malformed.
+pub fn parse_url(url: &str) -> Result<Url, Error> {
+    Url::parse(url).map_err(|source| Error::InvalidUrl {
+        url: url.to_owned(),
+        source,
+    })
+}
+
 fn into_response(
     response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
     url: &Url,
-) -> Result<Response> {
-    let mut response = response.with_context(|| format!("failed to access {url}"))?;
+) -> Result<Response, Error> {
+    let access = |source: ureq::Error| Error::Access {
+        url: url.clone(),
+        source: source.into(),
+    };
+    let mut response = response.map_err(access)?;
     let location = response
         .headers()
         .get("location")
@@ -124,7 +174,7 @@ fn into_response(
             .with_config()
             .limit(BODY_LIMIT)
             .read_to_vec()
-            .with_context(|| format!("failed to read {url}"))?,
+            .map_err(access)?,
     })
 }
 
@@ -150,12 +200,12 @@ fn credentials(session: &Session, url: &Url) -> Option<(&'static str, String)> {
 /// # Errors
 ///
 /// Fails if the value is empty or has characters that don't belong in a cookie or a token.
-pub fn validate_credential(value: &str) -> Result<()> {
-    ensure!(
-        !value.is_empty() && value.bytes().all(|b| b.is_ascii_graphic() && b != b';'),
-        "this doesn't look like a valid cookie or token"
-    );
-    Ok(())
+pub fn validate_credential(value: &str) -> Result<(), Error> {
+    if !value.is_empty() && value.bytes().all(|b| b.is_ascii_graphic() && b != b';') {
+        Ok(())
+    } else {
+        Err(Error::InvalidCredential)
+    }
 }
 
 #[cfg(test)]

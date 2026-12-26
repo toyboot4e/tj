@@ -1,12 +1,22 @@
-use std::{path::PathBuf, time::Duration};
+use std::{
+    env, io,
+    num::ParseFloatError,
+    path::PathBuf,
+    process::ExitStatus,
+    time::{Duration, TryFromFloatSecsError},
+};
 
-use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
+use thiserror::Error;
 
 use crate::{
-    http::Client,
-    process::{kill_children_on_interrupt, raise_stack_limit},
-    session::Session,
+    case, companion, config, files,
+    http::{self, Client},
+    judge,
+    paths::UnknownHome,
+    process::{self, kill_children_on_interrupt, raise_stack_limit},
+    project, runner,
+    session::{self, Session},
 };
 
 mod account;
@@ -15,6 +25,84 @@ mod contest;
 mod submit;
 mod verify;
 mod watch;
+
+/// Why a command cannot finish.
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("the current directory is unknown")]
+    CurrentDir(#[source] io::Error),
+    #[error("failed to read the answer")]
+    Prompt(#[from] dialoguer::Error),
+    #[error("failed to ask; choose tasks with --choice")]
+    ChooseTasks(#[source] dialoguer::Error),
+    #[error("failed to read stdin")]
+    Stdin(#[source] io::Error),
+    #[error("nothing is given")]
+    NoSecret,
+    #[error("{} already has test cases", .0.display())]
+    HasCases(PathBuf),
+    #[error("test case {0} not found")]
+    CaseNotFound(String),
+    #[error("failed to parse {}", path.display())]
+    Settings {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+    #[error("{} already exists", .0.display())]
+    Exists(PathBuf),
+    #[error("task {id} not found in {contest}")]
+    TaskNotFound { id: String, contest: String },
+    #[error("invalid task: {0}")]
+    InvalidTask(String),
+    #[error("give both a file and --url outside contest directories")]
+    NothingToSubmit(#[source] project::Error),
+    #[error("give a file, as the template doesn't tell which one to submit")]
+    NoFile,
+    #[error("{} is empty", .0.display())]
+    EmptyFile(PathBuf),
+    #[error("run `tj login yukicoder` first")]
+    NoKey,
+    #[error("choose one language with --language")]
+    AmbiguousLanguage,
+    #[error("failed to run {program}")]
+    Start { program: String, source: io::Error },
+    #[error("{program} failed: {status}")]
+    Failed { program: String, status: ExitStatus },
+    #[error("give a handle, or set codeforces_handle in config.toml")]
+    NoHandle,
+    #[error(transparent)]
+    UnknownHome(#[from] UnknownHome),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+    #[error(transparent)]
+    Companion(#[from] companion::Error),
+    #[error(transparent)]
+    Config(#[from] config::Error),
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error(transparent)]
+    Http(#[from] http::Error),
+    #[error(transparent)]
+    Judge(#[from] judge::Error),
+    #[error(transparent)]
+    Process(#[from] process::Error),
+    #[error(transparent)]
+    Project(#[from] project::Error),
+    #[error(transparent)]
+    Runner(#[from] runner::Error),
+    #[error(transparent)]
+    Session(#[from] session::Error),
+    #[error(transparent)]
+    Verify(#[from] crate::verify::Error),
+}
+
+#[derive(Debug, Error)]
+enum SecondsError {
+    #[error(transparent)]
+    Number(#[from] ParseFloatError),
+    #[error(transparent)]
+    Range(#[from] TryFromFloatSecsError),
+}
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -101,10 +189,10 @@ impl Cli {
     /// # Errors
     ///
     /// Fails if the command cannot finish. A wrong answer is `false` instead.
-    pub fn run(self) -> Result<bool> {
+    pub fn run(self) -> Result<bool, Error> {
         raise_stack_limit();
         kill_children_on_interrupt()?;
-        let client = || anyhow::Ok(Client::new(Session::load()?));
+        let client = || Ok::<_, Error>(Client::new(Session::load()?));
         match self.command {
             Command::Download(args) => args.run(&client()?).map(|()| true),
             Command::Listen(args) => args.run().map(|()| true),
@@ -124,13 +212,17 @@ impl Cli {
             Command::Tasks(args) => args.run(&client()?).map(|()| true),
             Command::Url(args) => args.run().map(|()| true),
             Command::Format(args) => args.run(&client()?).map(|()| true),
-            Command::ConfigDir => contest::show_config_dir().map(|()| true),
+            Command::ConfigDir => Ok(contest::show_config_dir().map(|()| true)?),
             Command::Templates => contest::show_templates().map(|()| true),
             Command::Verify(args) => args.run(&client()?),
         }
     }
 }
 
-fn parse_seconds(s: &str) -> Result<Duration> {
+fn parse_seconds(s: &str) -> Result<Duration, SecondsError> {
     Ok(Duration::try_from_secs_f64(s.parse()?)?)
+}
+
+fn current_dir() -> Result<PathBuf, Error> {
+    env::current_dir().map_err(Error::CurrentDir)
 }

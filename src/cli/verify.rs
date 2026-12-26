@@ -1,14 +1,12 @@
 use std::{
-    fs,
     path::{Path, PathBuf},
     time::Duration,
 };
 
-use anyhow::{Context, Result};
 use clap::Args;
 
-use super::parse_seconds;
-use crate::{config::Config, http::Client, paths, verify};
+use super::{Error, parse_seconds};
+use crate::{config::Config, files, http::Client, paths, verify};
 
 #[derive(Debug, Args)]
 pub(super) struct Verify {
@@ -36,7 +34,7 @@ pub(super) struct Verify {
 }
 
 impl Verify {
-    pub(super) fn run(self, client: &Client) -> Result<bool> {
+    pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
         let config = Config::load(self.config_file.as_deref())?;
         write_gitignore()?;
         let paths = if self.paths.is_empty() {
@@ -56,13 +54,10 @@ impl Verify {
     }
 }
 
-fn write_gitignore() -> Result<()> {
+fn write_gitignore() -> Result<(), files::Error> {
     let path = Path::new(paths::VERIFY_GITIGNORE);
     if !path.exists() {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(path, ".gitignore\ncache/\n").context("failed to write .gitignore")?;
+        files::write(path, ".gitignore\ncache/\n")?;
     }
     Ok(())
 }

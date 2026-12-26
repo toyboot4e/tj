@@ -48,8 +48,9 @@ fn contests() {
 #[test]
 fn api_errors() {
     let error = parse::<Standings>(br#"{"status": "FAILED", "comment": "not found"}"#);
-    assert_eq!(error.err().unwrap().to_string(), "not found");
-    assert!(parse::<Standings>(b"<html>").is_err());
+    assert!(matches!(error, Err(Error::Refused(comment)) if comment == "not found"));
+    let error = parse::<Standings>(b"<html>");
+    assert!(matches!(error, Err(Error::Unexpected(_))));
 }
 
 fn submission(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> Submission {

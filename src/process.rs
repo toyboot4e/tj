@@ -1,7 +1,7 @@
 use std::{
     borrow::Cow,
     env::{self, consts::EXE_SUFFIX},
-    io::Read,
+    io::{self, Read},
     path::PathBuf,
     process::{Command, ExitStatus, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use thiserror::Error;
 use wait4::Wait4;
 
 use platform::Group;
@@ -20,6 +20,44 @@ pub use platform::{raise_stack_limit, shell};
 mod platform;
 
 const OUTPUT_LIMIT: u64 = 1 << 30;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("empty command")]
+    Empty,
+    #[error("unbalanced quotes: {0}")]
+    UnbalancedQuotes(String),
+    #[error("failed to quote the command")]
+    Quote(#[from] shlex::QuoteError),
+    #[error("failed to run {program}")]
+    Start { program: String, source: io::Error },
+    #[error("lost control of {program}")]
+    Lost { program: String, source: io::Error },
+    #[error("{command} failed: {status}")]
+    Failed { command: String, status: ExitStatus },
+    #[error("failed to connect the programs")]
+    Pipe(#[source] io::Error),
+    #[error("a thread that watches {0} panicked")]
+    Panicked(String),
+    #[error("failed to handle interrupts")]
+    Interrupt(#[from] ctrlc::Error),
+}
+
+impl Error {
+    fn start(argv: &[String]) -> impl FnOnce(io::Error) -> Self {
+        |source| Self::Start {
+            program: argv[0].clone(),
+            source,
+        }
+    }
+
+    fn lost(argv: &[String]) -> impl FnOnce(io::Error) -> Self {
+        |source| Self::Lost {
+            program: argv[0].clone(),
+            source,
+        }
+    }
+}
 
 /// The result of running a program on a test case.
 #[derive(Debug)]
@@ -44,14 +82,13 @@ impl Execution {
 /// # Errors
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
-pub fn run(argv: &[String]) -> Result<()> {
+pub fn run(argv: &[String]) -> Result<(), Error> {
     eprintln!("$ {}", join(argv)?);
     let status = command(argv)?
         .stdin(Stdio::null())
         .status()
-        .with_context(|| format!("failed to run {}", argv[0]))?;
-    ensure!(status.success(), "{} failed: {status}", argv[0]);
-    Ok(())
+        .map_err(Error::start(argv))?;
+    check(status, || Ok(argv[0].clone()))
 }
 
 /// Does the same as [`run`], but passes the command and what it prints to `log`.
@@ -59,21 +96,15 @@ pub fn run(argv: &[String]) -> Result<()> {
 /// # Errors
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
-pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<()> {
+pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<(), Error> {
     log(&format!("$ {}\n", join(argv)?));
     let output = command(argv)?
         .stdin(Stdio::null())
         .output()
-        .with_context(|| format!("failed to run {}", argv[0]))?;
+        .map_err(Error::start(argv))?;
     log(&String::from_utf8_lossy(&output.stdout));
     log(&String::from_utf8_lossy(&output.stderr));
-    ensure!(
-        output.status.success(),
-        "{} failed: {}",
-        argv[0],
-        output.status
-    );
-    Ok(())
+    check(output.status, || Ok(argv[0].clone()))
 }
 
 /// Runs a command and returns what it prints to stdout.
@@ -81,18 +112,13 @@ pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<()> {
 /// # Errors
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
-pub fn output(argv: &[String]) -> Result<String> {
+pub fn output(argv: &[String]) -> Result<String, Error> {
     let output = command(argv)?
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()
-        .with_context(|| format!("failed to run {}", argv[0]))?;
-    ensure!(
-        output.status.success(),
-        "{} failed: {}",
-        join(argv)?,
-        output.status
-    );
+        .map_err(Error::start(argv))?;
+    check(output.status, || join(argv))?;
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
@@ -101,23 +127,22 @@ pub fn output(argv: &[String]) -> Result<String> {
 /// # Errors
 ///
 /// Fails if the command cannot be started. The exit status and the time limit are in the result.
-pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution> {
+pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution, Error> {
     let start = Instant::now();
     let mut command = command(argv)?;
     command.stdin(stdin).stdout(Stdio::piped());
-    let (mut child, group) =
-        Group::spawn(&mut command).with_context(|| format!("failed to run {}", argv[0]))?;
+    let (mut child, group) = Group::spawn(&mut command).map_err(Error::start(argv))?;
     drop(command);
-    let stdout = child.stdout.take().context("stdout is not captured")?;
+    let mut stdout = child.stdout.take();
 
     let (done, is_done) = mpsc::channel::<()>();
     thread::scope(|scope| {
         let reader = scope.spawn(move || {
             let mut buffer = vec![];
-            stdout
-                .take(OUTPUT_LIMIT)
-                .read_to_end(&mut buffer)
-                .map(|_| buffer)
+            if let Some(stdout) = &mut stdout {
+                stdout.take(OUTPUT_LIMIT).read_to_end(&mut buffer)?;
+            }
+            Ok(buffer)
         });
         let watchdog = scope.spawn({
             let group = &group;
@@ -135,11 +160,16 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
         let usage = child.wait4();
         let elapsed = start.elapsed();
         drop(done);
-        let timed_out = watchdog.join().map_err(|_| anyhow!("watchdog panicked"))?;
+        let timed_out = watchdog
+            .join()
+            .map_err(|_| Error::Panicked(argv[0].clone()))?;
         // Leftover children would keep the pipe open.
         group.kill();
-        let stdout = reader.join().map_err(|_| anyhow!("reader panicked"))??;
-        let usage = usage?;
+        let stdout = reader
+            .join()
+            .map_err(|_| Error::Panicked(argv[0].clone()))?
+            .map_err(Error::lost(argv))?;
+        let usage = usage.map_err(Error::lost(argv))?;
         Ok(Execution {
             status: usage.status,
             timed_out,
@@ -150,33 +180,52 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
     })
 }
 
+/// Does the same as [`execute`], but returns only what the program prints to stdout.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started, exits with a non-zero status or takes too long.
+pub fn capture(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Vec<u8>, Error> {
+    let execution = execute(argv, stdin, limit)?;
+    if !execution.succeeded() {
+        return Err(Error::Failed {
+            command: join(argv)?,
+            status: execution.status,
+        });
+    }
+    Ok(execution.stdout)
+}
+
 /// Connects two programs to each other and returns their exit statuses.
 ///
 /// # Errors
 ///
 /// Fails if one of the programs cannot be started.
-pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, ExitStatus)> {
-    let (solution_stdin, judge_stdout) = std::io::pipe()?;
-    let (judge_stdin, solution_stdout) = std::io::pipe()?;
+pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, ExitStatus), Error> {
+    let (solution_stdin, judge_stdout) = io::pipe().map_err(Error::Pipe)?;
+    let (judge_stdin, solution_stdout) = io::pipe().map_err(Error::Pipe)?;
     let mut solution_process = command(solution)?
         .stdin(solution_stdin)
         .stdout(solution_stdout)
         .spawn()
-        .with_context(|| format!("failed to run {}", solution[0]))?;
+        .map_err(Error::start(solution))?;
     let judge_process = command(judge)?
         .stdin(judge_stdin)
         .stdout(judge_stdout)
         .spawn()
-        .with_context(|| format!("failed to run {}", judge[0]));
+        .map_err(Error::start(judge));
     let mut judge_process = match judge_process {
         Ok(process) => process,
         Err(e) => {
-            solution_process.kill()?;
-            solution_process.wait()?;
+            solution_process.kill().map_err(Error::lost(solution))?;
+            solution_process.wait().map_err(Error::lost(solution))?;
             return Err(e);
         }
     };
-    Ok((solution_process.wait()?, judge_process.wait()?))
+    Ok((
+        solution_process.wait().map_err(Error::lost(solution))?,
+        judge_process.wait().map_err(Error::lost(judge))?,
+    ))
 }
 
 /// Splits a command like a shell does, except that `\` separates paths on Windows.
@@ -184,15 +233,17 @@ pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, Ex
 /// # Errors
 ///
 /// Fails if the command is empty or a quote is not closed.
-pub fn split(command: &str) -> Result<Vec<String>> {
+pub fn split(command: &str) -> Result<Vec<String>, Error> {
     let escaped = if cfg!(windows) {
         Cow::Owned(escape_backslashes(command))
     } else {
         Cow::Borrowed(command)
     };
-    let argv = shlex::split(&escaped).with_context(|| format!("unbalanced quotes: {command}"))?;
-    ensure!(!argv.is_empty(), "empty command");
-    Ok(argv)
+    match shlex::split(&escaped) {
+        None => Err(Error::UnbalancedQuotes(command.to_owned())),
+        Some(argv) if argv.is_empty() => Err(Error::Empty),
+        Some(argv) => Ok(argv),
+    }
 }
 
 /// Quotes words as one shell command, to show it.
@@ -200,7 +251,7 @@ pub fn split(command: &str) -> Result<Vec<String>> {
 /// # Errors
 ///
 /// Fails if a word contains a NUL character.
-pub fn join(argv: &[String]) -> Result<String> {
+pub fn join(argv: &[String]) -> Result<String, Error> {
     Ok(shlex::try_join(argv.iter().map(String::as_str))?)
 }
 
@@ -216,14 +267,25 @@ pub fn which(name: &str) -> Option<PathBuf> {
 /// # Errors
 ///
 /// Fails if there is a handler already.
-pub fn kill_children_on_interrupt() -> Result<()> {
-    ctrlc::set_handler(|| Group::kill_all_and_exit(130)).context("failed to handle interrupts")
+pub fn kill_children_on_interrupt() -> Result<(), Error> {
+    Ok(ctrlc::set_handler(|| Group::kill_all_and_exit(130))?)
 }
 
-fn command(argv: &[String]) -> Result<Command> {
+fn check(status: ExitStatus, command: impl FnOnce() -> Result<String, Error>) -> Result<(), Error> {
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::Failed {
+            command: command()?,
+            status,
+        })
+    }
+}
+
+fn command(argv: &[String]) -> Result<Command, Error> {
     let (variables, argv) = split_env(argv);
     let [program, rest @ ..] = argv else {
-        bail!("empty command");
+        return Err(Error::Empty);
     };
     let mut command = Command::new(program);
     command.args(rest).envs(variables);

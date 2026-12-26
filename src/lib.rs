@@ -6,6 +6,7 @@ pub mod cli;
 pub mod companion;
 pub mod compare;
 pub mod config;
+pub mod error;
 pub mod files;
 pub mod http;
 pub mod judge;

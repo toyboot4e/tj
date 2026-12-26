@@ -1,14 +1,45 @@
-use anyhow::{Context, Result, ensure};
 use scraper::{ElementRef, Html, Selector};
 use serde::{Deserialize, Serialize};
-use url::Url;
+use thiserror::Error;
 
+use super::InvalidSelector;
 use crate::{
-    case::{Case, pair_samples},
-    http::Client,
+    case::{self, Case, pair_samples},
+    http::{self, Client, parse_url},
 };
 
 const ORIGIN: &str = "https://atcoder.jp";
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("invalid contest ID: {0}")]
+    InvalidContest(String),
+    #[error("contest {id} not found")]
+    ContestNotFound {
+        id: String,
+        source: Box<http::Error>,
+    },
+    #[error("failed to get the tasks; running contests need `tj login`")]
+    Tasks(#[source] http::Error),
+    #[error("failed to get the problem; running contests need `tj login`")]
+    Problem(#[source] http::Error),
+    #[error("contest {0} has no tasks")]
+    NoTasks(String),
+    #[error("the page has no title")]
+    NoTitle,
+    #[error("a task has no link")]
+    NoLink,
+    #[error("invalid task ID: {0}")]
+    InvalidTask(String),
+    #[error("no samples found in the statement")]
+    NoSamples,
+    #[error(transparent)]
+    Http(#[from] http::Error),
+    #[error(transparent)]
+    Selector(#[from] InvalidSelector),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+}
 
 /// A problem on [AtCoder](https://atcoder.jp).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,10 +89,8 @@ impl Problem {
         )
     }
 
-    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>> {
-        let html = client
-            .get_text(&self.url())
-            .context("failed to get the problem; running contests need `tj login`")?;
+    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>, Error> {
+        let html = client.get_text(&self.url()).map_err(Error::Problem)?;
         parse_samples(&html)
     }
 }
@@ -82,12 +111,15 @@ pub fn contest_url(id: &str) -> String {
 /// # Errors
 ///
 /// Fails if the ID is invalid or the page is not available.
-pub fn contest(client: &Client, id: &str) -> Result<Contest> {
-    ensure!(is_id(id), "invalid contest ID: {id}");
+pub fn contest(client: &Client, id: &str) -> Result<Contest, Error> {
+    if !is_id(id) {
+        return Err(Error::InvalidContest(id.to_owned()));
+    }
     let url = contest_url(id);
-    let html = client
-        .get_text(&url)
-        .with_context(|| format!("contest {id} not found"))?;
+    let html = client.get_text(&url).map_err(|e| Error::ContestNotFound {
+        id: id.to_owned(),
+        source: e.into(),
+    })?;
     Ok(Contest {
         id: id.to_owned(),
         title: parse_title(&html)?,
@@ -101,13 +133,17 @@ pub fn contest(client: &Client, id: &str) -> Result<Contest> {
 ///
 /// Fails if the ID is invalid, or if the tasks are not visible, such as without a login during a
 /// contest.
-pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>> {
-    ensure!(is_id(contest), "invalid contest ID: {contest}");
+pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>, Error> {
+    if !is_id(contest) {
+        return Err(Error::InvalidContest(contest.to_owned()));
+    }
     let html = client
         .get_text(&format!("{}/tasks", contest_url(contest)))
-        .context("failed to get the tasks; running contests need `tj login`")?;
+        .map_err(Error::Tasks)?;
     let tasks = parse_tasks(&html)?;
-    ensure!(!tasks.is_empty(), "contest {contest} has no tasks");
+    if tasks.is_empty() {
+        return Err(Error::NoTasks(contest.to_owned()));
+    }
     Ok(tasks)
 }
 
@@ -116,9 +152,9 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>> {
 /// # Errors
 ///
 /// Fails if AtCoder cannot be reached.
-pub fn is_logged_in(client: &Client) -> Result<bool> {
+pub fn is_logged_in(client: &Client) -> Result<bool, http::Error> {
     // This page redirects to the login page without a session.
-    let url = Url::parse(&format!("{}/submit", contest_url("abc001")))?;
+    let url = parse_url(&format!("{}/submit", contest_url("abc001")))?;
     Ok(client.get_once(&url)?.status == 200)
 }
 
@@ -130,18 +166,18 @@ pub fn is_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
-fn parse_title(html: &str) -> Result<String> {
+fn parse_title(html: &str) -> Result<String, Error> {
     let html = Html::parse_document(html);
     let title = html
         .select(&selector("title")?)
         .next()
         .map(text)
-        .context("the page has no title")?;
+        .ok_or(Error::NoTitle)?;
     let title = title.trim();
     Ok(title.strip_suffix(" - AtCoder").unwrap_or(title).to_owned())
 }
 
-fn parse_tasks(html: &str) -> Result<Vec<Task>> {
+fn parse_tasks(html: &str) -> Result<Vec<Task>, Error> {
     let html = Html::parse_document(html);
     let link = selector("td a")?;
     let mut tasks = vec![];
@@ -150,9 +186,11 @@ fn parse_tasks(html: &str) -> Result<Vec<Task>> {
         let (Some(label), Some(title)) = (links.next(), links.next()) else {
             continue;
         };
-        let path = label.attr("href").context("a task has no link")?;
+        let path = label.attr("href").ok_or(Error::NoLink)?;
         let id = path.rsplit('/').next().unwrap_or_default();
-        ensure!(is_id(id), "invalid task ID: {id}");
+        if !is_id(id) {
+            return Err(Error::InvalidTask(id.to_owned()));
+        }
         tasks.push(Task {
             id: id.to_owned(),
             label: text(label).trim().to_owned(),
@@ -163,7 +201,7 @@ fn parse_tasks(html: &str) -> Result<Vec<Task>> {
     Ok(tasks)
 }
 
-fn parse_samples(html: &str) -> Result<Vec<Case>> {
+fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {
     let html = Html::parse_document(html);
     let mut first_language = None;
     let mut blocks = vec![];
@@ -178,7 +216,9 @@ fn parse_samples(html: &str) -> Result<Vec<Case>> {
         }
     }
     let cases = pair_samples(blocks)?;
-    ensure!(!cases.is_empty(), "no samples found in the statement");
+    if cases.is_empty() {
+        return Err(Error::NoSamples);
+    }
     Ok(cases)
 }
 
@@ -219,10 +259,8 @@ pub(super) fn text(element: ElementRef<'_>) -> String {
     element.text().collect()
 }
 
-pub(super) fn selector(css: &str) -> Result<Selector> {
-    Selector::parse(css)
-        .ok()
-        .with_context(|| format!("invalid selector: {css}"))
+pub(super) fn selector(css: &'static str) -> Result<Selector, InvalidSelector> {
+    Selector::parse(css).map_err(|_| InvalidSelector(css))
 }
 
 #[cfg(test)]

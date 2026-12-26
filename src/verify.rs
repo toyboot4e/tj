@@ -1,30 +1,64 @@
 use std::{
-    env,
-    error::Error,
-    io,
+    env, io,
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{ExitStatus, Stdio},
     str::FromStr,
     sync::{Mutex, PoisonError},
-    time::{Duration, Instant},
+    time::{Duration, Instant, TryFromFloatSecsError},
 };
 
-use anyhow::{Context, Result, ensure};
+use thiserror::Error;
 
 use crate::{
     attributes::Attributes,
-    case::{DEFAULT_FORMAT, Format},
+    case::{self, DEFAULT_FORMAT, Format},
     compare::Comparator,
     config::Config,
+    error::Chain,
     files,
     http::Client,
     judge::{self, Cache, Problem},
-    language::{Language, Target},
+    language::{self, Language, Target},
     parallel::{self, Slots},
     paths, process,
-    record::{Record, Records},
+    record::{self, Record, Records},
     runner::{self, Runner},
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("the current directory is unknown")]
+    CurrentDir(#[source] io::Error),
+    #[error("PROBLEM is not specified")]
+    NoProblem,
+    #[error("invalid {key}: {value}")]
+    InvalidNumber { key: &'static str, value: String },
+    #[error("invalid TLE")]
+    InvalidTimeLimit(#[from] TryFromFloatSecsError),
+    #[error("failed to prepare {url}")]
+    Problem {
+        url: String,
+        source: Box<judge::Error>,
+    },
+    #[error("the time limit is exceeded")]
+    TimedOut,
+    #[error("the program failed: {0}")]
+    Failed(ExitStatus),
+    #[error("the solution is not accepted")]
+    NotAccepted,
+    #[error(transparent)]
+    Language(#[from] language::Error),
+    #[error(transparent)]
+    Record(#[from] record::Error),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+    #[error(transparent)]
+    Runner(#[from] runner::Error),
+    #[error(transparent)]
+    Process(#[from] process::Error),
+    #[error(transparent)]
+    File(#[from] files::Error),
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Options {
@@ -103,8 +137,8 @@ pub fn run(
     client: &Client,
     paths: Vec<PathBuf>,
     options: Options,
-) -> Result<Summary> {
-    let basedir = env::current_dir().context("failed to get the current directory")?;
+) -> Result<Summary, Error> {
+    let basedir = env::current_dir().map_err(Error::CurrentDir)?;
     let start = Instant::now();
     let verifier = Verifier {
         config,
@@ -172,7 +206,7 @@ impl Verifier<'_> {
                 Outcome::Ignored
             }
             Err(e) => {
-                log(&format!("error: {}: {e:#}\n", path.display()));
+                log(&format!("error: {}: {}\n", path.display(), Chain(&e)));
                 if env::var_os("GITHUB_ACTIONS").is_some() {
                     println!("::error file={}::failed to verify", path.display());
                 }
@@ -182,7 +216,7 @@ impl Verifier<'_> {
     }
 
     /// Returns `false` if the file is ignored in every environment.
-    fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool> {
+    fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool, Error> {
         let language = Language::detect(self.config, path)?;
         // Hash files before reading and building them, in case someone edits them in the meantime.
         let record = Record::new(self.settings(&language), [path.to_owned()])?;
@@ -200,7 +234,8 @@ impl Verifier<'_> {
         match record {
             Ok(record) => self.records.save(path, &record)?,
             Err(e) => log(&format!(
-                "warning: this file will be verified again, as its dependencies are unknown: {e:#}\n"
+                "warning: this file will be verified again, as its dependencies are unknown: {}\n",
+                Chain(&e)
             )),
         }
         Ok(true)
@@ -211,7 +246,7 @@ impl Verifier<'_> {
         mut record: Record,
         targets: &[Target<'_>],
         path: &Path,
-    ) -> Result<Record> {
+    ) -> Result<Record, Error> {
         for target in targets {
             record.add(target.dependencies(path, self.basedir)?)?;
         }
@@ -219,7 +254,7 @@ impl Verifier<'_> {
     }
 
     /// Returns the directory of a problem. Only one thread downloads at a time.
-    fn problem(&self, url: &str, log: Log<'_>) -> Result<PathBuf> {
+    fn problem(&self, url: &str, log: Log<'_>) -> Result<PathBuf, Error> {
         if matches!(Problem::from_url(url), Ok(Problem::AtCoder(_))) {
             log("warning: AtCoder doesn't publish system test cases, so only samples are used\n");
         }
@@ -230,18 +265,19 @@ impl Verifier<'_> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .problem(self.client, url)
-            .with_context(|| format!("failed to prepare {url}"))
+            .map_err(|e| Error::Problem {
+                url: url.to_owned(),
+                source: e.into(),
+            })
     }
 
-    fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<()> {
+    fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<(), Error> {
         let options = self.options;
         let attributes = &target.attributes;
         let problem = if attributes.contains_key("STANDALONE") {
             None
         } else {
-            let url = attributes
-                .get("PROBLEM")
-                .context("PROBLEM is not specified")?;
+            let url = attributes.get("PROBLEM").ok_or(Error::NoProblem)?;
             Some(self.problem(url, log)?)
         };
 
@@ -274,33 +310,33 @@ impl Verifier<'_> {
             let execution = self
                 .slots
                 .run(|| process::execute(&runner.command, Stdio::null(), runner.time_limit))?;
-            ensure!(!execution.timed_out, "the time limit is exceeded");
-            ensure!(execution.succeeded(), "{}", execution.status);
+            if execution.timed_out {
+                return Err(Error::TimedOut);
+            }
+            if !execution.succeeded() {
+                return Err(Error::Failed(execution.status));
+            }
             return Ok(());
         };
         let (cases, checker) =
             runner::load(&dir.join(paths::TEST_DIR), &Format::new(DEFAULT_FORMAT)?)?;
         runner.checker = checker.map(|path| vec![path.display().to_string()]);
-        ensure!(
-            runner.run_in(&cases, &self.slots, log)?,
-            "the solution is not accepted"
-        );
-        Ok(())
+        if runner.run_in(&cases, &self.slots, log)? {
+            Ok(())
+        } else {
+            Err(Error::NotAccepted)
+        }
     }
 }
 
-fn number<T>(attributes: &Attributes, key: &str) -> Result<Option<T>>
-where
-    T: FromStr<Err: Error + Send + Sync + 'static>,
-{
-    attributes
-        .get(key)
-        .map(|value| {
-            value
-                .parse()
-                .with_context(|| format!("invalid {key}: {value}"))
+fn number<T: FromStr>(attributes: &Attributes, key: &'static str) -> Result<Option<T>, Error> {
+    let parse = |value: &String| {
+        value.parse().map_err(|_| Error::InvalidNumber {
+            key,
+            value: value.clone(),
         })
-        .transpose()
+    };
+    attributes.get(key).map(parse).transpose()
 }
 
 /// Finds verification files, except for hidden ones and build products of Cargo.
@@ -308,6 +344,6 @@ where
 /// # Errors
 ///
 /// Fails if a directory cannot be read.
-pub fn find_files(config: &Config, root: &Path) -> io::Result<Vec<PathBuf>> {
+pub fn find_files(config: &Config, root: &Path) -> Result<Vec<PathBuf>, files::Error> {
     files::list(root, |path| Language::is_verification_file(config, path))
 }

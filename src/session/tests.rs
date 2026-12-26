@@ -14,7 +14,7 @@ fn round_trips_privately() {
     assert!(Session::read(&path).unwrap() == session);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
+        use std::{fs, os::unix::fs::PermissionsExt};
         let mode = fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o077, 0);
     }

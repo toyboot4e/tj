@@ -1,16 +1,18 @@
 //! Contest directories in the layout of `atcoder-cli`.
 
 use std::{
-    env, fs, io,
+    env, io,
     path::{Path, PathBuf},
+    process::ExitStatus,
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use regex::{Captures, Regex};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use thiserror::Error;
 
 use crate::{
     case::FORBIDDEN_IN_NAMES,
+    files,
     judge::{
         Problem,
         atcoder::{self, Contest},
@@ -18,6 +20,35 @@ use crate::{
     paths::{PROJECT_FILE, TEMPLATE_FILE},
     process,
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("{PROJECT_FILE} not found in {} or above", .0.display())]
+    NotFound(PathBuf),
+    #[error("failed to parse {}", path.display())]
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error("failed to encode the project")]
+    Encode(#[source] serde_json::Error),
+    #[error(transparent)]
+    Pattern(#[from] regex::Error),
+    #[error("unknown placeholder {placeholder} in `{format}`")]
+    UnknownPlaceholder { placeholder: String, format: String },
+    #[error("template {name} not found")]
+    TemplateNotFound { name: String, source: files::Error },
+    #[error("failed to start the template command")]
+    Start(#[source] io::Error),
+    #[error("the template command failed: {0}")]
+    Failed(ExitStatus),
+    #[error("the current directory is unknown")]
+    CurrentDir(#[source] io::Error),
+    #[error("this isn't the directory of a task")]
+    NotTask,
+    #[error(transparent)]
+    File(#[from] files::Error),
+}
 
 /// The content of `contest.acc.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,14 +95,13 @@ impl Project {
     /// # Errors
     ///
     /// Fails if no parent directory has a project, or if its file is malformed.
-    pub fn find(dir: &Path) -> Result<(PathBuf, Self)> {
+    pub fn find(dir: &Path) -> Result<(PathBuf, Self), Error> {
         let root = dir
             .ancestors()
             .find(|dir| dir.join(PROJECT_FILE).is_file())
-            .with_context(|| format!("{PROJECT_FILE} not found in {} or above", dir.display()))?;
+            .ok_or_else(|| Error::NotFound(dir.to_owned()))?;
         let path = root.join(PROJECT_FILE);
-        let project = serde_json::from_slice(&fs::read(&path)?)
-            .with_context(|| format!("failed to parse {}", path.display()))?;
+        let project = parse(&path, &files::read(&path)?)?;
         Ok((root.to_owned(), project))
     }
 
@@ -80,10 +110,9 @@ impl Project {
     /// # Errors
     ///
     /// Fails if the file cannot be written.
-    pub fn save(&self, root: &Path) -> Result<()> {
-        let json = serde_json::to_string_pretty(self)?;
-        fs::write(root.join(PROJECT_FILE), json + "\n")
-            .with_context(|| format!("failed to write {PROJECT_FILE}"))
+    pub fn save(&self, root: &Path) -> Result<(), Error> {
+        let json = serde_json::to_string_pretty(self).map_err(Error::Encode)?;
+        Ok(files::write(&root.join(PROJECT_FILE), json + "\n")?)
     }
 
     /// Finds the added task for a problem.
@@ -117,7 +146,7 @@ impl Project {
 ///     url: "https://atcoder.jp/contests/abc300".into(),
 /// };
 /// assert_eq!(format_name("{CONTESTID}/{TailNumberOfContestID}", &contest, None)?, "ABC300/300");
-/// # anyhow::Ok(())
+/// # Ok::<_, tj::project::Error>(())
 /// ```
 ///
 /// # Errors
@@ -127,7 +156,7 @@ pub fn format_name(
     format: &str,
     contest: &Contest,
     task: Option<(usize, &Task)>,
-) -> Result<String> {
+) -> Result<String, Error> {
     let placeholder = Regex::new(r"\{([a-zA-Z0-9]+)\}")?;
     let mut unknown = None;
     let name = placeholder.replace_all(format, |captures: &Captures<'_>| {
@@ -136,10 +165,13 @@ pub fn format_name(
             String::new()
         })
     });
-    match unknown {
-        Some(placeholder) => bail!("unknown placeholder {placeholder} in `{format}`"),
-        None => Ok(name.into_owned()),
+    if let Some(placeholder) = unknown {
+        return Err(Error::UnknownPlaceholder {
+            placeholder,
+            format: format.to_owned(),
+        });
     }
+    Ok(name.into_owned())
 }
 
 fn value(name: &str, contest: &Contest, task: Option<(usize, &Task)>) -> Option<String> {
@@ -228,13 +260,14 @@ impl Template {
     /// # Errors
     ///
     /// Fails if there is no such template or its `template.json` is malformed.
-    pub fn load(templates: &Path, name: &str) -> Result<Self> {
+    pub fn load(templates: &Path, name: &str) -> Result<Self, Error> {
         let dir = templates.join(name);
         let path = dir.join(TEMPLATE_FILE);
-        let text = fs::read(&path)
-            .with_context(|| format!("template {name} not found: {}", path.display()))?;
-        let spec = serde_json::from_slice(&text)
-            .with_context(|| format!("failed to parse {}", path.display()))?;
+        let json = files::read(&path).map_err(|source| Error::TemplateNotFound {
+            name: name.to_owned(),
+            source,
+        })?;
+        let spec = parse(&path, &json)?;
         Ok(Self { dir, spec })
     }
 
@@ -243,19 +276,15 @@ impl Template {
     /// # Errors
     ///
     /// Fails if the directory cannot be read. Without the directory, there are no templates.
-    pub fn list(templates: &Path) -> Result<Vec<String>> {
-        let entries = match fs::read_dir(templates) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
-            Err(e) => return Err(e.into()),
-        };
-        let mut names = vec![];
-        for entry in entries {
-            let entry = entry?;
-            if entry.path().join(TEMPLATE_FILE).is_file() {
-                names.push(entry.file_name().to_string_lossy().into_owned());
-            }
+    pub fn list(templates: &Path) -> Result<Vec<String>, files::Error> {
+        if matches!(templates.try_exists(), Ok(false)) {
+            return Ok(vec![]);
         }
+        let mut names: Vec<_> = files::entries(templates)?
+            .iter()
+            .filter(|entry| entry.path().join(TEMPLATE_FILE).is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
         Ok(names)
     }
@@ -275,7 +304,7 @@ impl Template {
     /// # Errors
     ///
     /// Fails if a file cannot be copied or the command fails.
-    pub fn install_contest(&self, contest: &Contest, root: &Path) -> Result<()> {
+    pub fn install_contest(&self, contest: &Contest, root: &Path) -> Result<(), Error> {
         let Some(spec) = &self.spec.contest else {
             return Ok(());
         };
@@ -303,7 +332,7 @@ impl Template {
         (index, task): (usize, &Task),
         root: &Path,
         dir: &Path,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         let spec = &self.spec.task;
         let format = |name: &str| format_name(name, contest, Some((index, task)));
         for file in &spec.program {
@@ -330,17 +359,25 @@ impl Template {
         file: &FileSpec,
         dir: &Path,
         overwrite: bool,
-        format: impl Fn(&str) -> Result<String>,
-    ) -> Result<()> {
+        format: impl Fn(&str) -> Result<String, Error>,
+    ) -> Result<(), Error> {
         let (source, target) = match file {
             FileSpec::Same(name) => (name, name.clone()),
             FileSpec::Renamed(source, target) => (source, format(target)?),
         };
-        copy_all(&self.dir.join(source), &dir.join(target), overwrite)
-            .with_context(|| format!("failed to copy {source}"))
+        Ok(copy_all(
+            &self.dir.join(source),
+            &dir.join(target),
+            overwrite,
+        )?)
     }
 
-    fn run(&self, command: Option<&str>, dir: &Path, variables: &[(&str, String)]) -> Result<()> {
+    fn run(
+        &self,
+        command: Option<&str>,
+        dir: &Path,
+        variables: &[(&str, String)],
+    ) -> Result<(), Error> {
         let Some(command) = command else {
             return Ok(());
         };
@@ -349,28 +386,36 @@ impl Template {
             .current_dir(dir)
             .env("TEMPLATE_DIR", &self.dir)
             .envs(variables.iter().map(|(key, value)| (key, value)))
-            .status()?;
-        ensure!(status.success(), "the template command failed: {status}");
-        Ok(())
+            .status()
+            .map_err(Error::Start)?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(Error::Failed(status))
+        }
     }
 }
 
-fn copy_all(source: &Path, target: &Path, overwrite: bool) -> io::Result<()> {
+fn copy_all(source: &Path, target: &Path, overwrite: bool) -> Result<(), files::Error> {
     if source.is_dir() {
-        fs::create_dir_all(target)?;
-        for entry in fs::read_dir(source)? {
-            let entry = entry?;
+        files::create_dir(target)?;
+        for entry in files::entries(source)? {
             copy_all(&entry.path(), &target.join(entry.file_name()), overwrite)?;
         }
     } else if overwrite || !target.exists() {
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(source, target)?;
+        files::create_parent(target)?;
+        files::copy(source, target)?;
     } else {
         eprintln!("skip: {} already exists", target.display());
     }
     Ok(())
+}
+
+fn parse<T: DeserializeOwned>(path: &Path, json: &[u8]) -> Result<T, Error> {
+    serde_json::from_slice(json).map_err(|source| Error::Parse {
+        path: path.to_owned(),
+        source,
+    })
 }
 
 /// Finds the project and the task for the current directory.
@@ -378,13 +423,10 @@ fn copy_all(source: &Path, target: &Path, overwrite: bool) -> io::Result<()> {
 /// # Errors
 ///
 /// Fails if the current directory is not in the directory of a task.
-pub fn current_task() -> Result<(PathBuf, Project, Task)> {
-    let dir = env::current_dir()?;
+pub fn current_task() -> Result<(PathBuf, Project, Task), Error> {
+    let dir = env::current_dir().map_err(Error::CurrentDir)?;
     let (root, project) = Project::find(&dir)?;
-    let task = project
-        .task_at(&root, &dir)
-        .context("this isn't the directory of a task")?
-        .clone();
+    let task = project.task_at(&root, &dir).ok_or(Error::NotTask)?.clone();
     Ok((root, project, task))
 }
 

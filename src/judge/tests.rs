@@ -58,13 +58,13 @@ fn partial_downloads_are_discarded() {
     let root = tempfile::tempdir().unwrap();
     let dir = cache_dir(root.path(), "https://example.com");
     let failed = fill(&dir, |dir| {
-        fs::write(dir.join("stale"), "")?;
-        bail!("interrupted")
+        files::write(&dir.join("stale"), "")?;
+        Err(Error::NoCases)
     });
-    assert!(failed.is_err());
+    assert!(matches!(failed, Err(Error::NoCases)));
     assert!(!dir.exists());
 
-    fill(&dir, |dir| Ok(fs::write(dir.join("a"), "")?)).unwrap();
+    fill(&dir, |dir| Ok(files::write(&dir.join("a"), "")?)).unwrap();
     assert!(dir.join("a").exists());
     assert!(!dir.join("stale").exists());
 

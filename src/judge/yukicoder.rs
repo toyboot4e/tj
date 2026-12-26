@@ -1,21 +1,41 @@
 use std::{
     collections::BTreeMap,
-    io::{Cursor, Read},
+    io::{self, Cursor, Read},
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use scraper::Html;
 use serde::Deserialize;
-use url::Url;
-use zip::ZipArchive;
+use thiserror::Error;
+use zip::{ZipArchive, result::ZipError};
 
-use super::atcoder::{previous_element, selector, text};
+use super::{
+    InvalidSelector,
+    atcoder::{previous_element, selector, text},
+};
 use crate::{
-    case::{Case, pair_samples},
-    http::Client,
+    case::{self, Case, pair_samples},
+    http::{self, Client, parse_url},
 };
 
 const ORIGIN: &str = "https://yukicoder.me";
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("yukicoder needs an API key: run `tj login yukicoder` or set $YUKICODER_TOKEN")]
+    NoKey,
+    #[error("yukicoder returned {status}: {message}")]
+    Refused { status: u16, message: String },
+    #[error("invalid ZIP file")]
+    InvalidZip(#[from] ZipError),
+    #[error("failed to extract the ZIP file")]
+    Extract(#[from] io::Error),
+    #[error(transparent)]
+    Http(#[from] http::Error),
+    #[error(transparent)]
+    Selector(#[from] InvalidSelector),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+}
 
 /// A problem on [yukicoder](https://yukicoder.me).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,15 +81,14 @@ impl Problem {
         }
     }
 
-    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>> {
+    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>, Error> {
         parse_samples(&client.get_text(&self.url())?)
     }
 
-    pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>> {
-        ensure!(
-            client.session().yukicoder.is_some(),
-            "yukicoder needs an API key: run `tj login yukicoder` or set $YUKICODER_TOKEN"
-        );
+    pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>, Error> {
+        if client.session().yukicoder.is_none() {
+            return Err(Error::NoKey);
+        }
         parse_zip(&client.get(&format!("{}/testcase.zip", self.url()))?)
     }
 
@@ -78,14 +97,15 @@ impl Problem {
     /// # Errors
     ///
     /// Fails if yukicoder cannot be reached or refuses the submission, such as without an API key.
-    pub fn submit(&self, client: &Client, language: &str, code: &[u8]) -> Result<String> {
+    pub fn submit(&self, client: &Client, language: &str, code: &[u8]) -> Result<String, Error> {
         let info: Info = client.get_json(&format!("{ORIGIN}/api/v1/{}", self.path()))?;
         let url = format!("{ORIGIN}/api/v1/problems/{}/submit", info.problem_id);
         let (content_type, body) = multipart(&[("lang", language.as_bytes()), ("source", code)]);
-        let response = client.post(&Url::parse(&url)?, &content_type, &body)?;
+        let response = client.post(&parse_url(&url)?, &content_type, &body)?;
         let message = String::from_utf8_lossy(&response.body).into_owned();
         if response.status != 200 {
-            bail!("yukicoder returned {}: {message}", response.status);
+            let status = response.status;
+            return Err(Error::Refused { status, message });
         }
         Ok(message)
     }
@@ -96,7 +116,7 @@ impl Problem {
 /// # Errors
 ///
 /// Fails if yukicoder cannot be reached.
-pub fn languages(client: &Client) -> Result<Vec<Language>> {
+pub fn languages(client: &Client) -> Result<Vec<Language>, http::Error> {
     client.get_json(&format!("{ORIGIN}/api/v1/languages"))
 }
 
@@ -105,12 +125,12 @@ pub fn languages(client: &Client) -> Result<Vec<Language>> {
 /// # Errors
 ///
 /// Fails if yukicoder cannot be reached.
-pub fn is_logged_in(client: &Client) -> Result<bool> {
-    let url = Url::parse(&format!("{ORIGIN}/api/v1/authUser"))?;
+pub fn is_logged_in(client: &Client) -> Result<bool, http::Error> {
+    let url = parse_url(&format!("{ORIGIN}/api/v1/authUser"))?;
     Ok(client.session().yukicoder.is_some() && client.get_once(&url)?.status == 200)
 }
 
-fn parse_samples(html: &str) -> Result<Vec<Case>> {
+fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {
     let html = Html::parse_document(html);
     let blocks = html
         .select(&selector(".sample pre")?)
@@ -119,12 +139,12 @@ fn parse_samples(html: &str) -> Result<Vec<Case>> {
             Some((text(title), text(pre)))
         })
         .collect::<Vec<_>>();
-    pair_samples(blocks)
+    Ok(pair_samples(blocks)?)
 }
 
 /// Reads `test_in/NAME` and `test_out/NAME`. Archives may contain unrelated files as well.
-fn parse_zip(data: &[u8]) -> Result<Vec<Case>> {
-    let mut archive = ZipArchive::new(Cursor::new(data)).context("invalid ZIP file")?;
+fn parse_zip(data: &[u8]) -> Result<Vec<Case>, Error> {
+    let mut archive = ZipArchive::new(Cursor::new(data))?;
     let mut inputs = BTreeMap::new();
     let mut outputs = BTreeMap::new();
     for i in 0..archive.len() {

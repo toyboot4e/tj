@@ -3,7 +3,7 @@ use super::*;
 const BODY: &str = r#"{"name": "../A", "url": "https://codeforces.com/a",
     "tests": [{"input": "1\n", "output": "2\n"}], "batch": {"id": "x", "size": 2}}"#;
 
-fn request(method: &str, headers: &str, length: usize) -> Result<Problem> {
+fn request(method: &str, headers: &str, length: usize) -> Result<Problem, RequestError> {
     let request = format!("{method} / HTTP/1.1\r\n{headers}content-length: {length}\r\n\r\n{BODY}");
     read_problem(request.as_bytes())
 }

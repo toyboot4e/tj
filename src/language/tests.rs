@@ -1,6 +1,6 @@
 use super::*;
 
-fn expand_template(template: &str) -> Result<Vec<String>> {
+fn expand_template(template: &str) -> Result<Vec<String>, Error> {
     expand(
         template,
         Path::new("a b.test.sh"),
@@ -44,7 +44,7 @@ fn ignore_by_compiler() {
     assert!(ignored("clang++", "IGNORE"));
 }
 
-fn detect(config: &str, path: &str) -> Result<Language> {
+fn detect(config: &str, path: &str) -> Result<Language, Error> {
     Language::detect(&toml::from_str(config).unwrap(), Path::new(path))
 }
 

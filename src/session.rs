@@ -1,9 +1,27 @@
-use std::{fs, io::Write as _, path::Path};
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
-use crate::paths;
+use crate::{
+    files,
+    paths::{self, UnknownHome},
+};
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    UnknownHome(#[from] UnknownHome),
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error("failed to parse {}", path.display())]
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error("failed to encode the session")]
+    Encode(#[source] serde_json::Error),
+}
 
 /// Credentials for the judges.
 #[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,7 +38,7 @@ impl Session {
     /// # Errors
     ///
     /// Fails if the session file cannot be read or is malformed.
-    pub fn load() -> Result<Self> {
+    pub fn load() -> Result<Self, Error> {
         let mut session = Self::load_saved()?;
         if let Some(token) = std::env::var("YUKICODER_TOKEN")
             .ok()
@@ -36,7 +54,7 @@ impl Session {
     /// # Errors
     ///
     /// Fails if the session file cannot be read or is malformed.
-    pub fn load_saved() -> Result<Self> {
+    pub fn load_saved() -> Result<Self, Error> {
         Self::read(&paths::resolve(paths::SESSION)?)
     }
 
@@ -45,27 +63,25 @@ impl Session {
     /// # Errors
     ///
     /// Fails if the file cannot be written.
-    pub fn save(&self) -> Result<()> {
+    pub fn save(&self) -> Result<(), Error> {
         self.write(&paths::resolve(paths::SESSION)?)
     }
 
-    fn read(path: &Path) -> Result<Self> {
+    fn read(path: &Path) -> Result<Self, Error> {
         if !path.exists() {
             return Ok(Self::default());
         }
-        serde_json::from_slice(&fs::read(path)?)
-            .with_context(|| format!("failed to parse {}", path.display()))
+        serde_json::from_slice(&files::read(path)?).map_err(|source| Error::Parse {
+            path: path.to_owned(),
+            source,
+        })
     }
 
-    fn write(&self, path: &Path) -> Result<()> {
-        let dir = path.parent().context("the session file has no directory")?;
-        fs::create_dir_all(dir)?;
-        // Temporary files are readable only by the owner on Unix. On Windows, the home directory is.
-        let mut file = tempfile::NamedTempFile::new_in(dir)?;
-        serde_json::to_writer_pretty(&mut file, self)?;
-        file.write_all(b"\n")?;
-        file.persist(path)?;
-        Ok(())
+    fn write(&self, path: &Path) -> Result<(), Error> {
+        let mut json = serde_json::to_vec_pretty(self).map_err(Error::Encode)?;
+        json.push(b'\n');
+        // This makes the file readable only by the owner on Unix. On Windows, the home directory is.
+        Ok(files::write_atomically(path, &json)?)
     }
 }
 

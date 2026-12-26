@@ -1,18 +1,19 @@
 use std::{
     collections::BTreeSet,
-    env, fs,
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, ValueEnum};
 use serde::Deserialize;
 
+use super::{Error, current_dir};
 use crate::{
     case::{DEFAULT_FORMAT, Format},
+    error::Chain,
+    files,
     http::Client,
     judge::{ContestId, Kind, Problem, atcoder, codeforces},
-    paths,
+    paths::{self, UnknownHome},
     project::{self, Directory, Project, Task, Template, format_name},
 };
 
@@ -42,13 +43,15 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub(super) fn load() -> Result<Self> {
+    pub(super) fn load() -> Result<Self, Error> {
         let path = paths::resolve(paths::SETTINGS)?;
         if !path.exists() {
             return Ok(Self::default());
         }
-        toml::from_str(&fs::read_to_string(&path)?)
-            .with_context(|| format!("failed to parse {}", path.display()))
+        toml::from_str(&files::read_to_string(&path)?).map_err(|e| Error::Settings {
+            path,
+            source: e.into(),
+        })
     }
 }
 
@@ -112,7 +115,7 @@ pub(super) struct Add {
 }
 
 impl New {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let settings = Settings::load()?;
         let template = self.options.template(&settings)?;
         let (contest, tasks) = ContestId::parse(&self.contest)?.fetch(client)?;
@@ -121,13 +124,11 @@ impl New {
             .contest_dirname_format
             .as_ref()
             .unwrap_or(&settings.contest_dirname_format);
-        let root = env::current_dir()?.join(format_name(format, &contest, None)?);
-        ensure!(
-            self.options.force || !root.exists(),
-            "{} already exists",
-            root.display()
-        );
-        fs::create_dir_all(&root)?;
+        let root = current_dir()?.join(format_name(format, &contest, None)?);
+        if !self.options.force && root.exists() {
+            return Err(Error::Exists(root));
+        }
+        files::create_dir(&root)?;
         let mut project = Project {
             contest,
             tasks: tasks.into_iter().map(Into::into).collect(),
@@ -143,23 +144,23 @@ impl New {
 }
 
 impl Add {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let settings = Settings::load()?;
         let template = self.options.template(&settings)?;
-        let (root, mut project) = Project::find(&env::current_dir()?)?;
+        let (root, mut project) = Project::find(&current_dir()?)?;
         self.options
             .add(client, &settings, template.as_ref(), &root, &mut project)
     }
 }
 
 impl TaskOptions {
-    fn template(&self, settings: &Settings) -> Result<Option<Template>> {
+    fn template(&self, settings: &Settings) -> Result<Option<Template>, Error> {
         let name = self
             .template
             .as_ref()
             .or(settings.template.as_ref())
             .filter(|name| !self.no_template && !name.is_empty());
-        name.map(|name| Template::load(&templates_dir()?, name))
+        name.map(|name| Ok(Template::load(&templates_dir()?, name)?))
             .transpose()
     }
 
@@ -170,7 +171,7 @@ impl TaskOptions {
         template: Option<&Template>,
         root: &Path,
         project: &mut Project,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         let choice = self.choice.unwrap_or(settings.task_choice);
         for index in choose(&project.tasks, choice, self.force)? {
             let directory = self.create(client, settings, template, root, project, index)?;
@@ -196,7 +197,7 @@ impl TaskOptions {
         root: &Path,
         project: &Project,
         index: usize,
-    ) -> Result<Directory> {
+    ) -> Result<Directory, Error> {
         let task = &project.tasks[index];
         let format = |format: &str| format_name(format, &project.contest, Some((index, task)));
         let path = format(
@@ -205,12 +206,10 @@ impl TaskOptions {
                 .unwrap_or(&settings.task_dirname_format),
         )?;
         let dir = root.join(&path);
-        ensure!(
-            self.force || !dir.exists(),
-            "{} already exists",
-            dir.display()
-        );
-        fs::create_dir_all(&dir)?;
+        if !self.force && dir.exists() {
+            return Err(Error::Exists(dir));
+        }
+        files::create_dir(&dir)?;
         eprintln!("created {}", dir.display());
 
         let test_dir = template
@@ -229,7 +228,7 @@ impl TaskOptions {
             );
             // Some tasks, such as interactive ones, have no samples.
             if let Err(e) = result {
-                eprintln!("warning: {}: {e:#}", task.id);
+                eprintln!("warning: {}: {}", task.id, Chain(&e));
             }
         }
         if let Some(template) = template {
@@ -246,7 +245,7 @@ impl TaskOptions {
     }
 }
 
-fn choose(tasks: &[Task], choice: Choice, force: bool) -> Result<Vec<usize>> {
+fn choose(tasks: &[Task], choice: Choice, force: bool) -> Result<Vec<usize>, Error> {
     let rest = || (0..tasks.len()).filter(|&i| tasks[i].directory.is_none());
     Ok(match choice {
         Choice::None => vec![],
@@ -270,7 +269,7 @@ fn choose(tasks: &[Task], choice: Choice, force: bool) -> Result<Vec<usize>> {
                 .with_prompt("Tasks to add (space to select)")
                 .items(&labels)
                 .interact()
-                .context("failed to ask; choose tasks with --choice")?
+                .map_err(Error::ChooseTasks)?
                 .into_iter()
                 .collect();
             chosen.into_iter().map(|i| candidates[i]).collect()
@@ -285,10 +284,10 @@ pub(super) struct ShowContest {
 }
 
 impl ShowContest {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let contest = match self.contest {
             Some(id) => ContestId::parse(&id)?.info(client)?,
-            None => Project::find(&env::current_dir()?)?.1.contest,
+            None => Project::find(&current_dir()?)?.1.contest,
         };
         println!("{}\t{}\t{}", contest.id, contest.title, contest.url);
         Ok(())
@@ -304,7 +303,7 @@ pub(super) struct ShowTask {
 }
 
 impl ShowTask {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let task = match (self.contest, self.task) {
             (Some(contest), Some(id)) => {
                 let tasks = ContestId::parse(&contest)?.fetch(client)?.1;
@@ -324,7 +323,7 @@ pub(super) struct ShowTasks {
 }
 
 impl ShowTasks {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let tasks = match self.contest {
             Some(id) => ContestId::parse(&id)?
                 .fetch(client)?
@@ -332,7 +331,7 @@ impl ShowTasks {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
-            None => Project::find(&env::current_dir()?)?.1.tasks,
+            None => Project::find(&current_dir()?)?.1.tasks,
         };
         tasks.iter().for_each(show_task);
         Ok(())
@@ -350,16 +349,16 @@ pub(super) struct ShowUrl {
 }
 
 impl ShowUrl {
-    pub(super) fn run(self) -> Result<()> {
+    pub(super) fn run(self) -> Result<(), Error> {
         let contest = ContestId::parse(&self.contest)?;
         let url = match (contest, self.task) {
             (contest, None) => contest.url(),
             (ContestId::AtCoder(contest), Some(task)) => {
-                ensure!(atcoder::is_id(&task), "invalid task ID");
+                check_task(&task)?;
                 atcoder::Problem { contest, task }.url()
             }
             (ContestId::Codeforces(contest), Some(index)) => {
-                ensure!(atcoder::is_id(&index), "invalid problem index");
+                check_task(&index)?;
                 codeforces::Problem { contest, index }.url()
             }
         };
@@ -377,7 +376,7 @@ pub(super) struct ShowFormat {
 }
 
 impl ShowFormat {
-    pub(super) fn run(self, client: &Client) -> Result<()> {
+    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
         let id = ContestId::parse(&self.contest)?;
         let (contest, task) = match self.task {
             Some(task) => {
@@ -392,27 +391,38 @@ impl ShowFormat {
     }
 }
 
-fn find_task(tasks: Vec<atcoder::Task>, contest: &str, id: &str) -> Result<(usize, Task)> {
+fn check_task(id: &str) -> Result<(), Error> {
+    if atcoder::is_id(id) {
+        Ok(())
+    } else {
+        Err(Error::InvalidTask(id.to_owned()))
+    }
+}
+
+fn find_task(tasks: Vec<atcoder::Task>, contest: &str, id: &str) -> Result<(usize, Task), Error> {
     match tasks
         .into_iter()
         .enumerate()
         .find(|(_, t)| t.id == id || t.label == id)
     {
         Some((index, task)) => Ok((index, task.into())),
-        None => bail!("task {id} not found in {contest}"),
+        None => Err(Error::TaskNotFound {
+            id: id.to_owned(),
+            contest: contest.to_owned(),
+        }),
     }
 }
 
-fn templates_dir() -> Result<PathBuf> {
+fn templates_dir() -> Result<PathBuf, UnknownHome> {
     paths::resolve(paths::TEMPLATES)
 }
 
-pub(super) fn show_config_dir() -> Result<()> {
+pub(super) fn show_config_dir() -> Result<(), UnknownHome> {
     println!("{}", paths::config_dir()?.display());
     Ok(())
 }
 
-pub(super) fn show_templates() -> Result<()> {
+pub(super) fn show_templates() -> Result<(), Error> {
     for name in Template::list(&templates_dir()?)? {
         println!("{name}");
     }

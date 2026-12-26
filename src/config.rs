@@ -1,9 +1,23 @@
-use std::{collections::BTreeMap, fs, io, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
-use anyhow::{Context, Result};
 use serde::Deserialize;
+use thiserror::Error;
 
-use crate::paths;
+use crate::{files, paths};
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error("failed to parse {}", path.display())]
+    Parse {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+}
 
 #[derive(Debug, Default, Deserialize)]
 pub struct Config {
@@ -35,15 +49,14 @@ impl Config {
     /// # Errors
     ///
     /// Fails if the file cannot be read or is malformed.
-    pub fn load(explicit: Option<&Path>) -> Result<Self> {
+    pub fn load(explicit: Option<&Path>) -> Result<Self, Error> {
         let path = explicit.unwrap_or_else(|| Path::new(paths::VERIFY_CONFIG));
-        let text = match fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(e) if explicit.is_none() && e.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self::default());
-            }
-            Err(e) => return Err(e).with_context(|| format!("failed to read {}", path.display())),
-        };
-        toml::from_str(&text).with_context(|| format!("failed to parse {}", path.display()))
+        if explicit.is_none() && matches!(path.try_exists(), Ok(false)) {
+            return Ok(Self::default());
+        }
+        toml::from_str(&files::read_to_string(path)?).map_err(|e| Error::Parse {
+            path: path.to_owned(),
+            source: e.into(),
+        })
     }
 }

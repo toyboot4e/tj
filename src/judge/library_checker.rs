@@ -1,27 +1,60 @@
 use std::{
     collections::BTreeMap,
     env,
-    fmt::Write as _,
-    fs::{self, File},
     path::{Path, PathBuf},
     process::Stdio,
     sync::OnceLock,
 };
 
-use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use thiserror::Error;
 
 use super::Kind;
 use crate::{
-    case::{Case, Format},
+    case::{self, Case, Format},
     compare::crlf_to_lf,
+    files,
     language::STACK_OPTIONS,
-    parallel, paths, process,
+    parallel,
+    paths::{self, UnknownHome},
+    process,
     runner::CHECKER,
 };
 
 const REPOSITORY: &str = "https://github.com/yosupo06/library-checker-problems";
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("problem {0} not found")]
+    NotFound(String),
+    #[error("failed to parse {}", path.display())]
+    Info {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+    #[error("failed to parse {}", path.display())]
+    Hashes {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error("unknown type of generator: {0}")]
+    UnknownGenerator(String),
+    #[error("unsupported type of parameter: {0}")]
+    UnsupportedParameter(String),
+    #[error("no hash for {0}")]
+    NoHash(String),
+    #[error("generated {0} differs from the official one")]
+    HashMismatch(String),
+    #[error(transparent)]
+    UnknownHome(#[from] UnknownHome),
+    #[error(transparent)]
+    Case(#[from] case::Error),
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error(transparent)]
+    Process(#[from] process::Error),
+}
 
 /// A problem on [Library Checker](https://judge.yosupo.jp).
 ///
@@ -73,7 +106,7 @@ impl Problem {
         format!("https://judge.yosupo.jp/problem/{}", self.id)
     }
 
-    pub(super) fn generate(&self, kind: Kind, dir: &Path, format: &Format) -> Result<()> {
+    pub(super) fn generate(&self, kind: Kind, dir: &Path, format: &Format) -> Result<(), Error> {
         let repository = update_repository()?;
         let problem = find(repository, &self.id)?;
         generate(repository, &problem, kind, dir, format)
@@ -81,7 +114,7 @@ impl Problem {
 }
 
 /// Clones or updates the repository, once per run.
-fn update_repository() -> Result<&'static Path> {
+fn update_repository() -> Result<&'static Path, Error> {
     static UPDATED: OnceLock<PathBuf> = OnceLock::new();
     if let Some(path) = UPDATED.get() {
         return Ok(path);
@@ -91,9 +124,7 @@ fn update_repository() -> Result<&'static Path> {
     if path.exists() {
         process::run(&["git", "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned))?;
     } else {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
+        files::create_parent(&path)?;
         process::run(
             &["git", "clone", "--quiet", "--depth=1", REPOSITORY, &target].map(str::to_owned),
         )?;
@@ -101,13 +132,12 @@ fn update_repository() -> Result<&'static Path> {
     Ok(UPDATED.get_or_init(|| path))
 }
 
-fn find(repository: &Path, id: &str) -> Result<PathBuf> {
-    fs::read_dir(repository)
-        .with_context(|| format!("failed to read {}", repository.display()))?
-        .filter_map(Result::ok)
+fn find(repository: &Path, id: &str) -> Result<PathBuf, Error> {
+    files::entries(repository)?
+        .iter()
         .map(|category| category.path().join(id))
         .find(|dir| dir.join("info.toml").is_file())
-        .with_context(|| format!("problem {id} not found"))
+        .ok_or_else(|| Error::NotFound(id.to_owned()))
 }
 
 fn generate(
@@ -116,16 +146,20 @@ fn generate(
     kind: Kind,
     dir: &Path,
     format: &Format,
-) -> Result<()> {
-    let info: Info = toml::from_str(&fs::read_to_string(problem.join("info.toml"))?)?;
-    fs::write(problem.join("params.h"), params_header(&info.params)?)?;
+) -> Result<(), Error> {
+    let path = problem.join("info.toml");
+    let info: Info = toml::from_str(&files::read_to_string(&path)?).map_err(|e| Error::Info {
+        path,
+        source: e.into(),
+    })?;
+    files::write(&problem.join("params.h"), params_header(&info.params)?)?;
 
     let tests: Vec<_> = info
         .tests
         .iter()
         .filter(|test| kind == Kind::System || test.name == "example.in")
         .collect();
-    let build = tempfile::tempdir()?;
+    let build = files::temporary_dir()?;
     let common = repository.join("common");
     let checker = info.checker.as_deref().unwrap_or("checker.cpp");
     let mut programs = vec![
@@ -148,26 +182,29 @@ fn generate(
         compile(source, target, &common)
     })
     .into_iter()
-    .collect::<Result<()>>()?;
+    .collect::<Result<(), _>>()?;
 
     let sources = sources(&tests, problem, build.path())?;
-    let hashes: BTreeMap<String, String> =
-        serde_json::from_slice(&fs::read(problem.join("hash.json"))?)?;
+    let path = problem.join("hash.json");
+    let hashes: BTreeMap<String, String> = serde_json::from_slice(&files::read(&path)?)
+        .map_err(|source| Error::Hashes { path, source })?;
     eprintln!("generate: {} cases", sources.len());
     let solution = build.path().join("correct");
     parallel::map(&sources, parallel::default_jobs(), |source| {
         let case = source.generate(&solution)?;
         verify_hash(&hashes, &format!("{}.in", case.name), &case.input)?;
         verify_hash(&hashes, &format!("{}.out", case.name), &case.output)?;
-        format.write(dir, &case)
+        Ok::<_, Error>(format.write(dir, &case)?)
     })
     .into_iter()
-    .collect::<Result<()>>()?;
-    fs::copy(build.path().join(CHECKER), dir.join(CHECKER))?;
-    Ok(())
+    .collect::<Result<(), _>>()?;
+    Ok(files::copy(
+        &build.path().join(CHECKER),
+        &dir.join(CHECKER),
+    )?)
 }
 
-fn sources(tests: &[&Test], problem: &Path, build: &Path) -> Result<Vec<Source>> {
+fn sources(tests: &[&Test], problem: &Path, build: &Path) -> Result<Vec<Source>, Error> {
     let mut sources = vec![];
     for test in tests {
         for i in 0..test.number {
@@ -179,7 +216,7 @@ fn sources(tests: &[&Test], problem: &Path, build: &Path) -> Result<Vec<Source>>
                     path: build.join(format!("gen-{stem}")),
                     seed: i,
                 },
-                _ => bail!("unknown type of generator: {}", test.name),
+                _ => return Err(Error::UnknownGenerator(test.name.clone())),
             };
             sources.push(Source { name, generator });
         }
@@ -188,21 +225,20 @@ fn sources(tests: &[&Test], problem: &Path, build: &Path) -> Result<Vec<Source>>
 }
 
 impl Source {
-    fn generate(&self, solution: &Path) -> Result<Case> {
+    fn generate(&self, solution: &Path) -> Result<Case, Error> {
         let input = match &self.generator {
-            Generator::File(path) => {
-                fs::read(path).with_context(|| format!("failed to read {}", path.display()))?
-            }
-            Generator::Program { path, seed } => run(
+            Generator::File(path) => files::read(path)?,
+            Generator::Program { path, seed } => process::capture(
                 &[path.display().to_string(), seed.to_string()],
                 Stdio::null(),
+                None,
             )?,
         };
-        let mut file = tempfile::NamedTempFile::new()?;
-        std::io::Write::write_all(&mut file, &input)?;
-        let output = run(
+        let file = files::temporary(&input)?;
+        let output = process::capture(
             &[solution.display().to_string()],
-            File::open(file.path())?.into(),
+            files::open(file.path())?.into(),
+            None,
         )?;
         Ok(Case {
             name: self.name.clone(),
@@ -213,18 +249,7 @@ impl Source {
     }
 }
 
-fn run(argv: &[String], stdin: Stdio) -> Result<Vec<u8>> {
-    let execution = process::execute(argv, stdin, None)?;
-    ensure!(
-        execution.succeeded(),
-        "{} failed: {}",
-        process::join(argv)?,
-        execution.status
-    );
-    Ok(execution.stdout)
-}
-
-fn compile(source: &Path, target: &Path, common: &Path) -> Result<()> {
+fn compile(source: &Path, target: &Path, common: &Path) -> Result<(), process::Error> {
     let cxx = env::var("CXX").unwrap_or_else(|_| "g++".to_owned());
     let mut argv = process::split(&cxx)?;
     argv.extend(["-O2", "-std=c++17", "-w"].map(str::to_owned));
@@ -241,29 +266,28 @@ fn compile(source: &Path, target: &Path, common: &Path) -> Result<()> {
 
 /// Compares a file with its hash in the repository, to detect generators that depend on the
 /// environment.
-fn verify_hash(hashes: &BTreeMap<String, String>, file: &str, content: &[u8]) -> Result<()> {
+fn verify_hash(hashes: &BTreeMap<String, String>, file: &str, content: &[u8]) -> Result<(), Error> {
     let expected = hashes
         .get(file)
-        .with_context(|| format!("no hash for {file}"))?;
+        .ok_or_else(|| Error::NoHash(file.to_owned()))?;
     let actual = format!("{:x}", Sha256::digest(content));
-    ensure!(
-        *expected == actual,
-        "generated {file} differs from the official one"
-    );
-    Ok(())
+    if *expected == actual {
+        Ok(())
+    } else {
+        Err(Error::HashMismatch(file.to_owned()))
+    }
 }
 
-fn params_header(params: &BTreeMap<String, toml::Value>) -> Result<String> {
-    let mut header = String::new();
-    for (key, value) in params {
-        match value {
-            toml::Value::Integer(value) => writeln!(header, "#define {key} (long long){value}")?,
-            toml::Value::Float(value) => writeln!(header, "#define {key} {value:?}")?,
-            toml::Value::String(value) => writeln!(header, "#define {key} \"{value}\"")?,
-            _ => bail!("unsupported type of parameter: {key}"),
-        }
-    }
-    Ok(header)
+fn params_header(params: &BTreeMap<String, toml::Value>) -> Result<String, Error> {
+    params
+        .iter()
+        .map(|(key, value)| match value {
+            toml::Value::Integer(value) => Ok(format!("#define {key} (long long){value}\n")),
+            toml::Value::Float(value) => Ok(format!("#define {key} {value:?}\n")),
+            toml::Value::String(value) => Ok(format!("#define {key} \"{value}\"\n")),
+            _ => Err(Error::UnsupportedParameter(key.clone())),
+        })
+        .collect()
 }
 
 #[cfg(test)]

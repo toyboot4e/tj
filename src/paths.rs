@@ -4,7 +4,7 @@
 
 use std::{env, path::PathBuf};
 
-use anyhow::{Context, Result};
+use thiserror::Error;
 
 /// Settings for contests and submission
 pub const SETTINGS: &str = "~/.config/tj/config.toml";
@@ -39,12 +39,17 @@ const XDG_BASES: [(&str, &str); 3] = [
     ("~/.cache/", "XDG_CACHE_HOME"),
 ];
 
+/// The home directory is not known, so `~` has no meaning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("the home directory is unknown")]
+pub struct UnknownHome;
+
 /// Returns the directory of the settings and the templates.
 ///
 /// # Errors
 ///
 /// Fails if the home directory is unknown.
-pub fn config_dir() -> Result<PathBuf> {
+pub fn config_dir() -> Result<PathBuf, UnknownHome> {
     resolve(CONFIG_DIR)
 }
 
@@ -55,7 +60,7 @@ pub fn config_dir() -> Result<PathBuf> {
 /// # Errors
 ///
 /// Fails if the home directory is unknown.
-pub fn resolve(path: &str) -> Result<PathBuf> {
+pub fn resolve(path: &str) -> Result<PathBuf, UnknownHome> {
     for (base, variable) in XDG_BASES {
         if let Some(rest) = path.strip_prefix(base)
             && let Some(dir) = env::var_os(variable).map(PathBuf::from)
@@ -65,9 +70,7 @@ pub fn resolve(path: &str) -> Result<PathBuf> {
         }
     }
     match path.strip_prefix("~/") {
-        Some(rest) => Ok(env::home_dir()
-            .context("the home directory is unknown")?
-            .join(rest)),
+        Some(rest) => Ok(env::home_dir().ok_or(UnknownHome)?.join(rest)),
         None => Ok(path.into()),
     }
 }

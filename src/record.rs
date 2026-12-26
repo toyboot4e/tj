@@ -6,9 +6,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use thiserror::Error;
+
+use crate::files;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    File(#[from] files::Error),
+    #[error("failed to encode the record")]
+    Encode(#[from] serde_json::Error),
+}
 
 /// What a file was verified with.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,7 +35,10 @@ impl Record {
     /// # Errors
     ///
     /// Fails if a file cannot be read.
-    pub fn new(settings: String, files: impl IntoIterator<Item = PathBuf>) -> Result<Self> {
+    pub fn new(
+        settings: String,
+        files: impl IntoIterator<Item = PathBuf>,
+    ) -> Result<Self, files::Error> {
         let mut record = Self {
             settings,
             files: BTreeMap::new(),
@@ -39,12 +52,10 @@ impl Record {
     /// # Errors
     ///
     /// Fails if a file cannot be read.
-    pub fn add(&mut self, files: impl IntoIterator<Item = PathBuf>) -> Result<()> {
+    pub fn add(&mut self, files: impl IntoIterator<Item = PathBuf>) -> Result<(), files::Error> {
         for path in files {
             if let Entry::Vacant(entry) = self.files.entry(path) {
-                let path = entry.key();
-                let hash =
-                    hash(path).with_context(|| format!("failed to read {}", path.display()))?;
+                let hash = hash(entry.key())?;
                 entry.insert(hash);
             }
         }
@@ -86,12 +97,9 @@ impl Records {
     /// # Errors
     ///
     /// Fails if the record cannot be written.
-    pub fn save(&self, path: &Path, record: &Record) -> Result<()> {
-        fs::create_dir_all(&self.dir)?;
-        let mut file = tempfile::NamedTempFile::new_in(&self.dir)?;
-        serde_json::to_writer(&mut file, record)?;
-        file.persist(self.location(path))?;
-        Ok(())
+    pub fn save(&self, path: &Path, record: &Record) -> Result<(), Error> {
+        let json = serde_json::to_vec(record)?;
+        Ok(files::write_atomically(&self.location(path), &json)?)
     }
 
     /// Forgets that a file passed, if it did.
@@ -99,9 +107,10 @@ impl Records {
     /// # Errors
     ///
     /// Fails if the record exists but cannot be deleted.
-    pub fn remove(&self, path: &Path) -> Result<()> {
-        match fs::remove_file(self.location(path)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+    pub fn remove(&self, path: &Path) -> Result<(), files::Error> {
+        let path = self.location(path);
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(files::Error::delete(&path)(e)),
             _ => Ok(()),
         }
     }
@@ -118,8 +127,8 @@ impl Records {
     }
 }
 
-fn hash(path: &Path) -> io::Result<String> {
-    Ok(format!("{:x}", Sha256::digest(fs::read(path)?)))
+fn hash(path: &Path) -> Result<String, files::Error> {
+    Ok(format!("{:x}", Sha256::digest(files::read(path)?)))
 }
 
 #[cfg(test)]
