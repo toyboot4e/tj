@@ -77,58 +77,28 @@ Implemented but not tested against the real thing:
 - `listen` with the real extension
 - Downloading system test cases of yukicoder, which needs an API key
 - Anything that needs a login, such as running contests of AtCoder and `watch` there
-
 - Windows, apart from the tests under Wine
 
 Written for Linux, macOS and Windows, but used only on macOS.
 
-### Windows
-
-`tj` runs natively, and C++ needs `g++` or `clang++` from [MinGW-w64](https://www.mingw-w64.org/). The differences are:
-
-- `tj test` runs `./a.exe` by default, as that is what `g++` creates.
-- `\` separates paths in commands instead of escaping characters. Quotes work as on other systems.
-- `cmd` in `template.json` runs in `cmd.exe`, so write `%TASK_ID%` instead of `$TASK_ID`.
-- The stack is 256 MB for C++ programs that `tj verify` builds with the default flags. For others, pass `-Wl,--stack=0x10000000` to `g++`, or set the linker option for Rust in `.cargo/config.toml`.
-
 ## Solving problems
 
+### AtCoder
+
 ```sh
-tj login                      # paste a session cookie, for running contests
+tj login                      # for running contests and `tj watch`
 tj new abc300                 # create a directory with samples for each task
 cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
-tj submit main.cpp
+tj submit main.cpp            # copy the code and open the submission page
 tj watch                      # wait for the verdict
 ```
 
-AtCoder accepts logins and submissions only from browsers. `submit` copies the code to the clipboard and opens the page to paste it. After pasting, `watch` waits for the verdict on your latest submission to the contest. Outside of its directory, use `tj watch -c abc300`.
+AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
 
-For yukicoder, Aizu Online Judge and Library Checker, download samples by URL:
+### Codeforces
 
-```sh
-tj download https://yukicoder.me/problems/no/9000
-```
-
-To find a case that breaks a solution:
-
-```sh
-tj generate-input 'python3 gen.py {seed}' -c ./naive --hack ./a.out
-```
-
-`contest.acc.json` and templates are compatible with `acc`. `tj config-dir` shows where to put `templates/<name>/template.json` and `config.toml`:
-
-```toml
-template = "cpp"
-task_choice = "all"                   # inquire, all, none, rest or next
-contest_dirname_format = "{ContestID}"
-task_dirname_format = "{tasklabel}"
-test_dirname_format = "tests"
-```
-
-### Codeforces and other judges
-
-Codeforces shows problems only to browsers, so `tj listen` receives the samples from [Competitive Companion](https://github.com/jmerle/competitive-companion), a browser extension that supports many other judges too.
+Codeforces shows problems only to browsers. Install [Competitive Companion](https://github.com/jmerle/competitive-companion), a browser extension that sends samples to `tj listen`:
 
 ```sh
 tj new 1900                   # create a directory for each problem
@@ -136,12 +106,46 @@ cd 1900
 tj listen                     # then click the extension on the contest page
 cd a
 g++ -O2 main.cpp && tj test
-tj submit main.cpp            # paste the code in the browser
+tj submit main.cpp            # copy the code and open the submission page
+tj watch <handle>             # wait for the verdict
 ```
 
-`listen` stops when all the problems have arrived. Outside of a contest directory, it saves samples to `<problem name>/test`. Use it that way for gyms, as `new` does not support them.
+Set `codeforces_handle` in `config.toml` to omit the handle. `submit` then waits for the verdict too.
 
-With `codeforces_handle = "<your handle>"` in `config.toml`, `submit` waits for the verdict. `tj watch [handle]` shows the verdict on the latest submission. In the directory of an AtCoder contest, it needs the handle.
+### Other judges
+
+Download samples of yukicoder, Aizu Online Judge and Library Checker by URL:
+
+```sh
+tj download https://yukicoder.me/problems/no/9000
+```
+
+For other judges and Codeforces gyms, run `tj listen` outside of a contest directory. It saves samples to `<problem name>/test`.
+
+To use system test cases of yukicoder or submit there, save an API key with `tj login yukicoder` or set `$YUKICODER_TOKEN`.
+
+### Finding a failing case
+
+Generate random inputs until your solution and a naive one disagree:
+
+```sh
+tj generate-input 'python3 gen.py {seed}' -c ./naive --hack ./a.out
+```
+
+### Settings
+
+Put `config.toml` in the directory that `tj config-dir` shows. Every setting is optional:
+
+```toml
+template = "cpp"
+task_choice = "all"                   # inquire, all, none, rest or next
+contest_dirname_format = "{ContestID}"
+task_dirname_format = "{tasklabel}"
+test_dirname_format = "tests"
+codeforces_handle = "<your handle>"
+```
+
+Templates go to `templates/<name>/template.json` in the same directory. Templates and `contest.acc.json` are compatible with `acc`.
 
 ## Verifying a library
 
@@ -158,25 +162,17 @@ tj verify a.test.cpp          # chosen files
 tj verify -j 4                # up to 4 programs at the same time
 ```
 
-Files that passed are skipped until they, their dependencies, the compiler options or `--tle` change. `--force` tests them anyway. The compiler tells the dependencies of C++ files. For other languages, every file of the same language counts as a dependency, unless `list_dependencies` is configured. Data files and new versions of compilers may go unnoticed.
+AtCoder problems are tested only with samples.
 
-Documents are not generated. Test cases and records of what passed are in `.verify-helper/cache`, so keep that directory between runs on CI. AtCoder problems are tested only with samples.
+### Skipping unchanged files
 
-### Speed
+Files that passed are skipped until they, their dependencies, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers, as `tj` may not notice that.
 
-Verifying seven files of [maspypy/library](https://github.com/maspypy/library) (130 test cases, already downloaded):
+Dependencies are exact for C++. For other languages, every file of the same language counts, unless you configure `list_dependencies`.
 
-| | `oj-verify` | `tj verify` |
-|---|---|---|
-| `-j 1` | 18.1 s | 14.8 s |
-| `-j 4` | 12.8 s | 4.9 s |
-| Nothing changed | 0.3 s | under 0.1 s |
+On CI, keep `.verify-helper/cache` between runs. It has the test cases and the records of what passed.
 
-Medians of three runs on an Apple silicon Mac with 10 cores. The programs were built for x86-64 and ran under Rosetta, and the library was patched slightly to build there, so expect other numbers elsewhere.
-
-- `-j` runs files in parallel, not only the test cases of one file.
-- Everything runs in one process. `oj-verify` starts `oj` for every file, and the test case generator of Library Checker too, even if the cases are cached.
-- To find unchanged files, `tj` compares hashes of their content. `oj-verify` runs the compiler to list the dependencies again.
+### Attributes
 
 | Attribute                          | Meaning                                                             |
 |------------------------------------|---------------------------------------------------------------------|
@@ -188,11 +184,16 @@ Medians of three runs on an Apple silicon Mac with 10 cores. The programs were b
 | `IGNORE`                           | Skip the file                                                       |
 | `IGNORE_IF_GCC`, `IGNORE_IF_CLANG` | Skip the file for that compiler                                     |
 
-`competitive-verifier:` works as well as `verification-helper:`. C++ files without any such comment can use `#define PROBLEM "<url>"` and so on instead.
+Write them after `verification-helper:` or `competitive-verifier:`. C++ files without such comments can use `#define PROBLEM "<url>"` and so on.
 
-yukicoder needs an API key: run `tj login yukicoder` or set `$YUKICODER_TOKEN`.
+### Languages
 
-C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. Rust files must be binaries or examples of a Cargo package. The package of a Java class must match its directory, except in `.test.java` files, which run on their own. `.verify-helper/config.toml` changes how to run them and adds languages:
+C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box, with two rules:
+
+- Rust files must be binaries or examples of a Cargo package.
+- The package of a Java class must match its directory, except in `.test.java` files.
+
+Change how to run them or add languages in `.verify-helper/config.toml`:
 
 ```toml
 # The default is every one of g++ and clang++ in $PATH.
@@ -217,9 +218,30 @@ list_dependencies = "./list-dependencies.sh {path}"  # optional, prints a path p
 
 Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
+### Speed
+
+Verifying seven files of [maspypy/library](https://github.com/maspypy/library), with 130 test cases already downloaded:
+
+| | `oj-verify` | `tj verify` |
+|---|---|---|
+| `-j 1` | 18.1 s | 14.8 s |
+| `-j 4` | 12.8 s | 4.9 s |
+| Nothing changed | 0.3 s | under 0.1 s |
+
+Medians of three runs on an Apple silicon Mac with 10 cores, on a slightly patched library built for x86-64 and run under Rosetta.
+
+## Windows
+
+C++ needs `g++` or `clang++` from [MinGW-w64](https://www.mingw-w64.org/). The differences from other systems are:
+
+- `tj test` runs `./a.exe` by default.
+- `\` separates paths in commands instead of escaping characters.
+- `cmd` in `template.json` runs in `cmd.exe`, so write `%TASK_ID%` instead of `$TASK_ID`.
+- `tj verify` gives C++ programs a 256 MB stack with the default flags. With your own flags, pass `-Wl,--stack=0x10000000` to `g++`. For Rust, set the linker option in `.cargo/config.toml`.
+
 ## Files
 
-`$XDG_CONFIG_HOME` defaults to `~/.config`, `$XDG_DATA_HOME` to `~/.local/share` and `$XDG_CACHE_HOME` to `~/.cache`, where `~` is the home directory. The defaults also replace relative paths. Other paths are relative to the directory where `tj` runs, unless the table says otherwise.
+The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_DATA_HOME` and `~/.cache` for `$XDG_CACHE_HOME`.
 
 <!-- `> awk -F '"' 'BEGIN { print "| Path | Content |\n|---|---|" } /^\/\/\/ / { doc = substr($0, 5) } /^pub const / { printf "| \140%s\140 | %s |\n", $2, doc }' src/paths.rs` -->
 
@@ -260,9 +282,7 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->
 
-## Status
-
-Not included:
+## Not included
 
 - Bundling (`oj-bundle`)
 - Generating documents (`oj-verify docs`)
@@ -271,7 +291,14 @@ Not included:
 
 ## Development
 
-`nix develop` provides the tools. With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once to load them whenever you enter the directory. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, `just test-system` needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard, and `just mutants` looks for untested code.
+```sh
+nix develop       # enter a shell with the tools, or use direnv
+just setup        # install the Git hooks, once
+just              # lint and test
+just test-live    # run the tests that access the judges
+just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard
+just mutants      # look for untested code
+```
 
 On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just check` come from Nix, so run them in WSL.
 
