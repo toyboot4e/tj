@@ -1,0 +1,30 @@
+default: check test
+
+# Run every linter and formatter check
+check:
+    hk check --all
+
+# Apply formatters and lint fixes
+fix:
+    hk fix --all
+
+# Run unit, integration and doc tests
+test: test-unit test-doc
+
+test-unit:
+    cargo test --all-targets
+
+# `--all-targets` leaves doctests out
+test-doc:
+    cargo test --doc
+
+# Build the Nix package and run its checks
+nix:
+    nix flake check
+
+# Install the Git hooks
+setup:
+    hk install
+
+run *args:
+    cargo run -- run {{ args }}
