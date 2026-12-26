@@ -37,7 +37,21 @@ fn groups_by_day_and_week() {
 │ week total       │  1 │                         │
 └──────────────────┴────┴─────────────────────────┘
 ";
-    assert_eq!(table(&solved(&submissions)), expected);
+    let solved = solved(&submissions);
+    assert_eq!(table(&solved, false), expected);
+
+    let linked = table(&solved, true);
+    assert_eq!(console::strip_ansi_codes(&linked), expected);
+    // The contest of the submission counts, not the one in the ID of the problem.
+    let link =
+        "\x1b]8;;https://atcoder.jp/contests/abc100/tasks/arc099_a\x1b\\abc100A\x1b]8;;\x1b\\";
+    assert!(linked.contains(link), "{linked:?}");
+}
+
+#[test]
+fn malformed_ids_have_no_links() {
+    let submissions = [submission(0, "abc300", "abc300_a\x07", "AC")];
+    assert!(!table(&solved(&submissions), true).contains("]8;"));
 }
 
 #[test]

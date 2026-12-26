@@ -1,9 +1,10 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use clap::Args;
+use console::{Alignment, measure_text_width, pad_str};
 
 use super::Error;
 use crate::{
@@ -12,7 +13,7 @@ use crate::{
         self,
         atcoder::{self, PastSubmission},
     },
-    paths,
+    paths, style,
 };
 
 const DAY: i64 = 24 * 60 * 60;
@@ -30,8 +31,9 @@ pub(super) struct History {
     days: u16,
 }
 
-/// The problems solved on each day, which is counted from the Unix epoch in Japan.
-type Solved = BTreeMap<i64, BTreeSet<String>>;
+/// The labels and the URLs of the problems solved on each day, which is counted from the Unix epoch
+/// in Japan.
+type Solved = BTreeMap<i64, BTreeMap<String, Option<String>>>;
 
 impl History {
     pub(super) fn run(self, client: &Client, now: SystemTime) -> Result<(), Error> {
@@ -52,7 +54,7 @@ impl History {
                 self.days
             );
         } else {
-            print!("{}", table(&solved));
+            print!("{}", table(&solved, console::colors_enabled()));
         }
         Ok(())
     }
@@ -68,7 +70,7 @@ fn solved(submissions: &[PastSubmission]) -> Solved {
         solved
             .entry(day(submission.epoch_second))
             .or_default()
-            .insert(label(submission));
+            .insert(label(submission), url(submission));
     }
     solved
 }
@@ -81,13 +83,30 @@ fn label(submission: &PastSubmission) -> String {
     format!("{}{}", submission.contest_id, task.to_uppercase())
 }
 
-/// Draws a table with the total of each week, which starts on Sunday.
-fn table(solved: &Solved) -> String {
+/// Returns the URL of the problem, unless an ID is malformed, as they come from another service.
+fn url(submission: &PastSubmission) -> Option<String> {
+    let PastSubmission {
+        contest_id,
+        problem_id,
+        ..
+    } = submission;
+    (atcoder::is_id(contest_id) && atcoder::is_id(problem_id))
+        .then(|| format!("{}/tasks/{problem_id}", atcoder::contest_url(contest_id)))
+}
+
+/// Draws a table with the total of each week, which starts on Sunday. The problems can be links.
+fn table(solved: &Solved, has_links: bool) -> String {
     let mut weeks = BTreeMap::<i64, Vec<[String; 3]>>::new();
     let mut totals = BTreeMap::<i64, usize>::new();
     for (&day, problems) in solved {
         let week = (day - weekday(day)).div_euclid(7);
-        let names: Vec<_> = problems.iter().map(String::as_str).collect();
+        let names: Vec<_> = problems
+            .iter()
+            .map(|(label, url)| match url {
+                Some(url) if has_links => style::link(url, label),
+                _ => label.clone(),
+            })
+            .collect();
         weeks.entry(week).or_default().push([
             date(day),
             problems.len().to_string(),
@@ -106,7 +125,10 @@ fn table(solved: &Solved) -> String {
     }
 
     let width = |column: usize| {
-        let cells = sections.iter().flatten().map(|row| row[column].len());
+        let cells = sections
+            .iter()
+            .flatten()
+            .map(|row| measure_text_width(&row[column]));
         cells.max().unwrap_or_default()
     };
     let widths = [width(0), width(1), width(2)];
@@ -119,7 +141,8 @@ fn table(solved: &Solved) -> String {
         .map(|rows| {
             let lines = rows.iter().map(|[date, count, problems]| {
                 let [a, b, c] = widths;
-                format!("│ {date:a$} │ {count:>b$} │ {problems:c$} │\n")
+                let problems = pad_str(problems, c, Alignment::Left, None);
+                format!("│ {date:a$} │ {count:>b$} │ {problems} │\n")
             });
             lines.collect()
         })

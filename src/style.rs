@@ -22,3 +22,9 @@ pub fn green(text: &str) -> String {
 pub fn bold(text: &str) -> String {
     paint("1", text)
 }
+
+/// Makes a link for terminals. Those that don't support links show only the text.
+#[must_use]
+pub fn link(url: &str, text: &str) -> String {
+    format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\")
+}
