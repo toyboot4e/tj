@@ -184,10 +184,13 @@ impl Verifier<'_> {
     /// Returns `false` if the file is ignored in every environment.
     fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool> {
         let language = Language::detect(self.config, path)?;
+        // Hash files before reading and building them, in case someone edits them in the meantime.
+        let record = Record::new(self.settings(&language), [path.to_owned()])?;
         let targets = self.slots.run(|| language.targets(path, self.basedir))?;
         self.records.remove(path)?;
-        // Hash files before building them, in case someone edits them in the meantime.
-        let record = self.slots.run(|| self.record(&language, &targets, path));
+        let record = self
+            .slots
+            .run(|| self.add_dependencies(record, &targets, path));
         for target in &targets {
             self.verify_target(target, path, log)?;
         }
@@ -203,12 +206,16 @@ impl Verifier<'_> {
         Ok(true)
     }
 
-    fn record(&self, language: &Language, targets: &[Target<'_>], path: &Path) -> Result<Record> {
-        let mut files = vec![path.to_owned()];
+    fn add_dependencies(
+        &self,
+        mut record: Record,
+        targets: &[Target<'_>],
+        path: &Path,
+    ) -> Result<Record> {
         for target in targets {
-            files.extend(target.dependencies(path, self.basedir)?);
+            record.add(target.dependencies(path, self.basedir)?)?;
         }
-        Record::new(self.settings(language), files)
+        Ok(record)
     }
 
     /// Returns the directory of a problem. Only one thread downloads at a time.

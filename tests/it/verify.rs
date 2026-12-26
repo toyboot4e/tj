@@ -225,6 +225,20 @@ fn skips_unchanged_files() {
     expect(&["a.test.steps"], "1 verified");
 }
 
+#[test]
+fn edits_while_verifying_are_not_skipped() {
+    let project = project(&[
+        ("a.test.steps", &solution(2)),
+        ("edited", &solution(2).replace(URL, "https://example.com")),
+    ]);
+    // This edits the file after its attributes are read.
+    let config = format!("{CONFIG}list_dependencies = 'stub copy edited {{path}}'\n");
+    project.write(".verify-helper/config.toml", &config);
+    project.succeed(&["verify"]);
+    let stderr = project.fail(&["verify"]);
+    assert!(stderr.contains("unsupported URL"), "{stderr}");
+}
+
 /// Uses every default compiler with the default options, which make the stack large.
 #[test]
 fn deep_recursion() {

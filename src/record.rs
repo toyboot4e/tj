@@ -1,7 +1,7 @@
 //! Remembers which files passed, to skip them while nothing they depend on changes.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, btree_map::Entry},
     fs, io,
     path::{Path, PathBuf},
 };
@@ -26,14 +26,29 @@ impl Record {
     ///
     /// Fails if a file cannot be read.
     pub fn new(settings: String, files: impl IntoIterator<Item = PathBuf>) -> Result<Self> {
-        let files = files.into_iter().map(|path| {
-            let hash = hash(&path).with_context(|| format!("failed to read {}", path.display()))?;
-            Ok((path, hash))
-        });
-        Ok(Self {
+        let mut record = Self {
             settings,
-            files: files.collect::<Result<_>>()?,
-        })
+            files: BTreeMap::new(),
+        };
+        record.add(files)?;
+        Ok(record)
+    }
+
+    /// Hashes the current content of more files, keeping the hashes of those already added.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be read.
+    pub fn add(&mut self, files: impl IntoIterator<Item = PathBuf>) -> Result<()> {
+        for path in files {
+            if let Entry::Vacant(entry) = self.files.entry(path) {
+                let path = entry.key();
+                let hash =
+                    hash(path).with_context(|| format!("failed to read {}", path.display()))?;
+                entry.insert(hash);
+            }
+        }
+        Ok(())
     }
 
     fn is_current(&self, settings: &str) -> bool {
