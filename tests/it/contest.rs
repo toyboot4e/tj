@@ -49,3 +49,31 @@ fn rejects_malformed_credentials() {
     assert!(stderr.contains("nothing is given"), "{stderr}");
     assert!(!project.path("home/.local").exists());
 }
+
+#[test]
+fn logs_out_of_each_service() {
+    let project = Project::new(&[]);
+    let path = project.path("home/.local/share/toy-verify/session.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, r#"{"atcoder": "a", "yukicoder": "y"}"#).unwrap();
+    let read = || std::fs::read_to_string(&path).unwrap();
+    project.succeed(&["logout", "atcoder"]);
+    assert!(read().contains(r#""atcoder": null"#) && read().contains(r#""yukicoder": "y""#));
+    project.succeed(&["logout"]);
+    assert!(read().contains(r#""yukicoder": null"#));
+}
+
+#[test]
+fn config_dir_follows_absolute_xdg_paths() {
+    let project = Project::new(&[]);
+    let config_dir = |value: &str| {
+        let output = project
+            .command_in(&project.work(), &["config-dir"])
+            .env("XDG_CONFIG_HOME", value)
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert_eq!(config_dir("/xdg"), "/xdg/toy-verify\n");
+    assert!(config_dir("relative").ends_with("home/.config/toy-verify\n"));
+}

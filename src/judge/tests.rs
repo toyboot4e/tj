@@ -71,3 +71,17 @@ fn partial_downloads_are_discarded() {
     fill(&dir, |_| Ok(())).unwrap();
     assert!(!dir.join("a").exists());
 }
+
+#[test]
+fn problems_need_cases() {
+    let dir = tempfile::tempdir().unwrap();
+    let format = Format::new(DEFAULT_FORMAT).unwrap();
+    assert!(write_cases(dir.path(), &format, &[]).is_err());
+    let case = Case {
+        name: "a".into(),
+        input: b"1".into(),
+        output: b"2".into(),
+    };
+    write_cases(dir.path(), &format, &[case]).unwrap();
+    assert_eq!(fs::read(dir.path().join("a.out")).unwrap(), b"2");
+}

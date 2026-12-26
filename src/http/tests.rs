@@ -1,3 +1,9 @@
+use std::{
+    io::{BufRead as _, BufReader, Write as _},
+    net::TcpListener,
+    thread,
+};
+
 use super::*;
 
 #[test]
@@ -33,4 +39,38 @@ fn validates_credentials() {
     for value in ["", "a b", "a\nb", "a;b", "あ"] {
         assert!(validate_credential(value).is_err(), "{value:?}");
     }
+}
+
+/// Serves one response for each connection, and returns the base URL.
+fn serve(responses: Vec<&'static str>) -> String {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        for response in responses {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            while reader.read_line(&mut line).unwrap() > 2 {
+                line.clear();
+            }
+            write!(stream, "HTTP/1.1 {response}").unwrap();
+        }
+    });
+    format!("http://127.0.0.1:{port}/a/b")
+}
+
+const REDIRECT: &str = "302 Found\r\nLocation: c\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+const OK: &str = "200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n42";
+const NOT_FOUND: &str = "404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+#[test]
+fn follows_redirects() {
+    let client = Client::new(Session::default());
+    assert_eq!(client.get_text(&serve(vec![REDIRECT, OK])).unwrap(), "42");
+    assert_eq!(client.get_json::<u32>(&serve(vec![OK])).unwrap(), 42);
+
+    let error = client.get(&serve(vec![REDIRECT, NOT_FOUND])).unwrap_err();
+    assert!(error.to_string().ends_with("/a/c returned 404"), "{error}");
+    let error = client.get(&serve(vec![REDIRECT; 6])).unwrap_err();
+    assert!(error.to_string().contains("too many redirects"), "{error}");
 }

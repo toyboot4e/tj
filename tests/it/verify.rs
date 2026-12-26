@@ -113,3 +113,35 @@ fn unsupported_problem() {
     let stderr = project.fail(&["verify"]);
     assert!(stderr.contains("unsupported URL"), "{stderr}");
 }
+
+#[test]
+fn finds_files_outside_of_build_products() {
+    let project = project(&[
+        ("crate/Cargo.toml", ""),
+        ("crate/target/a.test.sh", "exit 1\n"),
+        ("crate/ok.test.sh", &solution(2)),
+        ("target/ok.test.sh", &solution(2)),
+    ]);
+    let output = project.run(&["verify", "-j", "2"]);
+    let stderr = crate::project::stderr(&output);
+    assert!(output.status.success(), "{stderr}");
+    assert!(stderr.contains("2 verified, 0 failed"), "{stderr}");
+}
+
+#[test]
+fn memory_limit() {
+    let source = solution(2).replace("read", "# verification-helper: MLE 0\nread");
+    let project = project(&[("a.test.sh", &source)]);
+    let stderr = project.fail(&["verify"]);
+    assert!(stderr.contains("MLE"), "{stderr}");
+}
+
+#[test]
+fn config_file_is_optional_unless_given() {
+    let project = Project::new(&[]);
+    project.succeed(&["verify"]);
+    let stderr = project.fail(&["verify", "--config-file", "none.toml"]);
+    assert!(stderr.contains("failed to read none.toml"), "{stderr}");
+    project.write("broken.toml", "[");
+    project.fail(&["verify", "--config-file", "broken.toml"]);
+}

@@ -49,3 +49,25 @@ fn interaction() {
     assert!(!verdict.success());
     assert!(interact(&sh("read -r x"), &["/no/such/program".into()]).is_err());
 }
+
+#[test]
+fn finds_programs() {
+    let path = which("sh").unwrap();
+    assert!(path.is_absolute() && path.ends_with("sh"));
+    assert_eq!(which("no-such-program"), None);
+
+    let dir = tempfile::tempdir().unwrap();
+    assert!(!is_executable(dir.path()));
+    let file = dir.path().join("a");
+    std::fs::write(&file, "").unwrap();
+    assert!(!is_executable(&file));
+}
+
+#[test]
+fn quotes_arguments() {
+    let argv = ["a b", "c", "'"].map(str::to_owned);
+    let joined = join(&argv).unwrap();
+    assert_eq!(split(&joined).unwrap(), argv);
+    assert!(split("a 'b").is_err());
+    assert!(split(" ").is_err());
+}

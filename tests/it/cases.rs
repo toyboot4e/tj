@@ -33,6 +33,15 @@ fn tests_solutions() {
 }
 
 #[test]
+fn falls_back_to_tests_directory() {
+    let project = Project::new(&[("tests/a.in", "1\n"), ("tests/a.out", "1\n")]);
+    project.succeed(&["test", "-c", "cat"]);
+    project.write("test/a.in", "1\n");
+    project.write("test/a.out", "2\n");
+    project.fail(&["test", "-c", "cat"]);
+}
+
+#[test]
 fn compares_loosely() {
     let project = project();
     project.write("spaces.sh", "read -r x\necho \" $((x * 2)) \"\n");
