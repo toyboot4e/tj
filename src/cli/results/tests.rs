@@ -233,3 +233,15 @@ fn tells_if_text_is_cut() {
         assert_eq!(has_note, is_cut, "{length}");
     }
 }
+
+#[test]
+fn drops_colors_of_solutions() {
+    let dir = tempfile::tempdir().unwrap();
+    let cases = cases(dir.path(), &[""]);
+    let runner = runner(stub("print \x1b[31mred\x1b[0m"));
+    let mut view = View::new(&runner, &cases);
+    finish(&mut view, 0);
+    view.wrap(0, 80);
+    let lines = &view.columns.lines;
+    assert!(lines.contains(&"red".to_owned()), "{lines:?}");
+}

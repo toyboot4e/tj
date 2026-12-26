@@ -294,6 +294,9 @@ fn describes_languages() {
     for name in ["C++\n", "\nHaskell\n", "\nOthers\n"] {
         assert!(all.contains(name), "{all}");
     }
+    let others = project.succeed(&["languages", "others"]);
+    assert!(others.contains("`[languages.<extension>]`"), "{others}");
+    assert!(others.contains("`execute` in the settings"), "{others}");
     let haskell = project.succeed(&["languages", "HS"]);
     assert!(haskell.starts_with("Haskell\n"), "{haskell}");
     assert!(haskell.contains("`runghc {path}`"), "{haskell}");
@@ -304,6 +307,12 @@ fn describes_languages() {
         two.starts_with("C++\n") && two.contains("\n\nRust\n"),
         "{two}"
     );
+    for (language, requirement) in [("java", "package"), ("rust", "Cargo package")] {
+        let shown = project.succeed(&["languages", language]);
+        let notes = shown.split_once("  Notes:\n").unwrap().1;
+        assert!(notes.contains(requirement), "{shown}");
+    }
+    assert!(!haskell.contains("Notes:"), "{haskell}");
     assert!(project.fail(&["languages", "x"]).contains("Haskell"));
 }
 

@@ -24,3 +24,8 @@ fn keeps_colors_of_wrapped_lines() {
     let link = style::link("https://example.com", "abc");
     assert_eq!(wrapped(&link, 2), ["\x1b[4mab\x1b[0m", "\x1b[4mc\x1b[0m"]);
 }
+
+#[test]
+fn drops_codes_that_move_the_cursor() {
+    assert_eq!(wrapped("a\x1b[2J\x1b[3Ab", 4), ["ab"]);
+}

@@ -53,6 +53,8 @@ fn highlights_words() {
     check("0.12 f(bar, 1)\n", "0.13 f(baz, 1)\n", ["12|bar", "13|baz"]);
     check("1 2\n", "1 2 \n", ["", " "]);
     check("1 2\n", "1 2\r\n", ["", "␍"]);
+    // Half of the line matches.
+    check("a;\n", "b;\n", ["a", "b"]);
     check("1 2 3\n", "4 5 6\n", ["", ""]);
 }
 
@@ -71,5 +73,9 @@ fn cuts_long_lines() {
     assert_eq!(
         render(texts[0], texts[1]),
         "- 0123456789\n+ 0123456789...\n"
+    );
+    assert_eq!(
+        render("aa bb cc dd ee\n", "aa xx cc dd ee\n"),
+        "- aa bb cc d...\n+ aa xx cc d...\n"
     );
 }
