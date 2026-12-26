@@ -18,6 +18,7 @@ use std::{
 use clap::CommandFactory as _;
 use regex::Regex;
 use rustix::{
+    io::{FdFlags, fcntl_setfd},
     pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt},
     termios::{LocalModes, OptionalActions, Winsize, tcdrain, tcgetattr, tcsetattr, tcsetwinsize},
 };
@@ -426,6 +427,8 @@ fn record_terminal(
     is_ready: impl Fn(&str) -> bool,
 ) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
+    // A child that holds this side would never see the terminal close, and outlive killed tests.
+    fcntl_setfd(&terminal, FdFlags::CLOEXEC).unwrap();
     grantpt(&terminal).unwrap();
     unlockpt(&terminal).unwrap();
     let path = ptsname(&terminal, vec![]).unwrap();
