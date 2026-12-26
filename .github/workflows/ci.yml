@@ -44,7 +44,13 @@ jobs:
       - if: runner.os == 'Windows'
         run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo install --locked just
+      # Clang on the Windows runner is older than what the headers of its Visual Studio accept.
       - run: just test
+        env:
+          CCC_OVERRIDE_OPTIONS: "#+-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+      # The macOS runner has no Go.
+      - if: runner.os == 'macOS'
+        run: brew install go
       - run: just test-system
       - run: cargo build --locked --release
       - uses: oven-sh/setup-bun@v2.2.0
