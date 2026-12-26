@@ -1,3 +1,4 @@
+# `--choice next` adds only the first task. Without it, tj asks which tasks to add
 $ tj new abc300 --choice next
 created /home/me/abc300
 created /home/me/abc300/a
@@ -5,6 +6,7 @@ $ cd abc300
 $ tj add --choice all
 created /home/me/abc300/b
 created /home/me/abc300/c
+# In a contest directory, commands know the contest
 $ tj contest
 abc300	AtCoder Beginner Contest 300	https://atcoder.jp/contests/abc300
 $ tj tasks
@@ -12,5 +14,6 @@ abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
 abc300_b	B	Same Map in the RPG World	https://atcoder.jp/contests/abc300/tasks/abc300_b
 abc300_c	C	Cross	https://atcoder.jp/contests/abc300/tasks/abc300_c
 $ cd a
+# In a task directory, they know the task too
 $ tj task
 abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a

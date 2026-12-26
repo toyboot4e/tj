@@ -1,8 +1,10 @@
+# Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
 [32mAC[0m sample-1 (0.179 s, 2 MB)
 [32mAC[0m sample-2 (0.179 s, 2 MB)
 [32mAC[0m sample-3 (0.179 s, 2 MB)
 [32m3/3 accepted[0m (max 0.179 s, 2 MB)
+# `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
 [32mAC[0m sample-1 (0.184 s, 2 MB)
 [31mRE[0m sample-2 (0.184 s, 2 MB)
@@ -22,6 +24,7 @@ exit status: 1
 [1mexpected:[0m
 4000000000
 [31m1/3 accepted[0m (max 0.184 s, 2 MB)
+# `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 [31m1/3 accepted[0m (max 0.006 s, 2 MB)
   [32mAC [0m sample-1 │ [31mRE[0m sample-2 (0.006 s, 2 MB)
@@ -39,6 +42,7 @@ $ tj test -i -c ./wrong
                │ 
                │ 
 j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
+# `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
 [31mWA[0m sample-3 (0.004 s, 2 MB)
 [1minput:[0m
@@ -50,6 +54,7 @@ $ tj test -c ./wrong --diff sample-3
 -4000000000
 +-294967296
 [31m0/1 accepted[0m (max 0.004 s, 2 MB)
+# What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
 [32mAC[0m sample-1 (0.028 s, 2 MB)
 [1mstderr:[0m
@@ -58,6 +63,7 @@ n = 3
 [1mstderr:[0m
 n = 0
 [32m2/2 accepted[0m (max 0.028 s, 2 MB)
+# `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
 [31mTLE[0m sample-1 (0.202 s, 2 MB)
 [1minput:[0m

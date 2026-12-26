@@ -346,7 +346,7 @@ just demo          # show the recordings in color, or `just demo test` for one
 just demo-update   # run the commands again and update `demo`
 ```
 
-To record another command, add a line such as `$ tj history --days 7` to a recording. The window has 80 columns, unless a line such as `# In a window with 60 columns` comes first. `tests/it/demo.rs` creates the files and pages that the commands see. This needs Unix.
+To record another command, add a line such as `$ tj history --days 7` to a recording. The window has 80 columns, unless a line such as `# In a window with 60 columns` comes first. Other lines that start with `# ` are comments, and stay as they are. `tests/it/demo.rs` creates the files and pages that the commands see. This needs Unix.
 
 ## License
 

@@ -1,6 +1,8 @@
 $ cd abc300/a
+# Opens the submission page of AtCoder, where you paste the code
 $ tj submit
 copied /home/me/abc300/a/main.cpp to the clipboard
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
+# Waits for the verdict on your latest submission
 $ tj watch
 A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)

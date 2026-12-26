@@ -97,7 +97,7 @@ fn shows_recordings() {
     assert_eq!(commands(&all), total);
 
     let chosen = project.succeed(&["demo", "history"]);
-    assert!(chosen.starts_with("$ tj history\n"), "{chosen}");
+    assert!(chosen.contains("\n$ tj history\n"), "{chosen}");
     assert!(all.contains(&chosen));
     assert_eq!(commands(&chosen), 1);
     project.fail(&["demo", "unknown"]);
@@ -158,9 +158,10 @@ fn record(name: &str, recording: &str) -> String {
     let mut text = String::new();
     let mut width = 80;
     for line in recording.lines() {
-        if let Some(columns) = window_width(line) {
+        if line.starts_with("# ") {
             writeln!(text, "{line}").unwrap();
-            width = columns;
+            width = window_width(line).unwrap_or(width);
+            continue;
         }
         let Some(command) = command(line) else {
             continue;

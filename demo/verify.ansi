@@ -1,3 +1,4 @@
+# Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
 $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-6rGlN9/a.out double.test.cpp
@@ -20,5 +21,6 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-ISb6bu/a.out do
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
+# Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
 0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged

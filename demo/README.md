@@ -5,6 +5,7 @@
 ## new
 
 ```console
+# `--choice next` adds only the first task. Without it, tj asks which tasks to add
 $ tj new abc300 --choice next
 created /home/me/abc300
 created /home/me/abc300/a
@@ -12,6 +13,7 @@ $ cd abc300
 $ tj add --choice all
 created /home/me/abc300/b
 created /home/me/abc300/c
+# In a contest directory, commands know the contest
 $ tj contest
 abc300	AtCoder Beginner Contest 300	https://atcoder.jp/contests/abc300
 $ tj tasks
@@ -19,6 +21,7 @@ abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
 abc300_b	B	Same Map in the RPG World	https://atcoder.jp/contests/abc300/tasks/abc300_b
 abc300_c	C	Cross	https://atcoder.jp/contests/abc300/tasks/abc300_c
 $ cd a
+# In a task directory, they know the task too
 $ tj task
 abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
 ```
@@ -35,11 +38,13 @@ error: test already has test cases
 ## test
 
 ```console
+# Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
 AC sample-1 (0.179 s, 2 MB)
 AC sample-2 (0.179 s, 2 MB)
 AC sample-3 (0.179 s, 2 MB)
 3/3 accepted (max 0.179 s, 2 MB)
+# `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
 AC sample-1 (0.184 s, 2 MB)
 RE sample-2 (0.184 s, 2 MB)
@@ -59,6 +64,7 @@ output:
 expected:
 4000000000
 1/3 accepted (max 0.184 s, 2 MB)
+# `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 1/3 accepted (max 0.006 s, 2 MB)
   AC  sample-1 │ RE sample-2 (0.006 s, 2 MB)
@@ -76,6 +82,7 @@ $ tj test -i -c ./wrong
                │ 
                │ 
 j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
+# `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
 WA sample-3 (0.004 s, 2 MB)
 input:
@@ -87,6 +94,7 @@ diff:
 -4000000000
 +-294967296
 0/1 accepted (max 0.004 s, 2 MB)
+# What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
 AC sample-1 (0.028 s, 2 MB)
 stderr:
@@ -95,6 +103,7 @@ AC sample-2 (0.028 s, 2 MB)
 stderr:
 n = 0
 2/2 accepted (max 0.028 s, 2 MB)
+# `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
 TLE sample-1 (0.202 s, 2 MB)
 input:
@@ -109,6 +118,7 @@ expected:
 ## test-reactive
 
 ```console
+# Connects ./a.out and the judge, whose exit status is the verdict
 $ tj test-reactive ./judge
 solution: exit status: 0
 judge: exit status: 0
@@ -117,6 +127,7 @@ judge: exit status: 0
 ## generate-input
 
 ```console
+# Looks for an input where ./a.out differs from the naive solution
 $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 saved hack-000
 $ tj test hack-000
@@ -128,9 +139,11 @@ output:
 expected:
 42
 0/1 accepted (max 0.003 s, 2 MB)
+# Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
 saved random-000
 saved random-001
+# Fills in the missing outputs
 $ tj generate-output -c ./naive
 saved test/random-000.out
 saved test/random-001.out
@@ -140,9 +153,11 @@ saved test/random-001.out
 
 ```console
 $ cd abc300/a
+# Opens the submission page of AtCoder, where you paste the code
 $ tj submit
 copied /home/me/abc300/a/main.cpp to the clipboard
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
+# Waits for the verdict on your latest submission
 $ tj watch
 A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 ```
@@ -151,6 +166,7 @@ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 
 ```console
 # In a window with 60 columns
+# Narrow windows show whether each task is solved, without the times
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                         
  rank user               points      time perf   A   B   C  
@@ -169,6 +185,7 @@ abc300: updated 0s ago, next in 60s
    12 mallory               600     36:36  754   o   o   o │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: fav
 # In a window with 120 columns
+# Wide windows show when each task was solved, and `+1` is a penalty
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                                                                                     
  rank user               points       time perf         A         B         C                                           
@@ -186,6 +203,7 @@ abc300: updated 0s ago, next in 60s
    11 me                    600    33:33+1  806     11:11   22:22+1     33:33 │
    12 mallory               600      36:36  754     12:12     24:24     36:36 │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                             
+# Starts with only you and your favorites. `f` toggles between them and everyone
 $ tj standings --contest abc300 --favorites
 abc300: updated 0s ago, next in 60s                                                                                     
  rank user               points       time perf         A         B         C                                           
@@ -208,6 +226,7 @@ abc300: updated 0s ago, next in 60s
 ## history
 
 ```console
+# Covers the last 28 days, or as many as `--days` tells
 $ tj history
 ┌──────────────────┬────┬─────────────────────────────────────────┐
 │ Date             │ AC │ Problems                                │
@@ -232,9 +251,11 @@ $ tj history
 ## session
 
 ```console
+# Checks whether the saved credentials work
 $ tj session
 atcoder: logged in
 yukicoder: not logged in
+# Has config.toml and the templates
 $ tj config-dir
 /home/me/.config/tj
 $ tj templates
@@ -242,6 +263,7 @@ cpp
 rust
 $ tj url abc300 abc300_a
 https://atcoder.jp/contests/abc300/tasks/abc300_a
+# Such formats name the directories of contests and tasks
 $ tj format '{ContestID}-{tasklabel}' abc300 A
 abc300-a
 ```
@@ -249,6 +271,7 @@ abc300-a
 ## verify
 
 ```console
+# Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
 $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-6rGlN9/a.out double.test.cpp
@@ -271,6 +294,7 @@ expected:
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
+# Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
 0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged
 ```

@@ -1,3 +1,4 @@
+# Connects ./a.out and the judge, whose exit status is the verdict
 $ tj test-reactive ./judge
 solution: exit status: 0
 judge: exit status: 0

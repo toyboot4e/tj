@@ -1,7 +1,8 @@
 //! Recordings of real runs of `tj`, for `tj demo`.
 //!
 //! `tests/it/demo.rs` runs the commands of [`command`] again, and fails if the output differs.
-//! To change a recording, edit these commands and run `just demo-update`.
+//! To change a recording, edit these commands or the comments, which are the lines that start with
+//! `# `, and run `just demo-update`.
 
 /// The recordings with their names, in the order to show them.
 pub const RECORDINGS: [(&str, &str); 10] = [
