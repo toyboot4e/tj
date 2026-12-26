@@ -2,4 +2,5 @@
 
 pub mod attributes;
 pub mod config;
+pub mod language;
 pub mod process;
