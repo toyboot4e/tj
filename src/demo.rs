@@ -52,6 +52,14 @@ pub fn window_width(line: &str) -> Option<u16> {
 }
 
 /// Makes the commands and the comments of a recording stand out from their output.
+///
+/// ```
+/// use tj::demo::highlight;
+/// assert_eq!(
+///     highlight("$ # Doubles\n$ tj test\n$ sh\n"),
+///     "\x1b[1;36m$ # Doubles\x1b[0m\n\x1b[1;36m$ tj test\x1b[0m\n$ sh\n"
+/// );
+/// ```
 #[must_use]
 pub fn highlight(recording: &str) -> String {
     let lines = recording.split_inclusive('\n').map(|line| {

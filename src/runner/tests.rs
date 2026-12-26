@@ -193,6 +193,7 @@ fn shortens_around_the_mismatch() {
     let line = "a".repeat(300) + "b" + &"c".repeat(300);
     let column = |column| shorten(&line, Some(Mismatch { line: 0, column }));
     assert_eq!(column(199), format!("{}...\n", "a".repeat(200)));
+    assert_eq!(column(200), format!("...{}...\n", "a".repeat(200)));
     let expected = format!("...{}b{}...\n", "a".repeat(100), "c".repeat(99));
     assert_eq!(column(300), expected);
 }
@@ -209,7 +210,8 @@ fn shows_helpful_diffs() {
     };
     let found = diff(exact, "1\r\n2\r\n4\r\n", "1\n2\n3\n").unwrap();
     assert!(found.ends_with(" 1\n 2\n-3\n+4\n"), "{found}");
-    assert_eq!(diff(exact, "1\n4\n", "1\n2\n3\n"), None);
+    assert_eq!(diff(exact, "1\n2\n", "1\n2\n3\n"), None);
+    assert_eq!(diff(exact, "1\n2\n3\n", "1\n2\n"), None);
     assert_eq!(diff(exact, "1\n5\n6\n", "1\n2\n3\n"), None);
     let long = "x".repeat(LINE_LENGTH);
     let texts = [format!("1\n2\n{long}y\n"), format!("1\n2\n{long}z\n")];
