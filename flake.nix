@@ -6,10 +6,17 @@
     extra-trusted-public-keys = [ "tj.cachix.org-1:WOs8N8itsIfFxyuLB2cseHM0UqM0D2HtKDDpVgH0onY=" ];
   };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    crane.url = "github:ipetkov/crane";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      crane,
+    }:
     let
       inherit (nixpkgs) lib;
       forAllSystems =
@@ -17,21 +24,14 @@
     in
     {
       packages = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix { };
+        default = pkgs.callPackage ./nix/package.nix { craneLib = crane.mkLib pkgs; };
         # This is not in the dev shell, as the toolchain takes over 1 GB.
         clippy-windows = pkgs.callPackage ./nix/clippy-windows.nix { };
       });
 
       checks = forAllSystems (pkgs: {
         inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) default;
-        # Release builds are slow, and optimize all the crates again for the tests.
-        tests =
-          (self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { doCheck = true; })
-          .overrideAttrs
-            {
-              cargoBuildType = "debug";
-              cargoCheckType = "debug";
-            };
+        tests = self.packages.${pkgs.stdenv.hostPlatform.system}.default.tests.cargo;
       });
 
       devShells = forAllSystems (
