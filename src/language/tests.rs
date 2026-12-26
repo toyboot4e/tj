@@ -83,6 +83,12 @@ fn settings_tell_languages_apart() {
     };
     assert!(cpp("-O1").contains("-O1"));
     assert_ne!(cpp("-O1"), cpp("-O2"));
+    let nim = |flag: &str| {
+        let config = format!("[[languages.nim.environments]]\nNIMFLAGS = ['{flag}']");
+        settings(&config, "a.test.nim")
+    };
+    assert!(nim("-d:x").contains("-d:x"));
+    assert_ne!(nim("-d:x"), nim("-d:y"));
     assert_ne!(settings("", "a.test.py"), settings("", "a.test.rb"));
     assert_ne!(settings("", "a.test.rs"), settings("", "a_test.java"));
 }
@@ -154,6 +160,38 @@ fn nim_environments() {
     assert!(compile[0].contains(&"-d:x y".to_owned()));
     assert_eq!(compile[1][..3], ["nim", "cpp", "-p:."]);
     assert!(compile[1].contains(&"-d:release".to_owned()));
+    // What runs is what the compiler creates.
+    for (compile, execute) in &found {
+        assert_eq!(execute.len(), 1);
+        assert!(compile.contains(&format!("-o:{}", execute[0])));
+    }
+}
+
+#[test]
+fn nim_without_environments() {
+    let (compile, execute) = commands("", "a_test.nim").remove(0);
+    assert_eq!(compile[..2], ["nim", "cpp"]);
+    assert_eq!(execute.len(), 1);
+    assert!(compile.contains(&format!("-o:{}", execute[0])));
+}
+
+#[test]
+fn environments_have_names_if_there_can_be_several() {
+    let nim = "[[languages.nim.environments]]\ncompile_to = 'c'\n[[languages.nim.environments]]\n";
+    let cpp = "[[languages.cpp.environments]]\nCXX = '/bin/g++'\nCXXFLAGS = []\n";
+    let dir = tempfile::tempdir().unwrap();
+    for (config, name, expected) in [
+        (nim, "a.test.nim", &[Some("c"), Some("cpp")][..]),
+        (cpp, "a.test.cpp", &[Some("g++")]),
+        ("", "a.test.py", &[None]),
+    ] {
+        let path = dir.path().join(name);
+        fs::write(&path, "// verification-helper: STANDALONE\n").unwrap();
+        let language = detect(config, name).unwrap();
+        let targets = language.targets(&path, dir.path()).unwrap();
+        let found: Vec<_> = targets.iter().map(Target::environment).collect();
+        assert_eq!(found, expected, "{name}");
+    }
 }
 
 #[test]

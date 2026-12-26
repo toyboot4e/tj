@@ -81,6 +81,7 @@ fn cplusplus_macros() {
     let ignored = format!("#define IGNORE\n{source}#error ignored\n");
     let project = project(&[
         ("lib/double.hpp", "int twice(int x) { return x * 2; }\n"),
+        ("lib/other.hpp", ""),
         (
             "a.test.cpp",
             &source.replace("double.hpp", "lib/double.hpp"),
@@ -93,6 +94,10 @@ fn cplusplus_macros() {
         "[[languages.cpp.environments]]\nCXX = 'c++'\nCXXFLAGS = ['-std=c++17']\n",
     );
     project.succeed(&["verify", "a.test.cpp"]);
+    let output = project.run(&["verify", "a.test.cpp"]);
+    assert!(crate::project::stderr(&output).contains("1 unchanged"));
+    // The compiler tells that nothing includes this file.
+    project.write("lib/other.hpp", "changed");
     let output = project.run(&["verify", "a.test.cpp"]);
     assert!(crate::project::stderr(&output).contains("1 unchanged"));
     project.write("lib/double.hpp", "int twice(int x) { return x * 3; }\n");
@@ -227,6 +232,7 @@ fn skips_unchanged_files() {
     );
     expect(&["a.test.steps", "--force"], "1 verified, 0 failed");
     expect(&["a.test.steps", "--tle", "50"], "1 verified, 0 failed");
+    expect(&["a.test.steps"], "1 verified, 0 failed");
     // Any file of the language may be a dependency.
     project.write("library.steps", "");
     project.write("wrong.test.steps", &solution(2));
