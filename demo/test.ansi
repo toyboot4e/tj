@@ -1,14 +1,14 @@
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ [1;32mAC[0m sample-1 (0.032 s, 2 MB)
-✅ [1;32mAC[0m sample-2 (0.030 s, 2 MB)
-✅ [1;32mAC[0m sample-3 (0.032 s, 2 MB)
-[1;32m━━ AC 3/3 max 0.032 s, 2 MB (./a.out) ━━[0m
+✅ [1;32mAC[0m sample-1 (0.181 s, 2 MB)
+✅ [1;32mAC[0m sample-2 (0.181 s, 2 MB)
+✅ [1;32mAC[0m sample-3 (0.182 s, 2 MB)
+[1;32m━━ AC 3/3 max 0.182 s, 2 MB (./a.out) ━━[0m
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ [1;32mAC[0m sample-1 (0.024 s, 2 MB)
-💥 [1;31mRE[0m sample-2 (0.024 s, 2 MB)
+✅ [1;32mAC[0m sample-1 (0.239 s, 2 MB)
+💥 [1;31mRE[0m sample-2 (0.239 s, 2 MB)
 [1minput:[0m
 0
 
@@ -20,7 +20,7 @@ $ tj test -c ./wrong
 
 [1mnote:[0m
 exit status: 1
-❌ [1;31mWA[0m sample-3 (0.023 s, 2 MB)
+❌ [1;31mWA[0m sample-3 (0.240 s, 2 MB)
 [1minput:[0m
 2000000000
 
@@ -29,12 +29,12 @@ exit status: 1
 
 [1mexpected:[0m
 4000000000
-[1;31m━━ RE 1/3 max 0.024 s, 2 MB (./wrong) ━━[0m
+[1;31m━━ RE 1/3 max 0.240 s, 2 MB (./wrong) ━━[0m
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 [1;31m━━ RE 1/3 max 0.006 s, 2 MB (./wrong) ━━[0m
-  [1;32mAC [0m sample-1 │ 💥 [1;31mRE[0m sample-2 (0.006 s, 2 MB)
+  [1;32mAC [0m sample-1 │ 💥 [1;31mRE[0m sample-2 (0.005 s, 2 MB)
 > [1;31mRE [0m [1msample-2[0m │ [1minput:[0m
   [1;31mWA [0m sample-3 │ 0
                │ [1moutput:[0m
@@ -52,26 +52,26 @@ j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ [1;31mWA[0m sample-3 (0.004 s, 2 MB)
+❌ [1;31mWA[0m sample-3 (0.005 s, 2 MB)
 [1minput:[0m
 2000000000
 
 [1mdiff (- expected, + output):[0m
 [38;5;255;48;5;52m- [0m[38;5;255;48;5;52m4000000000[0m
 [38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m-294967296[0m
-[1;31m━━ WA 0/1 max 0.004 s, 2 MB (./wrong) ━━[0m
+[1;31m━━ WA 0/1 max 0.005 s, 2 MB (./wrong) ━━[0m
 
-$ # Without `--diff`, that happens if most lines match. Colors show which words differ, even spaces
+$ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ [1;31mWA[0m sample (0.184 s, 2 MB)
+❌ [1;31mWA[0m sample (0.218 s, 2 MB)
 [1minput:[0m
 9
 
 [1mdiff (- expected, + output):[0m
   1 2 3 4 5 6 7 8 9
   2 4 6 8 10 12 14 16 18
-[38;5;255;48;5;52m- [0m[38;5;255;48;5;52m3 6 9 12 15 18 21 24 27[0m
-[38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m3 6 9 12 15 18 21 24 27[0m[38;5;255;48;5;28m [0m
+[38;5;255;48;5;52m- [0m[38;5;255;48;5;52m3 6 9 12 15 18 21 [0m[38;5;255;48;5;124m24[0m[38;5;255;48;5;52m 27[0m
+[38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m3 6 9 12 15 18 21 [0m[38;5;255;48;5;28m25[0m[38;5;255;48;5;22m 27[0m
   4 8 12 16 20 24 28 32 36
   5 10 15 20 25 30 35 40 45
   6 12 18 24 30 36 42 48 54
@@ -79,21 +79,21 @@ $ tj test -c ./multiply -d table
 [38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m7 14 21 28 35 42 49 [0m[38;5;255;48;5;28m54[0m[38;5;255;48;5;22m 63[0m
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-[1;31m━━ WA 0/1 max 0.184 s, 2 MB (./multiply) ━━[0m
+[1;31m━━ WA 0/1 max 0.218 s, 2 MB (./multiply) ━━[0m
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ [1;32mAC[0m sample-1 (0.023 s, 2 MB)
+✅ [1;32mAC[0m sample-1 (0.244 s, 2 MB)
 [1mstderr:[0m
 n = 3
-✅ [1;32mAC[0m sample-2 (0.023 s, 2 MB)
+✅ [1;32mAC[0m sample-2 (0.244 s, 2 MB)
 [1mstderr:[0m
 n = 0
-[1;32m━━ AC 2/2 max 0.023 s, 2 MB (./debug) ━━[0m
+[1;32m━━ AC 2/2 max 0.244 s, 2 MB (./debug) ━━[0m
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ [1;31mTLE[0m sample-1 (0.204 s, 2 MB)
+⏰ [1;31mTLE[0m sample-1 (0.207 s, 2 MB)
 [1minput:[0m
 3
 
@@ -102,4 +102,4 @@ $ tj test -c ./slow --tle 0.2 sample-1
 
 [1mexpected:[0m
 6
-[1;31m━━ TLE 0/1 max 0.204 s, 2 MB (./slow) ━━[0m
+[1;31m━━ TLE 0/1 max 0.207 s, 2 MB (./slow) ━━[0m

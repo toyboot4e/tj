@@ -568,9 +568,7 @@ fn prepare(project: &Project, name: &str) {
                 .collect::<String>();
             write(project, "home/table/sample.in", "9\n");
             write(project, "home/table/sample.out", &table);
-            let wrong = table
-                .replace("49 56", "49 54")
-                .replace("24 27\n", "24 27 \n");
+            let wrong = table.replace("21 24", "21 25").replace("49 56", "49 54");
             let code = format!("cat << END\n{wrong}END");
             script(project, "home/multiply", &code);
         }

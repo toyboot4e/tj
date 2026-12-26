@@ -127,15 +127,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1 (0.032 s, 2 MB)
-✅ AC sample-2 (0.030 s, 2 MB)
-✅ AC sample-3 (0.032 s, 2 MB)
-━━ AC 3/3 max 0.032 s, 2 MB (./a.out) ━━
+✅ AC sample-1 (0.181 s, 2 MB)
+✅ AC sample-2 (0.181 s, 2 MB)
+✅ AC sample-3 (0.182 s, 2 MB)
+━━ AC 3/3 max 0.182 s, 2 MB (./a.out) ━━
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1 (0.024 s, 2 MB)
-💥 RE sample-2 (0.024 s, 2 MB)
+✅ AC sample-1 (0.239 s, 2 MB)
+💥 RE sample-2 (0.239 s, 2 MB)
 input:
 0
 
@@ -147,7 +147,7 @@ expected:
 
 note:
 exit status: 1
-❌ WA sample-3 (0.023 s, 2 MB)
+❌ WA sample-3 (0.240 s, 2 MB)
 input:
 2000000000
 
@@ -156,12 +156,12 @@ output:
 
 expected:
 4000000000
-━━ RE 1/3 max 0.024 s, 2 MB (./wrong) ━━
+━━ RE 1/3 max 0.240 s, 2 MB (./wrong) ━━
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
 ━━ RE 1/3 max 0.006 s, 2 MB (./wrong) ━━
-  AC  sample-1 │ 💥 RE sample-2 (0.006 s, 2 MB)
+  AC  sample-1 │ 💥 RE sample-2 (0.005 s, 2 MB)
 > RE  sample-2 │ input:
   WA  sample-3 │ 0
                │ output:
@@ -179,18 +179,18 @@ j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ WA sample-3 (0.004 s, 2 MB)
+❌ WA sample-3 (0.005 s, 2 MB)
 input:
 2000000000
 
 diff (- expected, + output):
 - 4000000000
 + -294967296
-━━ WA 0/1 max 0.004 s, 2 MB (./wrong) ━━
+━━ WA 0/1 max 0.005 s, 2 MB (./wrong) ━━
 
-$ # Without `--diff`, that happens if most lines match. Colors show which words differ, even spaces
+$ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ WA sample (0.184 s, 2 MB)
+❌ WA sample (0.218 s, 2 MB)
 input:
 9
 
@@ -198,7 +198,7 @@ diff (- expected, + output):
   1 2 3 4 5 6 7 8 9
   2 4 6 8 10 12 14 16 18
 - 3 6 9 12 15 18 21 24 27
-+ 3 6 9 12 15 18 21 24 27 
++ 3 6 9 12 15 18 21 25 27
   4 8 12 16 20 24 28 32 36
   5 10 15 20 25 30 35 40 45
   6 12 18 24 30 36 42 48 54
@@ -206,21 +206,21 @@ diff (- expected, + output):
 + 7 14 21 28 35 42 49 54 63
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-━━ WA 0/1 max 0.184 s, 2 MB (./multiply) ━━
+━━ WA 0/1 max 0.218 s, 2 MB (./multiply) ━━
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1 (0.023 s, 2 MB)
+✅ AC sample-1 (0.244 s, 2 MB)
 stderr:
 n = 3
-✅ AC sample-2 (0.023 s, 2 MB)
+✅ AC sample-2 (0.244 s, 2 MB)
 stderr:
 n = 0
-━━ AC 2/2 max 0.023 s, 2 MB (./debug) ━━
+━━ AC 2/2 max 0.244 s, 2 MB (./debug) ━━
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1 (0.204 s, 2 MB)
+⏰ TLE sample-1 (0.207 s, 2 MB)
 input:
 3
 
@@ -229,17 +229,17 @@ output:
 
 expected:
 6
-━━ TLE 0/1 max 0.204 s, 2 MB (./slow) ━━
+━━ TLE 0/1 max 0.207 s, 2 MB (./slow) ━━
 ```
 
 ## submit
 
 ```console
-$ cd abc300/a
+$ cd abc300
 
 $ # Opens the submission page of AtCoder, where you paste the code
-$ tj submit
-copied /home/me/abc300/a/main.cpp to the clipboard
+$ tj submit a/main.cpp
+copied a/main.cpp to the clipboard
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
 
 $ # Waits for the verdict on your latest submission
