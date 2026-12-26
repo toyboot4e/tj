@@ -58,7 +58,7 @@ pub enum Error {
 pub enum TemplateError {
     #[error(transparent)]
     Split(#[from] process::Error),
-    #[error("unmatched brace; write `{{{{` or `}}}}` for a literal one")]
+    #[error("unmatched brace: write `{{{{` or `}}}}` for a literal one")]
     UnmatchedBrace,
     #[error("unknown `{{{0}}}`")]
     UnknownPlaceholder(String),

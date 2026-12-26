@@ -34,9 +34,9 @@ pub enum Error {
         id: String,
         source: Box<http::Error>,
     },
-    #[error("failed to get the tasks; running contests need `tj login`")]
+    #[error("failed to get the tasks (running contests need `tj login`)")]
     Tasks(#[source] http::Error),
-    #[error("failed to get the problem; running contests need `tj login`")]
+    #[error("failed to get the problem (running contests need `tj login`)")]
     Problem(#[source] http::Error),
     #[error("contest {0} has no tasks")]
     NoTasks(String),

@@ -2,7 +2,7 @@ $ # Checks your setup, and fails if something is broken
 $ tj doctor
 [1mAccounts[0m
   ✅ AtCoder: logged in
-  💡 yukicoder: no API key; submission and system test cases need [1;36mtj login yukicoder[0m
+  💡 yukicoder: no API key (submission and system test cases need [1;36mtj login yukicoder[0m)
 [1mSettings[0m
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
@@ -27,7 +27,7 @@ $ cd abc300
 $ tj doctor
 [1mAccounts[0m
   ✅ AtCoder: logged in
-  💡 yukicoder: no API key; submission and system test cases need [1;36mtj login yukicoder[0m
+  💡 yukicoder: no API key (submission and system test cases need [1;36mtj login yukicoder[0m)
 [1mSettings[0m
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me

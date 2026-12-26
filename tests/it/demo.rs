@@ -84,7 +84,7 @@ fn recordings_are_current() {
     check("README.md", &page);
     assert!(
         drift.is_empty(),
-        "the output of `tj` changed; if this is right, run `just demo-update`\n{drift}"
+        "the output of `tj` changed. If this is right, run `just demo-update`\n{drift}"
     );
 }
 

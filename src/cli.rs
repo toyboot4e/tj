@@ -42,7 +42,7 @@ pub enum Error {
     CurrentDir(#[source] io::Error),
     #[error("failed to read the answer")]
     Prompt(#[from] dialoguer::Error),
-    #[error("failed to ask; choose tasks with --choice")]
+    #[error("failed to ask: choose tasks with --choice")]
     ChooseTasks(#[source] dialoguer::Error),
     #[error("failed to read stdin")]
     Stdin(#[source] io::Error),

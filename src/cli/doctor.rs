@@ -69,18 +69,18 @@ pub(super) fn run(client: impl FnOnce() -> Result<Client, Error>) -> bool {
 fn check_accounts(report: &mut Report, client: &Client) {
     let session = client.session();
     if session.atcoder.is_some() {
-        let rejected = "AtCoder: REVEL_SESSION is no longer valid; run `tj login` again";
+        let rejected = "AtCoder: REVEL_SESSION is no longer valid. Run `tj login` again";
         check_login(report, "AtCoder", atcoder::is_logged_in(client), rejected);
     } else {
-        note("AtCoder: not logged in; running contests and `tj watch` need `tj login`");
+        note("AtCoder: not logged in (running contests and `tj watch` need `tj login`)");
     }
     if session.yukicoder.is_some() {
-        let rejected = "yukicoder: the API key doesn't work; run `tj login yukicoder` again, or \
+        let rejected = "yukicoder: the API key doesn't work. Run `tj login yukicoder` again, or \
                         update $YUKICODER_TOKEN if it is set";
         let result = yukicoder::is_logged_in(client);
         check_login(report, "yukicoder", result, rejected);
     } else {
-        note("yukicoder: no API key; submission and system test cases need `tj login yukicoder`");
+        note("yukicoder: no API key (submission and system test cases need `tj login yukicoder`)");
     }
 }
 
@@ -116,7 +116,7 @@ fn check_settings(report: &mut Report) {
     }
     match &settings.codeforces_handle {
         Some(handle) => good(format_args!("codeforces_handle: {handle}")),
-        None => note("codeforces_handle isn't set; `tj watch` needs it or a handle"),
+        None => note("codeforces_handle isn't set (`tj watch` needs it or a handle)"),
     }
     if let Err(e) = check_templates(report, settings.default_template()) {
         report.problem(Chain(&e));
@@ -209,7 +209,7 @@ fn check_programs() {
         .filter(|name| which(name).is_some())
         .collect();
     if compilers.is_empty() {
-        note("no g++ or clang++; `tj verify` needs one for C++ by default");
+        note("no g++ or clang++ (`tj verify` needs one for C++ by default)");
     } else {
         good(format_args!(
             "C++: {} (for `tj verify`)",
@@ -219,18 +219,18 @@ fn check_programs() {
     if which("git").is_some() {
         good("git: installed (for Library Checker)");
     } else {
-        note("no git; the test cases of Library Checker need it");
+        note("no git (the test cases of Library Checker need it)");
     }
     match clipboard().as_deref() {
         Some([program, ..]) => good(format_args!("clipboard: {program} (for `tj submit`)")),
-        _ => note("no clipboard command; `tj submit` can't copy the code"),
+        _ => note("no clipboard command (`tj submit` can't copy the code)"),
     }
     match opener().as_deref() {
         Some([program, ..]) => {
             let name = browser_name(program).unwrap_or_else(|| program.clone());
             good(format_args!("browser: {name} (for `tj submit`)"));
         }
-        _ => note("no command to open the browser; `tj submit` only shows the URL"),
+        _ => note("no command to open the browser (`tj submit` only shows the URL)"),
     }
 }
 
