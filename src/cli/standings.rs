@@ -1,5 +1,6 @@
 use std::{
     io::{self, IsTerminal as _},
+    panic::resume_unwind,
     sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
@@ -15,7 +16,7 @@ use crate::{
     http::Client,
     judge::{
         self,
-        atcoder::{self, Account, Row, Score, Standings},
+        atcoder::{self, Account, Predictor, Row, Score, Standings},
     },
     style,
 };
@@ -62,6 +63,15 @@ struct View {
     top: usize,
 }
 
+/// Where the standings come from.
+struct Source<'a> {
+    client: &'a Client,
+    contest: &'a str,
+    predictor: Option<Predictor>,
+    /// Why there is no predictor, if it should be there.
+    problem: Option<String>,
+}
+
 /// How the standings are kept up to date.
 struct Status {
     phase: Phase,
@@ -82,26 +92,47 @@ impl ShowStandings {
         let contest = atcoder_contest(self.contest)?.ok_or(Error::NoContest)?;
         let mut account = atcoder::account(client).map_err(judge::Error::from)?;
         account.favorites.extend(self.users);
-        let standings = atcoder::standings(client, &contest).map_err(judge::Error::from)?;
+        // The predictions come from another server, so they can overlap.
+        let (standings, predictor) = thread::scope(|scope| {
+            let predictor = scope.spawn(|| atcoder::predictor(client, &contest));
+            (atcoder::standings(client, &contest), predictor.join())
+        });
+        let mut standings = standings.map_err(judge::Error::from)?;
+        let predictor = predictor.unwrap_or_else(|panic| resume_unwind(panic));
+        let (predictor, problem) = match predictor {
+            Ok(predictor) => (predictor, None),
+            Err(e) => (None, Some(format!("no performances: {}", Chain(&e)))),
+        };
+        if let Some(predictor) = &predictor {
+            predictor.predict(&mut standings);
+        }
         let view = View {
             only_favorites: self.favorites,
             top: 0,
         };
         if self.once || !io::stdout().is_terminal() || !io::stdin().is_terminal() {
+            if let Some(problem) = problem {
+                eprintln!("{problem}");
+            }
             println!("{}", header(&standings, false));
             for row in view.rows(&standings, &account) {
                 println!("{}", line(&standings, row, false));
             }
             return Ok(());
         }
-        follow(client, &contest, &account, standings, view).map_err(Error::Terminal)
+        let source = Source {
+            client,
+            contest: &contest,
+            predictor,
+            problem,
+        };
+        follow(&source, &account, standings, view).map_err(Error::Terminal)
     }
 }
 
 /// Shows the standings and keeps them up to date until the user quits.
 fn follow(
-    client: &Client,
-    contest: &str,
+    source: &Source<'_>,
     account: &Account,
     mut standings: Standings,
     mut view: View,
@@ -135,7 +166,7 @@ fn follow(
                 if sender.send(Event::Start).is_err() {
                     return;
                 }
-                let update = atcoder::standings(client, contest);
+                let update = source.standings();
                 is_final = update.as_ref().is_ok_and(|standings| standings.is_final);
                 if sender.send(Event::Update(update)).is_err() {
                     return;
@@ -152,7 +183,10 @@ fn follow(
             let size = (height.into(), width.into());
             // The keys have to be read until the last one even if drawing fails.
             if result.is_ok() {
-                let title = status.title(contest, Instant::now());
+                let mut title = status.title(source.contest, Instant::now());
+                if let Some(problem) = &source.problem {
+                    title.text = format!("{}, {problem}", title.text);
+                }
                 let lines = view.draw(&title, &standings, account, size);
                 result = screen.show(&term, size, lines);
             }
@@ -192,6 +226,16 @@ const fn is_quit(key: &Key) -> bool {
 
 fn page_size(height: usize) -> usize {
     height.saturating_sub(EXTRA_LINES).max(1)
+}
+
+impl Source<'_> {
+    fn standings(&self) -> Result<Standings, atcoder::Error> {
+        let mut standings = atcoder::standings(self.client, self.contest)?;
+        if let Some(predictor) = &self.predictor {
+            predictor.predict(&mut standings);
+        }
+        Ok(standings)
+    }
 }
 
 impl Status {
@@ -389,13 +433,29 @@ fn is_fav(row: &Row, account: &Account) -> bool {
     account.favorites.contains(&row.user)
 }
 
+/// Returns how wide the column of the total time is.
+const fn time_width(is_compact: bool) -> usize {
+    if is_compact { 9 } else { 10 }
+}
+
 /// Returns how wide the column of a task is.
 const fn cell_width(is_compact: bool) -> usize {
     if is_compact { 3 } else { 9 }
 }
 
+fn has_performances(standings: &Standings) -> bool {
+    standings.rows.iter().any(|row| row.performance.is_some())
+}
+
 fn header(standings: &Standings, is_compact: bool) -> String {
-    let mut line = format!("{:>5} {:16} {:>8} {:>10}", "rank", "user", "points", "time");
+    let width = time_width(is_compact);
+    let mut line = format!(
+        "{:>5} {:16} {:>8} {:>width$}",
+        "rank", "user", "points", "time"
+    );
+    if has_performances(standings) {
+        line.push_str(" perf");
+    }
     let width = cell_width(is_compact);
     let tasks = standings.tasks.iter();
     line.extend(tasks.map(|task| format!(" {:>width$}", task.label)));
@@ -404,13 +464,18 @@ fn header(standings: &Standings, is_compact: bool) -> String {
 
 /// Formats a row, without the times of the tasks if it is compact.
 fn line(standings: &Standings, row: &Row, is_compact: bool) -> String {
+    let width = time_width(is_compact);
     let mut line = format!(
-        "{:>5} {:16} {:>8} {:>10}",
+        "{:>5} {:16} {:>8} {:>width$}",
         row.rank,
         row.user,
         points(row.total),
         result(row.total, false)
     );
+    line.extend(has_performances(standings).then(|| {
+        let performance = row.performance.map(|performance| performance.to_string());
+        format!(" {:>4}", performance.unwrap_or_default())
+    }));
     let width = cell_width(is_compact);
     let cells = standings.tasks.iter().map(|task| {
         let score = row.tasks.get(&task.id);

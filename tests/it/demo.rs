@@ -386,6 +386,15 @@ fn pages(project: &Project) {
     );
     page(&format!("{CONTEST}/standings/json"), &standings());
     page(
+        "https://data.ac-predictor.com/contest-details.json",
+        r#"[{"contestScreenName": "abc300", "contestType": "algorithm", "startTime": 1682769600,
+            "ratedrange": [-10000, 1999]}]"#,
+    );
+    page(
+        "https://data.ac-predictor.com/aperfs/abc300.json",
+        r#"{"alice": 1500, "dave": 1300, "frank": 1100, "me": 900, "bob": 600, "victor": 200}"#,
+    );
+    page(
         "https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions",
         &history(),
     );
@@ -422,7 +431,7 @@ fn standings() -> String {
             total = (total.0 + 100 * i, minutes, total.2 + penalty);
         }
         serde_json::json!({
-            "Rank": rank, "UserScreenName": user, "TaskResults": results,
+            "Rank": rank, "UserScreenName": user, "IsRated": true, "TaskResults": results,
             "TotalResult": score(total.0, total.1, total.2),
         })
     });

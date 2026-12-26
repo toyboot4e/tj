@@ -38,7 +38,9 @@ fn atcoder() {
     eprintln!("try the keys at the bottom, wait for an update and quit");
     let status = command(&project, &task, &["standings"]).status().unwrap();
     assert!(status.success());
-    confirm("Do your rank and your favorites match the page?");
+    confirm(
+        "Do your rank and your favorites match the page, and the performances match ac-predictor?",
+    );
 }
 
 #[test]

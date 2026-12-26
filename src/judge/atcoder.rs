@@ -16,9 +16,11 @@ use crate::{
 };
 
 mod history;
+mod performance;
 mod standings;
 
 pub use history::{PastSubmission, history};
+pub use performance::{Predictor, predictor};
 pub use standings::{Account, Row, Score, Standings, account, standings};
 
 const ORIGIN: &str = "https://atcoder.jp";

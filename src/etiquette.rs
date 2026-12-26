@@ -14,6 +14,7 @@
 //! | Retries | none |
 //! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |
 //! | AtCoder Problems | only when `tj history` runs: one request for every [`ATCODER_PROBLEMS_PAGE`] submissions, and only for those since [`ATCODER_PROBLEMS_OVERLAP`] before the last one in the cache |
+//! | ac-predictor | two requests when `tj standings` starts, or one if the contest is unrated |
 //! | Identity | [`USER_AGENT`] |
 //! | Git | outside of the client: the problems of Library Checker are cloned once, and pulled at most once per run |
 

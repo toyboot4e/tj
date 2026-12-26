@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use console::Key;
 
-use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, line, scroll_bar};
+use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, header, line, scroll_bar};
 use crate::judge::atcoder::{Account, Standings};
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
@@ -66,6 +66,21 @@ fn formats_row() {
     ] {
         let line = line(&standings, &standings.rows[3], is_compact);
         assert_eq!(line.split_whitespace().collect::<Vec<_>>(), expected);
+    }
+}
+
+#[test]
+fn shows_performances() {
+    let mut standings = standings();
+    assert!(!header(&standings, false).contains("perf"));
+    standings.rows[3].performance = Some(987);
+    for is_compact in [false, true] {
+        let header = header(&standings, is_compact);
+        let end = header.find("perf").unwrap() + 4;
+        assert!(line(&standings, &standings.rows[3], is_compact)[..end].ends_with(" 987"));
+        // The columns stay aligned for users without one.
+        let blank = line(&standings, &standings.rows[0], is_compact);
+        assert_eq!(blank.len(), header.len());
     }
 }
 

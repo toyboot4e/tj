@@ -29,6 +29,10 @@ fn main() {
         ATCODER_STANDINGS_TIMEOUT.as_secs() / 3600
     );
     println!(
+        "- `tj standings` gets the data for performances from the server of ac-predictor once, when \
+         it starts, with up to two requests."
+    );
+    println!(
         "- `tj history` sends AtCoder Problems one request for every {ATCODER_PROBLEMS_PAGE} \
          submissions, so usually one each time you run it. It keeps the submissions, and asks only \
          for those since {} hours before the last one.",

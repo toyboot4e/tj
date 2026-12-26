@@ -128,55 +128,55 @@ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 # In a window with 60 columns
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                         
- rank user               points       time   A   B   C      
-   11 me                    600    33:33+1   o  +1   o
-    1 trudy                 600       3:03   o   o   o █
-    2 carol                 600       6:06   o   o   o █
-    3 alice                 600     9:09+1   o  +1   o █
-    4 dave                  600      12:12   o   o   o █
-    5 erin                  600      15:15   o   o   o █
-    6 frank                 600      18:18   o   o   o █
-    7 grace                 600    21:21+1   o  +1   o █
-    8 heidi                 600      24:24   o   o   o │
-    9 ivan                  600      27:27   o   o   o │
-   10 judy                  600      30:30   o   o   o │
-   11 me                    600    33:33+1   o  +1   o │
-   12 mallory               600      36:36   o   o   o │
+ rank user               points      time perf   A   B   C  
+   11 me                    600   33:33+1  806   o  +1   o
+    1 trudy                 600      3:03 1812   o   o   o █
+    2 carol                 600      6:06 1519   o   o   o █
+    3 alice                 600    9:09+1 1363   o  +1   o █
+    4 dave                  600     12:12 1253   o   o   o █
+    5 erin                  600     15:15 1165   o   o   o █
+    6 frank                 600     18:18 1091   o   o   o █
+    7 grace                 600   21:21+1 1026   o  +1   o █
+    8 heidi                 600     24:24  967   o   o   o │
+    9 ivan                  600     27:27  911   o   o   o │
+   10 judy                  600     30:30  858   o   o   o │
+   11 me                    600   33:33+1  806   o  +1   o │
+   12 mallory               600     36:36  754   o   o   o │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: fav
 # In a window with 120 columns
 $ tj standings --contest abc300
 abc300: updated 0s ago, next in 60s                                                                                     
- rank user               points       time         A         B         C                                                
-   11 me                    600    33:33+1     11:11   22:22+1     33:33
-    1 trudy                 600       3:03      1:01      2:02      3:03 █
-    2 carol                 600       6:06      2:02      4:04      6:06 █
-    3 alice                 600     9:09+1      3:03    6:06+1      9:09 █
-    4 dave                  600      12:12      4:04      8:08     12:12 █
-    5 erin                  600      15:15      5:05     10:10     15:15 █
-    6 frank                 600      18:18      6:06     12:12     18:18 █
-    7 grace                 600    21:21+1      7:07   14:14+1     21:21 █
-    8 heidi                 600      24:24      8:08     16:16     24:24 │
-    9 ivan                  600      27:27      9:09     18:18     27:27 │
-   10 judy                  600      30:30     10:10     20:20     30:30 │
-   11 me                    600    33:33+1     11:11   22:22+1     33:33 │
-   12 mallory               600      36:36     12:12     24:24     36:36 │
+ rank user               points       time perf         A         B         C                                           
+   11 me                    600    33:33+1  806     11:11   22:22+1     33:33
+    1 trudy                 600       3:03 1812      1:01      2:02      3:03 █
+    2 carol                 600       6:06 1519      2:02      4:04      6:06 █
+    3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09 █
+    4 dave                  600      12:12 1253      4:04      8:08     12:12 █
+    5 erin                  600      15:15 1165      5:05     10:10     15:15 █
+    6 frank                 600      18:18 1091      6:06     12:12     18:18 █
+    7 grace                 600    21:21+1 1026      7:07   14:14+1     21:21 █
+    8 heidi                 600      24:24  967      8:08     16:16     24:24 │
+    9 ivan                  600      27:27  911      9:09     18:18     27:27 │
+   10 judy                  600      30:30  858     10:10     20:20     30:30 │
+   11 me                    600    33:33+1  806     11:11   22:22+1     33:33 │
+   12 mallory               600      36:36  754     12:12     24:24     36:36 │
 1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                             
 $ tj standings --contest abc300 --favorites
 abc300: updated 0s ago, next in 60s                                                                                     
- rank user               points       time         A         B         C                                                
-   11 me                    600    33:33+1     11:11   22:22+1     33:33
-    3 alice                 600     9:09+1      3:03    6:06+1      9:09  
-   11 me                    600    33:33+1     11:11   22:22+1     33:33  
-   14 bob                   300      28:28     14:14     28:28       -2?  
-                                                                          
-                                                                          
-                                                                          
-                                                                          
-                                                                          
-                                                                          
-                                                                          
-                                                                          
-                                                                          
+ rank user               points       time perf         A         B         C                                           
+   11 me                    600    33:33+1  806     11:11   22:22+1     33:33
+    3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09  
+   11 me                    600    33:33+1  806     11:11   22:22+1     33:33  
+   14 bob                   300      28:28  644     14:14     28:28       -2?  
+                                                                               
+                                                                               
+                                                                               
+                                                                               
+                                                                               
+                                                                               
+                                                                               
+                                                                               
+                                                                               
 1-3 of 3  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                               
 ```
 

@@ -3,6 +3,8 @@ use std::collections::{HashMap, HashSet};
 use scraper::Html;
 use serde::Deserialize;
 
+#[cfg(doc)]
+use super::Predictor;
 use super::{Error, ORIGIN, contest_url, get_private, is_id, selector};
 use crate::http::{self, Client};
 
@@ -33,6 +35,12 @@ pub struct Row {
     pub rank: u32,
     #[serde(rename = "UserScreenName")]
     pub user: String,
+    /// Whether the contest counts for the rating of the user.
+    #[serde(default, rename = "IsRated")]
+    pub is_rated: bool,
+    /// The performance if the contest ended now, once [`Predictor::predict`] fills it in.
+    #[serde(skip)]
+    pub performance: Option<i32>,
     /// The results of the tasks that the user tried, by the ID of the task.
     #[serde(rename = "TaskResults")]
     pub tasks: HashMap<String, Score>,
@@ -53,6 +61,8 @@ pub struct Score {
     /// Wrong submissions to a task that is not solved. The total lacks it.
     #[serde(default)]
     pub failure: u32,
+    #[serde(default, rename = "Count")]
+    pub submissions: u32,
     /// Whether a submission waits for its verdict. The total lacks it.
     #[serde(default, rename = "Pending")]
     pub is_pending: bool,
