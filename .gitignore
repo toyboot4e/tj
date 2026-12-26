@@ -6,6 +6,7 @@
 .direnv/
 /.verify-helper/
 /.claude/settings.local.json
+/CLAUDE.local.md
 .DS_Store
 /mutants.out*/
 /.claude/worktrees/
