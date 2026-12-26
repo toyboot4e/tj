@@ -15,6 +15,7 @@ alias mm := mutants-main
 alias mf := mutants-fix
 alias n := nix
 alias r := run
+alias cm := check-main
 
 set windows-shell := ["cmd.exe", "/C"]
 
@@ -77,6 +78,53 @@ once +recipes:
         {{ quote(just_executable()) }} "$recipe"
         # Files that changed meanwhile may not be what passed.
         [ "$(key "$recipe")" != "$before" ] || touch "$passed/$recipe-$before"
+    done
+
+# Test and lint `main` each time it moves, until interrupted, and let Claude Code fix it. Run only one at a time
+check-main:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    common=$(git rev-parse --path-format=absolute --git-common-dir)
+    main=$(dirname "$common")
+    # This worktree stays, so that builds are fast.
+    tree=$main/.claude/worktrees/check-main
+    log=$common/tj-check-main.log
+    good=refs/checks/good
+    [ -d "$tree" ] || git worktree add --detach "$tree" main
+    cd "$tree"
+    stop() {
+        echo "check-main: $1. Look at $tree and $log" >&2
+        exit 1
+    }
+    clean() { [ -z "$(git status --porcelain)" ]; }
+    passes() { {{ quote(just_executable()) }} once test check 2>&1 | tee "$log"; }
+    # Switching to `main` would lose these.
+    clean || stop "uncommitted changes are left"
+    git merge-base --is-ancestor HEAD main || stop "commits that are not on main are left"
+    checked=
+    while true; do
+        tip=$(git rev-parse main)
+        if [ "$tip" = "$checked" ]; then
+            sleep 10
+            continue
+        fi
+        git switch --quiet --detach "$tip"
+        echo "check-main: checking $(git log -1 --format='%h %s')"
+        if ! passes; then
+            last=$(git rev-parse --quiet --verify "$good" || echo none)
+            claude -p --permission-mode auto "/fix-main $log $last" < /dev/null || stop "Claude Code failed"
+            clean || stop "the fix is not committed"
+            passes || stop "main is still broken"
+            if [ "$(git rev-parse HEAD)" != "$tip" ]; then
+                git rebase --quiet main || { git rebase --abort; stop "the fix conflicts with main"; }
+                git -C "$main" merge --ff-only "$(git rev-parse HEAD)" || stop "the fix did not land"
+                # Others may have landed meanwhile, so the result is checked like any other.
+                continue
+            fi
+        fi
+        git update-ref "$good" "$tip"
+        checked=$tip
+        echo "check-main: $(git log -1 --format=%h) is good"
     done
 
 # Browse the recorded output of `tj` in this terminal, or print that of the given commands

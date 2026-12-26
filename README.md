@@ -489,6 +489,7 @@ The tools come from Nix: run `direnv allow` once with [nix-direnv](https://githu
 ```sh
 just              # lint and test
 just once test    # skip it if it passed before on the same files. Takes several recipes
+just check-main   # test and lint `main` each time it moves, and let Claude Code fix it
 just test-live    # run the tests that access the judges
 just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard
 just test-manual  # needs you at the terminal, accounts and Competitive Companion
