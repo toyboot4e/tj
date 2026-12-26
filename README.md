@@ -14,7 +14,7 @@ nix run github:toyboot4e/toy-verify -- help    # or `cargo install --path .`
 | Library Checker | yes | generated locally | through the browser |
 | Codeforces and others | `listen` | no | no |
 
-Linux and macOS are supported.
+Written for Linux and macOS, but [tested only on macOS](#status).
 
 ## Solving problems
 
@@ -99,10 +99,38 @@ execute = "{tempdir}/a.out"
 
 Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
+## Status
+
+Not included:
+
+- Bundling (`oj-bundle`)
+- Generating documents (`oj-verify docs`)
+- Tracking dependencies, to skip files that are already verified
+- C# scripts (`.csx`)
+- System test cases of AtCoder, which are no longer published
+- Windows
+
+Implemented but not tested against the real thing:
+
+- Linux
+- Submitting to yukicoder
+- Downloading system test cases of yukicoder, which needs an API key
+- Anything that needs a login, such as running contests of AtCoder
+
 ## Development
 
 `nix develop` provides the tools. Run `just setup` once to install the Git hooks, and `just` to lint and test. `just test-live` accesses the judges, and `just mutants` looks for untested code.
 
 ## License
 
-[CC0](LICENSE). This is a rewrite in Rust, and the tools above are the work of their authors.
+[CC0 1.0](LICENSE): do anything with the code, without asking or giving credit. It covers only this repository. Dependencies, test cases and problem statements have their own licenses.
+
+This is a rewrite in Rust, not a translation or a copy, but the behavior and file formats follow these tools, whose source code was read as a reference:
+
+| Tool | License |
+|---|---|
+| [online-judge-tools](https://github.com/online-judge-tools/oj), its [API client](https://github.com/online-judge-tools/api-client) and [verification-helper](https://github.com/online-judge-tools/verification-helper) | MIT, Kimiyuki Onaka |
+| [atcoder-cli](https://github.com/Tatamo/atcoder-cli) | BSD-3-Clause, Tatamo |
+| [aclogin](https://github.com/key-moon/aclogin) | MIT, key-moon |
+
+Thanks to their authors.
