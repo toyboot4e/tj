@@ -97,7 +97,6 @@ pub(super) struct Listen {
 impl Listen {
     pub(super) fn run(self) -> Result<()> {
         let format = Format::new(DEFAULT_FORMAT)?;
-        // Samples of the current contest go to the directories of its tasks.
         let project = Project::find(&env::current_dir()?).ok();
         companion::receive(self.port, |problem| {
             let dir = project

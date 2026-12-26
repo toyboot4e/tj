@@ -66,6 +66,8 @@ impl Problem {
     }
 }
 
+/// Returns the URL of a contest.
+///
 /// ```
 /// use tj::judge::atcoder::contest_url;
 /// assert_eq!(contest_url("abc300"), "https://atcoder.jp/contests/abc300");

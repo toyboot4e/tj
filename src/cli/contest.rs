@@ -16,7 +16,7 @@ use crate::{
     project::{self, Directory, Project, Task, Template, format_name},
 };
 
-/// `config.toml` in the config directory.
+/// The content of `config.toml` in the config directory.
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Settings {

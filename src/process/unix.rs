@@ -46,7 +46,7 @@ impl Drop for Group {
     }
 }
 
-/// Solutions inherit the limit, and deep recursion is common in them.
+/// Raises the limit that solutions inherit, as deep recursion is common in them.
 pub fn raise_stack_limit() {
     let maximum = getrlimit(Resource::Stack).maximum;
     let limit = Rlimit {

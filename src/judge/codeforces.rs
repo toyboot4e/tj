@@ -11,7 +11,7 @@ use super::atcoder::{Contest, Task};
 use crate::http::Client;
 
 const ORIGIN: &str = "https://codeforces.com";
-/// The API allows one request per two seconds.
+/// The time between requests. The API allows one per two seconds.
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// The number of latest submissions to look at.
 const RECENT: usize = 20;
@@ -27,7 +27,7 @@ pub struct ContestId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub contest: ContestId,
-    /// Such as `A` or `F1`.
+    /// What the contest calls the problem, such as `A` or `F1`.
     pub index: String,
 }
 
@@ -211,8 +211,9 @@ pub fn submissions(client: &Client, handle: &str) -> Result<Vec<Submission>> {
     )
 }
 
-/// Waits for the verdict on the latest submission. With a problem and an ID, waits for a
-/// submission to the problem that is newer than the ID.
+/// Waits for the verdict on the latest submission of a user.
+///
+/// With a problem and an ID, it waits for a submission to the problem that is newer than the ID.
 pub fn wait_for_verdict(
     client: &Client,
     handle: &str,

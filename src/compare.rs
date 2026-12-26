@@ -20,6 +20,8 @@ pub struct Comparator {
 }
 
 impl Comparator {
+    /// Tells whether the output is accepted.
+    ///
     /// ```
     /// use tj::compare::Comparator;
     ///

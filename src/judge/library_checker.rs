@@ -239,7 +239,8 @@ fn compile(source: &Path, target: &Path, common: &Path) -> Result<()> {
     process::output(&argv).map(drop)
 }
 
-/// The repository records the hashes to detect generators that depend on the environment.
+/// Compares a file with its hash in the repository, to detect generators that depend on the
+/// environment.
 fn verify_hash(hashes: &BTreeMap<String, String>, file: &str, content: &[u8]) -> Result<()> {
     let expected = hashes
         .get(file)

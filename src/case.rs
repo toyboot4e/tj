@@ -53,6 +53,8 @@ impl Format {
         })
     }
 
+    /// Returns the path of a file, relative to the directory of the test cases.
+    ///
     /// ```
     /// let format = tj::case::Format::new("%e/%s.txt")?;
     /// assert_eq!(format.path("random_01", "in"), "in/random_01.txt");
@@ -161,7 +163,7 @@ fn text_file(text: &str) -> Vec<u8> {
     text.into_bytes()
 }
 
-/// Names come from the network, so they must not escape the directory.
+/// Tells whether a name stays inside the directory, as names come from the network.
 fn is_safe_name(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(FORBIDDEN_IN_NAMES)
 }

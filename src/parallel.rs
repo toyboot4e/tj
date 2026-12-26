@@ -34,7 +34,7 @@ pub fn map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Syn
     results.into_iter().map(|(_, result)| result).collect()
 }
 
-/// The number of threads for work whose timing doesn't matter.
+/// Returns the number of threads for work whose timing doesn't matter.
 #[must_use]
 pub fn default_jobs() -> usize {
     thread::available_parallelism().map_or(1, |n| n.get().min(8))

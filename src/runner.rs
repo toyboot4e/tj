@@ -81,7 +81,7 @@ impl Runner {
         self.run_in(cases, &Slots::new(self.jobs), &|report| eprint!("{report}"))
     }
 
-    /// Runs programs in the slots, and passes reports to `log`.
+    /// Does the same as [`Runner::run`], but shares `slots` with others and passes reports to `log`.
     pub fn run_in(
         &self,
         cases: &[CaseFiles],

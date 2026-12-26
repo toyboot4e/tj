@@ -112,6 +112,8 @@ pub enum Kind {
 }
 
 impl Problem {
+    /// Parses the URL of a problem on any of the judges.
+    ///
     /// ```
     /// use tj::judge::Problem;
     ///
@@ -223,7 +225,7 @@ impl Cache {
     }
 }
 
-/// The directory for [`crate::record::Records`].
+/// Returns the directory for [`crate::record::Records`].
 #[must_use]
 pub fn records_dir() -> PathBuf {
     PathBuf::from(VERIFY_RECORDS)

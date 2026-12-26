@@ -47,6 +47,8 @@ impl Default for Batch {
 }
 
 impl Problem {
+    /// Turns the name of the problem into a name for its directory.
+    ///
     /// ```
     /// let problem: tj::companion::Problem = serde_json::from_str(
     ///     r#"{"name": "A. Two / Sum", "url": "https://example.com", "tests": []}"#,
