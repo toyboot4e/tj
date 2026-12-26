@@ -4,9 +4,17 @@ use std::{
     path::Path,
     process::{Child, Command},
     sync::{Mutex, PoisonError},
+    thread,
+    time::Duration,
 };
 
+use sysinfo::{Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind};
 use win32job::{ExtendedLimitInfo, Job};
+
+use super::Orphan;
+
+/// How often to look whether our parent is still there.
+const PARENT_INTERVAL: Duration = Duration::from_secs(1);
 
 /// A program along with every process it starts, which die when the job is closed.
 pub(super) struct Group(Mutex<Option<Job>>);
@@ -44,8 +52,73 @@ impl Group {
     }
 }
 
-/// Does nothing, as Windows doesn't tell when the parent exits.
-pub(super) fn when_orphaned(_exit: impl FnOnce() + Send + 'static) {}
+/// Exits when our parent does, as nobody is left to see the result.
+pub(super) fn when_orphaned(exit: impl FnOnce() + Send + 'static) {
+    thread::spawn(move || {
+        let Ok(mut system) = System::new() else {
+            return;
+        };
+        let own_pid = sysinfo::Pid::from_u32(std::process::id());
+        // The start tells the parent from a later process with the same PID.
+        let mut started = |pid| {
+            system.refresh_processes_specifics(
+                ProcessesToUpdate::Some(&[pid]),
+                true,
+                ProcessRefreshKind::nothing(),
+            );
+            let process = system.process(pid)?;
+            Some((process.start_time(), process.parent()))
+        };
+        let Some((_, Some(parent))) = started(own_pid) else {
+            return;
+        };
+        let Some((start, _)) = started(parent) else {
+            return;
+        };
+        while started(parent).is_some_and(|(now, _)| now == start) {
+            thread::sleep(PARENT_INTERVAL);
+        }
+        exit();
+    });
+}
+
+/// Finds the orphans other than `own_pid`.
+pub(super) fn orphans(own_pid: u32) -> Option<Vec<Orphan>> {
+    let system = System::new_with_specifics(
+        RefreshKind::nothing()
+            .with_processes(ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet)),
+    )
+    .ok()?;
+    let is_orphan = |process: &Process| {
+        // A later process can have the PID of the parent.
+        let parent = process.parent().and_then(|pid| system.process(pid));
+        parent.is_none_or(|parent| parent.start_time() > process.start_time())
+    };
+    let orphans = system
+        .processes()
+        .values()
+        .filter(|process| {
+            process.pid().as_u32() != own_pid
+                && process.name().eq_ignore_ascii_case("tj.exe")
+                && is_orphan(process)
+        })
+        .map(|process| {
+            let seconds = process.run_time();
+            let words: Vec<_> = process.cmd().iter().map(|s| s.to_string_lossy()).collect();
+            Orphan {
+                pid: process.pid().as_u32(),
+                elapsed: format!(
+                    "{:02}:{:02}:{:02}",
+                    seconds / 3600,
+                    seconds / 60 % 60,
+                    seconds % 60
+                ),
+                command: words.join(" "),
+            }
+        })
+        .collect();
+    Some(orphans)
+}
 
 /// Does nothing, as the size is a property of each executable here.
 pub const fn raise_stack_limit() {}

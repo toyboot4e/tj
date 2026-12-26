@@ -252,11 +252,15 @@ fn check_processes(report: &mut Report) {
         good("no orphaned `tj`");
     }
     for orphan in orphans {
+        let pid = orphan.pid;
+        let advice = if cfg!(windows) {
+            format!("Run `taskkill /F /PID {pid}`")
+        } else {
+            format!("Run `kill {pid}`, or `kill -9 {pid}` if it stays")
+        };
         report.problem(format_args!(
-            "orphaned for up to {}: {}. Run `kill {pid}`, or `kill -9 {pid}` if it stays",
-            orphan.elapsed,
-            orphan.command,
-            pid = orphan.pid
+            "orphaned for up to {}: {}. {advice}",
+            orphan.elapsed, orphan.command
         ));
     }
 }

@@ -126,6 +126,7 @@ fn failures_are_errors() {
     assert!(run_logged(&stub("exit 1"), &|_| {}).is_err());
 }
 
+#[cfg(unix)]
 #[test]
 fn orphans_have_neither_terminal_nor_parent() {
     let list = "
@@ -139,7 +140,7 @@ fn orphans_have_neither_terminal_nor_parent() {
    14     1 ??             00:03 vim tj
    15     1 ??             00:01 tj doctor
 ";
-    let orphans = find_orphans(list, 15);
+    let orphans = platform::find_orphans(list, 15);
     let pids: Vec<_> = orphans.iter().map(|orphan| orphan.pid).collect();
     assert_eq!(pids, [10, 11]);
     assert_eq!(orphans[0].elapsed, "02:10:26");

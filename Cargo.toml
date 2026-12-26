@@ -37,6 +37,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 rustix = { version = "1", features = ["process", "termios"] }
 
 [target.'cfg(windows)'.dependencies]
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 win32job = "2"
 
 [dev-dependencies]

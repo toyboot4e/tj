@@ -12,6 +12,8 @@ use rustix::process::{
     Pid, Resource, Rlimit, Signal, getppid, getrlimit, kill_process, kill_process_group, setrlimit,
 };
 
+use super::Orphan;
+
 /// What to stop when we end, as it doesn't get our signals.
 static RUNNING: Mutex<Vec<Target>> = Mutex::new(Vec::new());
 
@@ -145,6 +147,64 @@ pub(super) fn when_orphaned(exit: impl FnOnce() + Send + 'static) {
         }
         exit();
     });
+}
+
+/// Finds the orphans other than `own_pid`.
+pub(super) fn orphans(own_pid: u32) -> Option<Vec<Orphan>> {
+    // BusyBox takes only the second form.
+    [
+        &["x", "-o", "pid=,ppid=,tty=,etime=,command="][..],
+        &["-o", "pid,ppid,tty,etime,args"],
+    ]
+    .iter()
+    .find_map(|args| {
+        let output = Command::new("ps")
+            .args(*args)
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
+        let list = String::from_utf8_lossy(&output.stdout);
+        output
+            .status
+            .success()
+            .then(|| find_orphans(&list, own_pid))
+    })
+}
+
+/// Finds the orphans other than `own_pid` in what `ps` prints.
+pub(super) fn find_orphans(list: &str, own_pid: u32) -> Vec<Orphan> {
+    let processes: Vec<_> = list
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let pid: u32 = words.next()?.parse().ok()?;
+            let parent: u32 = words.next()?.parse().ok()?;
+            let (tty, elapsed) = (words.next()?, words.next()?);
+            Some((pid, parent, tty, elapsed, words.collect::<Vec<_>>()))
+        })
+        .collect();
+    let is_named = |command: &[&str], name| {
+        let program = command.first().and_then(|path| path.rsplit('/').next());
+        program == Some(name)
+    };
+    // On Linux, the systemd of the user can adopt orphans instead of the first process.
+    let adopts = |parent| {
+        parent == 1
+            || processes
+                .iter()
+                .any(|(pid, .., command)| *pid == parent && is_named(command, "systemd"))
+    };
+    processes
+        .iter()
+        .filter(|(pid, parent, tty, _, command)| {
+            *pid != own_pid && tty.starts_with('?') && is_named(command, "tj") && adopts(*parent)
+        })
+        .map(|(pid, _, _, elapsed, command)| Orphan {
+            pid: *pid,
+            elapsed: (*elapsed).to_owned(),
+            command: command.join(" "),
+        })
+        .collect()
 }
 
 /// Raises the limit that solutions inherit, as deep recursion is common in them.
