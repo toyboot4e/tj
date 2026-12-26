@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 interface Library {
   url: string;
   rev: string;
+  include?: string[];
   verify?: string[];
 }
 interface Manifest {
@@ -20,7 +21,6 @@ const HERE = import.meta.dir;
 const ROOT = resolve(HERE, "../..");
 const BUILD = join(ROOT, "target/debug");
 const WORK = join(ROOT, "target/compare");
-const CONFIG = join(WORK, "config.toml");
 const MACOS = process.platform === "darwin";
 const PROGRAMS = "programs";
 const STEPS = ["detect", "verify", "all"];
@@ -47,13 +47,13 @@ async function main(): Promise<void> {
 
   run(["cargo", "build", "--quiet", "--bin", "tj", "--example", "compare"], ROOT);
   mkdirSync(WORK, { recursive: true });
-  writeConfig();
 
   const differences: string[] = [];
   const files: Files = [];
   for (const name of names) {
     const directory = join(WORK, name);
     const library = libraries[name];
+    writeConfig(directory, library?.include ?? []);
     if (library) {
       checkOut(directory, library);
       files.push(...(library.verify ?? []).map((path) => ({ directory, path })));
@@ -106,10 +106,15 @@ names: ${choices.join(", ")} [default: all of them]`;
   return { step, names: names.length > 0 ? names : choices };
 }
 
-/** Writes the config file. Many libraries need x86-64, so macOS runs programs in Rosetta. */
-function writeConfig(): void {
+function configOf(directory: string): string {
+  return `${directory}.toml`;
+}
+
+/** Writes the config file of a library. Many libraries need x86-64, so macOS runs programs in Rosetta. */
+function writeConfig(directory: string, include: string[]): void {
   let compiler = "g++";
   const flags = ["-std=c++20", "-O2", "-w", "-march=haswell"];
+  flags.push(...include.map((path) => `-I${path}`));
   if (MACOS) {
     const header = join(WORK, "include/bits/stdc++.h");
     mkdirSync(dirname(header), { recursive: true });
@@ -121,7 +126,7 @@ function writeConfig(): void {
     flags.push("-Wl,-stack_size,0x10000000");
   }
   writeFileSync(
-    CONFIG,
+    configOf(directory),
     `[[languages.cpp.environments]]
 CXX = ${JSON.stringify(compiler)}
 CXXFLAGS = ${JSON.stringify(flags)}
@@ -160,7 +165,7 @@ function checkOut(directory: string, { url, rev }: Library): void {
 /** Returns the differences in what the tools detect in a library. */
 function detect(directory: string): string[] {
   const results = (...command: string[]): Map<string, unknown> =>
-    new Map(JSON.parse(run([...command, CONFIG], directory, "ignore")));
+    new Map(JSON.parse(run([...command, configOf(directory)], directory, "ignore")));
   const ours = results(join(BUILD, "examples/compare"));
   const theirs = results("python3", join(HERE, "detect_oj_verify.py"));
 
@@ -199,12 +204,13 @@ async function runAll(tool: "tj" | "oj-verify", files: Files): Promise<boolean[]
   const results: boolean[] = [];
   for (const { directory, path } of files) {
     const name = basename(directory);
+    const config = configOf(directory);
     // One of the programs never ends.
     const tle = name === PROGRAMS ? "5" : "60";
-    let command = ["oj-verify", "--config-file", CONFIG, "run", "--tle", tle, path];
+    let command = ["oj-verify", "--config-file", config, "run", "--tle", tle, path];
     if (tool === "tj") {
       const tj = join(BUILD, "tj");
-      command = [tj, "verify", "--config-file", CONFIG, "--force", "--tle", tle, path];
+      command = [tj, "verify", "--config-file", config, "--force", "--tle", tle, path];
     } else {
       rmSync(join(directory, ".verify-helper/timestamps.local.json"), { force: true });
     }

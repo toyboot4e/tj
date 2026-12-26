@@ -72,6 +72,39 @@ rev = "7f92664f417d9a242788b90598c0ae651a5e7857"
 url = "https://github.com/suisen-cp/cp-library-cpp"
 rev = "c49e847ae29ed11510ad9cd7713f5ec77ddf20b1"
 
+[libraries.drken1215]
+url = "https://github.com/drken1215/algorithm"
+rev = "06e692559dcc6eea0d942216b8ec9093b92f6dab"
+include = [
+  "DataStructure/BIT",
+  "DataStructure/SegmentTree",
+  "DataStructure/SparseTable",
+  "DataStructure/UnionFind",
+  "DataStructure/WaveletMatrix",
+  "DiscreteConvexity/ConvexHullTrick",
+  "DiscreteConvexity/Monge",
+  "DiscreteConvexity/PiecewiseLinearConvexity",
+  "EnumerativeCombinatorics/CombinatorialNumbers",
+  "EnumerativeCombinatorics/Modint",
+  "Graph",
+  "LinearAlgebra/Matrix",
+  "Optimization/DP",
+  "Optimization/Programming",
+  "Optimization/Search",
+  "Others",
+  "Tree",
+]
+verify = [
+  "tests/MyTests/mytest_modint.test.cpp",
+  "tests/LibraryChecker/LibraryChecker_Unionfind.test.cpp",
+  "tests/LibraryChecker/LibraryChecker_Kth_root.test.cpp",
+  "tests/LibraryChecker/LibraryChecker_shortest_path.test.cpp",
+  "tests/LibraryChecker/LibraryChecker_Many_A_plus_B_128_bit.test.cpp",
+  "tests/AOJ/Course/AOJ_course_DPL_3_B.test.cpp",
+  "tests/AOJ/Course/AOJ_course_ALDS1_12_C.test.cpp",
+  "tests/AOJ/ICPC/AOJ_2171_matrix_double.test.cpp",
+]
+
 # Small programs for the verdicts that the libraries don't reach. They print x^3.
 [programs]
 "abort.test.cpp" = '''
