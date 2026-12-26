@@ -69,7 +69,7 @@ fn shows_progress_and_the_first_failure() {
     assert!(!view.is_finished());
 
     finish(&mut view, 0);
-    assert!(draw(&mut view, (20, 80))[0].starts_with("❌ 1/3 accepted (max "));
+    assert!(draw(&mut view, (20, 80))[0].starts_with("result: 1/3 accepted (max "));
     assert!(view.is_finished());
     assert!(!view.result().unwrap());
 }

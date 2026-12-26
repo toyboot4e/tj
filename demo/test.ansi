@@ -1,14 +1,14 @@
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ [1;32mAC[0m sample-1 (0.030 s, 2 MB)
-✅ [1;32mAC[0m sample-2 (0.029 s, 2 MB)
-✅ [1;32mAC[0m sample-3 (0.030 s, 2 MB)
-✅ [1;32m3/3 accepted[0m (max 0.030 s, 2 MB)
+✅ [1;32mAC[0m sample-1 (0.093 s, 2 MB)
+✅ [1;32mAC[0m sample-2 (0.094 s, 2 MB)
+✅ [1;32mAC[0m sample-3 (0.093 s, 2 MB)
+result: [1;7;32m3/3 accepted[0m (max 0.094 s, 2 MB)
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ [1;32mAC[0m sample-1 (0.041 s, 2 MB)
-💥 [1;31mRE[0m sample-2 (0.041 s, 2 MB)
+✅ [1;32mAC[0m sample-1 (0.068 s, 2 MB)
+💥 [1;31mRE[0m sample-2 (0.068 s, 2 MB)
 [1minput:[0m
 0
 [1moutput:[0m
@@ -17,19 +17,19 @@ $ tj test -c ./wrong
 0
 [1mnote:[0m
 exit status: 1
-❌ [1;31mWA[0m sample-3 (0.041 s, 2 MB)
+❌ [1;31mWA[0m sample-3 (0.069 s, 2 MB)
 [1minput:[0m
 2000000000
 [1moutput:[0m
 -294967296
 [1mexpected:[0m
 4000000000
-❌ [1;31m1/3 accepted[0m (max 0.041 s, 2 MB)
+result: [1;7;31m1/3 accepted[0m (max 0.069 s, 2 MB)
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
-❌ [1;31m1/3 accepted[0m (max 0.019 s, 2 MB)
-  [1;32mAC [0m sample-1 │ 💥 [1;31mRE[0m sample-2 (0.015 s, 2 MB)
+result: [1;7;31m1/3 accepted[0m (max 0.011 s, 2 MB)
+  [1;32mAC [0m sample-1 │ 💥 [1;31mRE[0m sample-2 (0.011 s, 2 MB)
 > [1;31mRE [0m [1msample-2[0m │ [1minput:[0m
   [1;31mWA [0m sample-3 │ 0
                │ [1moutput:[0m
@@ -56,25 +56,25 @@ $ tj test -c ./wrong --diff sample-3
 @@ -1 +1 @@
 -4000000000
 +-294967296
-❌ [1;31m0/1 accepted[0m (max 0.008 s, 2 MB)
+result: [1;7;31m0/1 accepted[0m (max 0.008 s, 2 MB)
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ [1;32mAC[0m sample-1 (0.084 s, 2 MB)
+✅ [1;32mAC[0m sample-1 (0.071 s, 2 MB)
 [1mstderr:[0m
 n = 3
-✅ [1;32mAC[0m sample-2 (0.084 s, 2 MB)
+✅ [1;32mAC[0m sample-2 (0.071 s, 2 MB)
 [1mstderr:[0m
 n = 0
-✅ [1;32m2/2 accepted[0m (max 0.084 s, 2 MB)
+result: [1;7;32m2/2 accepted[0m (max 0.071 s, 2 MB)
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ [1;31mTLE[0m sample-1 (0.228 s, 2 MB)
+⏰ [1;31mTLE[0m sample-1 (0.205 s, 2 MB)
 [1minput:[0m
 3
 [1moutput:[0m
 
 [1mexpected:[0m
 6
-❌ [1;31m0/1 accepted[0m (max 0.228 s, 2 MB)
+result: [1;7;31m0/1 accepted[0m (max 0.205 s, 2 MB)

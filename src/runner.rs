@@ -358,22 +358,22 @@ fn display(path: &Path) -> String {
     path.display().to_string()
 }
 
-/// Counts the accepted test cases, and shows the longest time and the peak memory usage.
+/// Counts the accepted test cases, and shows the longest time and the peak memory usage. Unlike
+/// [`Outcome::headline`], this has no emoji, so that it stands out from the test cases.
 #[must_use]
 pub fn summary(results: &[Measurements]) -> String {
     let accepted = results.iter().filter(|r| r.is_accepted()).count();
     let count = format!("{accepted}/{} accepted", results.len());
-    let verdict = if accepted == results.len() {
-        Verdict::Accepted
+    let code = if accepted == results.len() {
+        "1;7;32"
     } else {
-        Verdict::WrongAnswer
+        "1;7;31"
     };
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
     format!(
-        "{} {} (max {})",
-        verdict.emoji(),
-        verdict.paint(&count),
+        "result: {} (max {})",
+        style::paint(code, &count),
         measured(slowest, heaviest)
     )
 }
