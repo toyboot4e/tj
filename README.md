@@ -28,7 +28,7 @@ Competitive programming tools in one binary
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <picture><img src="demo/verify.svg" alt="tj verify testing the files of a library, and skipping an unchanged one" width="100%"></picture><br>
+      <picture><img src="demo/verify.svg" alt="tj verify testing the files of a library, and skipping one that passed before" width="100%"></picture><br>
       📚 <b><a href="#verifying-a-library"><code>tj verify</code></a></b><br>
       Tests a library on problems of online judges, and skips the files that didn't change.
     </td>
@@ -228,7 +228,7 @@ AtCoder problems are tested only with samples.
 
 ### Skipping unchanged files
 
-- Files that passed are skipped until they, their dependencies, their `LOCALCASE` files, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
+- Files that passed are skipped, and still count as verified, until they, their dependencies, their `LOCALCASE` files, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
 - Dependencies are exact for C++. In other languages, every file of the language under the current directory counts, so changes outside of it go unnoticed. `tj verify --list-dependencies <file>` shows the files that count. If some are missing, run `tj` in a directory above them, or configure `list_dependencies`.
 - They also run again when Library Checker changes the test cases, which `tj` looks for once a day.
 - On CI, keep `.verify-helper/cache` between runs, and `~/.cache/tj` too if you use Library Checker.

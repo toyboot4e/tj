@@ -386,16 +386,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-7WKzap/a.out double.test.cpp
-✅ AC 1.in  0.194 s · 1 MB
-✅ AC 2.in  0.001 s · 1 MB
-✅ AC 3.in  0.001 s · 1 MB
-━━ AC  AC × 3 · max 0.194 s · 1 MB · double.test.cpp
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Mn0hRO/a.out double.test.cpp
+✅ AC 1.in  0.192 s · 1 MB
+✅ AC 2.in  0.192 s · 1 MB
+✅ AC 3.in  0.192 s · 1 MB
+━━ AC  AC × 3 · max 0.192 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-SwLaZO/a.out double_int.test.cpp
-✅ AC 1.in  0.187 s · 1 MB
-✅ AC 2.in  0.001 s · 1 MB
-❌ WA 3.in  0.001 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-nCngEP/a.out double_int.test.cpp
+✅ AC 1.in  0.192 s · 1 MB
+✅ AC 2.in  0.192 s · 1 MB
+❌ WA 3.in  0.003 s · 1 MB
 ── input
 4
 1
@@ -408,15 +408,15 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-SwLaZO/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.187 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.192 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp
-1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
+1 verified, 1 failed, 0 ignored, 0 not run
 
 $ # Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
-0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged
+1 verified (1 passed before), 0 failed, 0 ignored, 0 not run
 ```
 
 ## languages

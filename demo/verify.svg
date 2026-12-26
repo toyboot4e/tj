@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 420" width="580" height="420" role="img">
-<title>tj verify tests the files of a library, and skips an unchanged one</title>
+<title>tj verify tests the files of a library, and skips one that passed before</title>
 <style>
 .loop { animation: 14000ms step-end -7000ms infinite }
 .keys { opacity: 0 }
@@ -102,14 +102,14 @@
 <text x="281" y="100" textLength="279" opacity="0.6">/home/me/.verify-helper/cache/b</text>
 </g>
 <g class="loop" style="animation-name:row4">
-<text x="20" y="120" textLength="153" opacity="0.6">uild-7WKzap/a.out</text>
+<text x="20" y="120" textLength="153" opacity="0.6">uild-Mn0hRO/a.out</text>
 <text x="182" y="120" textLength="135" opacity="0.6">double.test.cpp</text>
 </g>
 <g class="loop" style="animation-name:row5">
 <text x="20" y="140" textLength="18">✅</text>
 <text x="47" y="140" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
 <text x="74" y="140" textLength="36">1.in</text>
-<text x="128" y="140" textLength="45" opacity="0.6">0.194</text>
+<text x="128" y="140" textLength="45" opacity="0.6">0.192</text>
 <text x="182" y="140" textLength="9" opacity="0.6">s</text>
 <text x="200" y="140" textLength="9" opacity="0.6">·</text>
 <text x="218" y="140" textLength="9" opacity="0.6">1</text>
@@ -119,7 +119,7 @@
 <text x="20" y="160" textLength="18">✅</text>
 <text x="47" y="160" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
 <text x="74" y="160" textLength="36">2.in</text>
-<text x="128" y="160" textLength="45" opacity="0.6">0.001</text>
+<text x="128" y="160" textLength="45" opacity="0.6">0.192</text>
 <text x="182" y="160" textLength="9" opacity="0.6">s</text>
 <text x="200" y="160" textLength="9" opacity="0.6">·</text>
 <text x="218" y="160" textLength="9" opacity="0.6">1</text>
@@ -129,7 +129,7 @@
 <text x="20" y="180" textLength="18">✅</text>
 <text x="47" y="180" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
 <text x="74" y="180" textLength="36">3.in</text>
-<text x="128" y="180" textLength="45" opacity="0.6">0.001</text>
+<text x="128" y="180" textLength="45" opacity="0.6">0.192</text>
 <text x="182" y="180" textLength="9" opacity="0.6">s</text>
 <text x="200" y="180" textLength="9" opacity="0.6">·</text>
 <text x="218" y="180" textLength="9" opacity="0.6">1</text>
@@ -144,7 +144,7 @@
 <text x="128" y="200" textLength="9" fill="#8ae234" font-weight="bold">3</text>
 <text x="146" y="200" textLength="9" opacity="0.6">·</text>
 <text x="164" y="200" textLength="27" opacity="0.6">max</text>
-<text x="200" y="200" textLength="45" opacity="0.6">0.194</text>
+<text x="200" y="200" textLength="45" opacity="0.6">0.192</text>
 <text x="254" y="200" textLength="9" opacity="0.6">s</text>
 <text x="272" y="200" textLength="9" opacity="0.6">·</text>
 <text x="290" y="200" textLength="9" opacity="0.6">1</text>
@@ -168,14 +168,14 @@
 <text x="281" y="240" textLength="279" opacity="0.6">/home/me/.verify-helper/cache/b</text>
 </g>
 <g class="loop" style="animation-name:row11">
-<text x="20" y="260" textLength="153" opacity="0.6">uild-SwLaZO/a.out</text>
+<text x="20" y="260" textLength="153" opacity="0.6">uild-nCngEP/a.out</text>
 <text x="182" y="260" textLength="171" opacity="0.6">double_int.test.cpp</text>
 </g>
 <g class="loop" style="animation-name:row12">
 <text x="20" y="280" textLength="18">✅</text>
 <text x="47" y="280" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
 <text x="74" y="280" textLength="36">1.in</text>
-<text x="128" y="280" textLength="45" opacity="0.6">0.187</text>
+<text x="128" y="280" textLength="45" opacity="0.6">0.192</text>
 <text x="182" y="280" textLength="9" opacity="0.6">s</text>
 <text x="200" y="280" textLength="9" opacity="0.6">·</text>
 <text x="218" y="280" textLength="9" opacity="0.6">1</text>
@@ -185,7 +185,7 @@
 <text x="20" y="300" textLength="18">✅</text>
 <text x="47" y="300" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
 <text x="74" y="300" textLength="36">2.in</text>
-<text x="128" y="300" textLength="45" opacity="0.6">0.001</text>
+<text x="128" y="300" textLength="45" opacity="0.6">0.192</text>
 <text x="182" y="300" textLength="9" opacity="0.6">s</text>
 <text x="200" y="300" textLength="9" opacity="0.6">·</text>
 <text x="218" y="300" textLength="9" opacity="0.6">1</text>
@@ -195,7 +195,7 @@
 <text x="20" y="320" textLength="18">❌</text>
 <text x="47" y="320" textLength="18" fill="#ff6b6b" font-weight="bold">WA</text>
 <text x="74" y="320" textLength="36">3.in</text>
-<text x="128" y="320" textLength="45" opacity="0.6">0.001</text>
+<text x="128" y="320" textLength="45" opacity="0.6">0.003</text>
 <text x="182" y="320" textLength="9" opacity="0.6">s</text>
 <text x="200" y="320" textLength="9" opacity="0.6">·</text>
 <text x="218" y="320" textLength="9" opacity="0.6">1</text>
@@ -262,7 +262,7 @@
 <text x="200" y="580" textLength="9" fill="#ff6b6b" font-weight="bold">1</text>
 <text x="218" y="580" textLength="9" opacity="0.6">·</text>
 <text x="236" y="580" textLength="27" opacity="0.6">max</text>
-<text x="272" y="580" textLength="45" opacity="0.6">0.187</text>
+<text x="272" y="580" textLength="45" opacity="0.6">0.192</text>
 <text x="326" y="580" textLength="9" opacity="0.6">s</text>
 <text x="344" y="580" textLength="9" opacity="0.6">·</text>
 <text x="362" y="580" textLength="9" opacity="0.6">1</text>
@@ -306,9 +306,6 @@
 <text x="317" y="680" textLength="9" opacity="0.6">0</text>
 <text x="335" y="680" textLength="27" opacity="0.6">not</text>
 <text x="371" y="680" textLength="27" opacity="0.6">run</text>
-<text x="398" y="680" textLength="9">,</text>
-<text x="416" y="680" textLength="9" opacity="0.6">0</text>
-<text x="434" y="680" textLength="81" opacity="0.6">unchanged</text>
 </g>
 <g class="loop" style="animation-name:row33">
 <text x="20" y="700" textLength="9" fill="#6cb6ff" font-weight="bold">$</text>
@@ -321,21 +318,20 @@
 </g>
 </g>
 <g class="loop" style="animation-name:row34">
-<text x="20" y="720" textLength="9" opacity="0.6">0</text>
-<text x="38" y="720" textLength="72" opacity="0.6">verified</text>
-<text x="110" y="720" textLength="9">,</text>
-<text x="128" y="720" textLength="9" opacity="0.6">0</text>
-<text x="146" y="720" textLength="54" opacity="0.6">failed</text>
-<text x="200" y="720" textLength="9">,</text>
-<text x="218" y="720" textLength="9" opacity="0.6">0</text>
-<text x="236" y="720" textLength="63" opacity="0.6">ignored</text>
-<text x="299" y="720" textLength="9">,</text>
-<text x="317" y="720" textLength="9" opacity="0.6">0</text>
-<text x="335" y="720" textLength="27" opacity="0.6">not</text>
-<text x="371" y="720" textLength="27" opacity="0.6">run</text>
-<text x="398" y="720" textLength="9">,</text>
-<text x="416" y="720" textLength="9" fill="#8ae234">1</text>
-<text x="434" y="720" textLength="81" fill="#8ae234">unchanged</text>
+<text x="20" y="720" textLength="9" fill="#8ae234" font-weight="bold">1</text>
+<text x="38" y="720" textLength="72" fill="#8ae234" font-weight="bold">verified</text>
+<text x="119" y="720" textLength="18">(1</text>
+<text x="146" y="720" textLength="54">passed</text>
+<text x="209" y="720" textLength="72">before),</text>
+<text x="290" y="720" textLength="9" opacity="0.6">0</text>
+<text x="308" y="720" textLength="54" opacity="0.6">failed</text>
+<text x="362" y="720" textLength="9">,</text>
+<text x="380" y="720" textLength="9" opacity="0.6">0</text>
+<text x="398" y="720" textLength="63" opacity="0.6">ignored</text>
+<text x="461" y="720" textLength="9">,</text>
+<text x="479" y="720" textLength="9" opacity="0.6">0</text>
+<text x="497" y="720" textLength="27" opacity="0.6">not</text>
+<text x="533" y="720" textLength="27" opacity="0.6">run</text>
 </g>
 </g>
 </g>

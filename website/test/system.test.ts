@@ -106,7 +106,7 @@ it("verifies", () => {
     system.shell.run(line, { stdin: new Uint8Array(), out: sink.write, err: sink.write });
     return Bun.stripANSI(new TextDecoder().decode(sink.bytes()));
   };
-  expect(verify("true")).toContain("0 verified, 1 failed, 0 ignored, 0 not run, 2 unchanged");
+  expect(verify("true")).toContain("2 verified (2 passed before), 1 failed, 0 ignored, 0 not run");
   expect(verify("rm verify/*wrong*")).toContain("2 verified, 0 failed");
   expect(verify("echo 'x = 1' >> fenwick_tree.py")).toContain("2 verified, 0 failed");
   expect(verify("echo 'x = ' >> fenwick_tree.py")).toContain("1 failed");

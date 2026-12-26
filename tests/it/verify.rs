@@ -99,11 +99,11 @@ fn cplusplus_macros() {
     );
     project.succeed(&["verify", "a.test.cpp"]);
     let output = project.run(&["verify", "a.test.cpp"]);
-    assert!(crate::project::stderr(&output).contains("1 unchanged"));
+    assert!(crate::project::stderr(&output).contains("1 passed before"));
     // The compiler tells that nothing includes this file.
     project.write("lib/other.hpp", "changed");
     let output = project.run(&["verify", "a.test.cpp"]);
-    assert!(crate::project::stderr(&output).contains("1 unchanged"));
+    assert!(crate::project::stderr(&output).contains("1 passed before"));
     project.write("lib/double.hpp", "int twice(int x) { return x * 3; }\n");
     project.fail(&["verify", "a.test.cpp"]);
 }
@@ -215,13 +215,10 @@ fn skips_unchanged_files() {
         let stderr = crate::project::stderr(&output);
         assert!(stderr.contains(expected), "{expected}: {stderr}");
     };
+    expect(&[], "1 verified, 1 failed, 0 ignored, 0 not run");
     expect(
         &[],
-        "1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged",
-    );
-    expect(
-        &[],
-        "0 verified, 1 failed, 0 ignored, 0 not run, 1 unchanged",
+        "1 verified (1 passed before), 1 failed, 0 ignored, 0 not run",
     );
     assert!(
         project
@@ -232,7 +229,7 @@ fn skips_unchanged_files() {
     project.write("README", "changed");
     expect(
         &["./a.test.steps"],
-        "0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged",
+        "1 verified (1 passed before), 0 failed, 0 ignored, 0 not run",
     );
     expect(&["a.test.steps", "--force"], "1 verified, 0 failed");
     expect(&["a.test.steps", "--tle", "50"], "1 verified, 0 failed");
@@ -240,22 +237,19 @@ fn skips_unchanged_files() {
     // Any file of the language may be a dependency.
     project.write("library.steps", "");
     project.write("wrong.test.steps", &solution(2));
+    expect(&[], "2 verified, 0 failed, 0 ignored, 0 not run");
     expect(
         &[],
-        "2 verified, 0 failed, 0 ignored, 0 not run, 0 unchanged",
-    );
-    expect(
-        &[],
-        "0 verified, 0 failed, 0 ignored, 0 not run, 2 unchanged",
+        "2 verified (2 passed before), 0 failed, 0 ignored, 0 not run",
     );
 
     let config = format!("{CONFIG}list_dependencies = 'stub print README'\n");
     project.write(".verify-helper/config.toml", &config);
-    expect(&["a.test.steps", "--force"], "1 verified");
+    expect(&["a.test.steps", "--force"], "1 verified,");
     project.write("library.steps", "changed");
-    expect(&["a.test.steps"], "1 unchanged");
+    expect(&["a.test.steps"], "1 passed before");
     project.write("README", "changed again");
-    expect(&["a.test.steps"], "1 verified");
+    expect(&["a.test.steps"], "1 verified,");
 }
 
 #[test]
@@ -433,10 +427,13 @@ fn downloads_nothing_after_timeout() {
         crate::project::stderr(&project.offline(&args, &pages).output().unwrap())
     };
     let stderr = verify(&["slow.test.steps"]);
-    assert!(stderr.contains("1 verified"), "{stderr}");
+    assert!(stderr.contains("1 verified,"), "{stderr}");
 
     let stderr = verify(&["next.test.steps", "slow.test.steps", "--timeout", "0"]);
-    assert!(stderr.contains("1 not run, 1 unchanged"), "{stderr}");
+    assert!(
+        stderr.contains("1 verified (1 passed before), 0 failed, 0 ignored, 1 not run"),
+        "{stderr}"
+    );
     assert!(!stderr.contains("download:"), "{stderr}");
     let stderr = verify(&["next.test.steps"]);
     assert!(stderr.contains("download:"), "{stderr}");
@@ -477,7 +474,7 @@ fn local_cases() {
     assert!(stderr.contains("4 verified, 0 failed"), "{stderr}");
     assert!(stderr.contains("sub/a"), "{stderr}");
     let stderr = crate::project::stderr(&project.run(&["verify"]));
-    assert!(stderr.contains("4 unchanged"), "{stderr}");
+    assert!(stderr.contains("4 passed before"), "{stderr}");
 
     project.write("lib/cases/b.in", "2\n");
     project.write("lib/cases/b.out", "5\n");
@@ -622,16 +619,16 @@ fn library_checker_changes_test_cases() {
 
     write_library_checker(&project, 2);
     let stderr = verify();
-    assert!(stderr.contains("1 verified"), "{stderr}");
+    assert!(stderr.contains("1 verified,"), "{stderr}");
     let stderr = verify();
-    assert!(stderr.contains("1 unchanged"), "{stderr}");
+    assert!(stderr.contains("1 passed before"), "{stderr}");
     assert!(!stderr.contains("git"), "{stderr}");
 
     // Without a connection, the last known test cases stay.
     project.write(fetched, "");
     let stderr = verify();
     assert!(stderr.contains("may be outdated"), "{stderr}");
-    assert!(stderr.contains("1 unchanged"), "{stderr}");
+    assert!(stderr.contains("1 passed before"), "{stderr}");
 
     project.write(fetched, "x");
     write_library_checker(&project, 3);
@@ -640,7 +637,7 @@ fn library_checker_changes_test_cases() {
     assert!(stderr.contains("1 failed"), "{stderr}");
     write_library_checker(&project, 2);
     let stderr = verify();
-    assert!(stderr.contains("1 verified"), "{stderr}");
+    assert!(stderr.contains("1 verified,"), "{stderr}");
 }
 
 #[test]
@@ -670,7 +667,7 @@ fn annotations_in_macros() {
     assert!(stderr.contains("2 verified, 0 failed"), "{stderr}");
     let stderr = verify("false");
     assert!(stderr.contains("1 failed"), "{stderr}");
-    assert!(stderr.contains("1 unchanged"), "{stderr}");
+    assert!(stderr.contains("1 passed before"), "{stderr}");
     project.write("cases/a.out", "3\n");
     let stderr = verify("true");
     assert!(stderr.contains("1 verified, 1 failed"), "{stderr}");

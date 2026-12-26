@@ -88,7 +88,7 @@ const PICTURES: [(&str, Picture); 4] = [
         Picture {
             start: "$ tj verify",
             commands: 2,
-            title: "tj verify tests the files of a library, and skips an unchanged one",
+            title: "tj verify tests the files of a library, and skips one that passed before",
             rows: 18,
             offset: 7_000,
         },

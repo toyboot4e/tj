@@ -109,6 +109,7 @@ enum Outcome {
 
 #[derive(Debug, Default)]
 pub struct Summary {
+    /// Files that ran and passed.
     pub verified: Vec<PathBuf>,
     /// Files that passed before and haven't changed since then.
     pub unchanged: Vec<PathBuf>,
@@ -143,16 +144,21 @@ impl Summary {
                 );
             }
         }
+        let unchanged = self.unchanged.len();
         let counts = [
-            ("verified", &self.verified, "1;32"),
-            ("failed", &self.failed, "1;31"),
-            ("ignored", &self.ignored, ""),
-            ("not run", &self.skipped, "1;31"),
-            ("unchanged", &self.unchanged, "32"),
+            ("verified", self.verified.len() + unchanged, "1;32"),
+            ("failed", self.failed.len(), "1;31"),
+            ("ignored", self.ignored.len(), ""),
+            ("not run", self.skipped.len(), "1;31"),
         ];
-        let counts = counts.map(|(label, paths, code)| {
-            let code = if paths.is_empty() { "2" } else { code };
-            style::paint(code, &format!("{} {label}", paths.len()))
+        let counts = counts.map(|(label, count, code)| {
+            let code = if count == 0 { "2" } else { code };
+            let text = style::paint(code, &format!("{count} {label}"));
+            if label == "verified" && unchanged > 0 {
+                format!("{text} ({unchanged} passed before)")
+            } else {
+                text
+            }
         });
         eprintln!("{}", counts.join(", "));
     }
