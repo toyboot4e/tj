@@ -31,6 +31,8 @@
             hk
             mdsh
             nixfmt
+            python3
+            ruff
             rust-analyzer
             rustc
             rustfmt

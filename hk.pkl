@@ -28,6 +28,8 @@ local linters = new Mapping<String, Step> {
     fix = "mdsh"
     stage = List("README.md")
   }
+  ["ruff"] = Builtins.ruff
+  ["ruff-format"] = Builtins.ruff_format
   ["nixfmt"] = Builtins.nix_fmt
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor

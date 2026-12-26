@@ -1,6 +1,8 @@
 alias c := check
 alias f := fix
 alias d := doc
+alias df := docs-fix
+alias dfc := docs-fix-comments
 alias t := test
 alias tu := test-unit
 alias td := test-doc
@@ -48,6 +50,14 @@ mutants *args:
 # Build the API documentation. `just doc --open` shows it in the browser
 doc *args:
     cargo doc --no-deps {{ args }}
+
+# Review and fix the docstrings with Claude Code, in all files or the given ones
+docs-fix *paths:
+    claude "/docs-fix {{ paths }}"
+
+# Do the same for the other comments
+docs-fix-comments *paths:
+    claude "/docs-fix comments {{ paths }}"
 
 # Build the Nix package and run its checks
 nix:

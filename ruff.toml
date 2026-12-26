@@ -1,0 +1,18 @@
+line-length = 100
+
+[lint]
+select = ["ALL"]
+ignore = [
+  # They contradict each other or the formatter.
+  "COM812",
+  "D203",
+  "D213",
+  # Docs use the third person, as in Rust.
+  "D401",
+  # CC0 needs no notice.
+  "CPY001",
+  # Scripts print, run programs and aren't packages.
+  "INP001",
+  "S603",
+  "T201",
+]
