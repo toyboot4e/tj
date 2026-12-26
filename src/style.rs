@@ -23,8 +23,18 @@ pub fn bold(text: &str) -> String {
     paint("1", text)
 }
 
-/// Makes a link for terminals. Those that don't support links show only the text.
+/// Makes a URL a link, unless there are no codes for the terminal.
+#[must_use]
+pub fn url(url: &str) -> String {
+    if console::colors_enabled_stderr() {
+        link(url, url)
+    } else {
+        url.to_owned()
+    }
+}
+
+/// Makes an underlined link for terminals. Those that don't support links show only the text.
 #[must_use]
 pub fn link(url: &str, text: &str) -> String {
-    format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\")
+    format!("\x1b]8;;{url}\x1b\\\x1b[4m{text}\x1b[0m\x1b]8;;\x1b\\")
 }

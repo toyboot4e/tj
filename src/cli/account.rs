@@ -7,7 +7,7 @@ use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
-    style::bold,
+    style::{bold, url},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -41,15 +41,22 @@ impl Login {
             Service::AtCoder => {
                 eprintln!("{}\n", bold("Log in to AtCoder (set REVEL_SESSION)"));
                 eprintln!(
-                    "Log in with your browser first. Open the developer tools (F12), and copy the \
-                     value of the\n`REVEL_SESSION` cookie of `https://atcoder.jp` from \
-                     `Application` (Chrome) or `Storage` (Firefox).\n"
+                    "Log in with your browser first:\n{}\n",
+                    url("https://atcoder.jp")
+                );
+                eprintln!(
+                    "Open the developer tools (F12), and copy the value of the `REVEL_SESSION` \
+                     cookie\nfrom `Application` (Chrome) or `Storage` (Firefox).\n"
                 );
                 "REVEL_SESSION"
             }
             Service::Yukicoder => {
                 eprintln!("{}\n", bold("Log in to yukicoder (set an API key)"));
-                eprintln!("Copy your API key from https://yukicoder.me/auth/profile/edit\n");
+                eprintln!(
+                    "Log in with your browser first:\n{}\n",
+                    url("https://yukicoder.me")
+                );
+                eprintln!("Open your user page, and copy the API key (APIキー) near the bottom.\n");
                 "API key"
             }
         };

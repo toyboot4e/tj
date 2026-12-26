@@ -13,7 +13,7 @@ use crate::{
     http::Client,
     judge::{self, Problem, codeforces, yukicoder},
     process::which,
-    project,
+    project, style,
 };
 
 /// Commands that copy stdin. WSL finds the ones of Windows too.
@@ -90,10 +90,11 @@ impl Submit {
                     self.language.as_deref().unwrap_or_default(),
                 )?;
                 eprintln!(
-                    "submit {} to {url} as {} ({})",
+                    "submit {} as {} ({}) to:\n{}",
                     file.display(),
                     language.name,
-                    language.ver
+                    language.ver,
+                    style::url(&url)
                 );
                 if !self.yes && !confirm()? {
                     return Ok(false);
@@ -161,7 +162,11 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
     } else {
         eprintln!("warning: no clipboard command found, so copy the code yourself");
     }
-    println!("{url}");
+    if console::colors_enabled() {
+        println!("{}", style::link(url, url));
+    } else {
+        println!("{url}");
+    }
     if let Some([program, args @ ..]) = opener().as_deref() {
         let status = Command::new(program)
             .args(args)

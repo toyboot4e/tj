@@ -14,6 +14,7 @@ use crate::{
     http::{self, Client},
     paths::{TEST_DIR, VERIFY_CACHE, VERIFY_RECORDS},
     runner::CHECKER,
+    style,
 };
 
 pub mod aoj;
@@ -270,7 +271,7 @@ impl Cache {
         };
         let dir = cache_dir(Path::new(VERIFY_CACHE), url);
         if !is_cached(&dir, &problem) {
-            eprintln!("download: {url}");
+            eprintln!("download:\n{}", style::url(url));
             let format = Format::new(DEFAULT_FORMAT)?;
             fill(&dir, |dir| {
                 problem.download(client, kind, &dir.join(TEST_DIR), &format)

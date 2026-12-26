@@ -22,6 +22,7 @@ use crate::{
     process,
     project::Project,
     runner::{self, Display, Runner},
+    style,
 };
 
 /// What `g++` creates by default.
@@ -106,7 +107,11 @@ impl Listen {
             for case in problem.cases() {
                 format.write(&dir, &case)?;
             }
-            eprintln!("{}: saved to {}", problem.url, dir.display());
+            eprintln!(
+                "saved to {} from:\n{}",
+                dir.display(),
+                style::url(&problem.url)
+            );
             Ok(())
         });
         Ok(result?)

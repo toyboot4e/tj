@@ -328,12 +328,12 @@ fn downloads_ahead() {
     // Generating test cases would slow down the running program.
     let (_, stderr) = verify(&["generated.test.steps", "--timeout", "1"]);
     assert!(stderr.contains("not run: generated.test.steps"), "{stderr}");
-    assert!(!stderr.contains("download: "), "{stderr}");
+    assert!(!stderr.contains("download:\n"), "{stderr}");
 
     // The other time limit makes the slow file run again.
     let args = ["next.test.steps", "--timeout", "60", "--tle", "50"];
     let (is_success, stderr) = verify(&args);
     assert!(is_success, "{stderr}");
-    let download = stderr.find("download: ").unwrap();
+    let download = stderr.find("download:\n").unwrap();
     assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");
 }

@@ -43,8 +43,7 @@ fn groups_by_day_and_week() {
     let linked = table(&solved, true);
     assert_eq!(console::strip_ansi_codes(&linked), expected);
     // The contest of the submission counts, not the one in the ID of the problem.
-    let link =
-        "\x1b]8;;https://atcoder.jp/contests/abc100/tasks/arc099_a\x1b\\abc100A\x1b]8;;\x1b\\";
+    let link = "\x1b]8;;https://atcoder.jp/contests/abc100/tasks/arc099_a\x1b\\\x1b[4mabc100A\x1b[0m\x1b]8;;\x1b\\";
     assert!(linked.contains(link), "{linked:?}");
 }
 
