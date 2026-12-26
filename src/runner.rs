@@ -298,7 +298,10 @@ impl Runner {
             stderr_section(&outcome.execution).into_iter().collect()
         } else {
             let texts = Texts::read(case, outcome)?;
-            let mut diff = self.requested_diff(&texts, LINE_LENGTH);
+            let requested = texts.expected.as_deref();
+            let requested = requested.filter(|_| self.display == Display::Diff);
+            let mut diff =
+                requested.map(|expected| self.diff(&texts.output, expected).render(LINE_LENGTH));
             if let Some(expected) = &texts.expected
                 && self.display == Display::Summary
                 && outcome.verdict == Verdict::WrongAnswer
@@ -324,7 +327,8 @@ impl Runner {
         Ok(report)
     }
 
-    /// Returns the texts that explain an outcome with their titles, in full.
+    /// Returns the texts that explain an outcome with their titles, in full. A diff can replace the
+    /// output and the expected output.
     ///
     /// # Errors
     ///
@@ -333,16 +337,12 @@ impl Runner {
         &self,
         case: &CaseFiles,
         outcome: &Outcome,
+        is_diff: bool,
     ) -> Result<Vec<Section>, files::Error> {
         let texts = Texts::read(case, outcome)?;
-        let diff = self.requested_diff(&texts, usize::MAX);
+        let expected = texts.expected.as_deref().filter(|_| is_diff);
+        let diff = expected.map(|expected| self.diff(&texts.output, expected).render(usize::MAX));
         Ok(texts.sections(outcome, diff))
-    }
-
-    fn requested_diff(&self, texts: &Texts, line_length: usize) -> Option<String> {
-        let expected = texts.expected.as_deref()?;
-        (self.display == Display::Diff)
-            .then(|| self.diff(&texts.output, expected).render(line_length))
     }
 
     /// Returns a diff if it is easier to read than both outputs and shows only what matters.

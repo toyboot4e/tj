@@ -43,7 +43,7 @@ $ tj test -i -c ./naive
 [2m│[0m                [2m│[0m                                                             [2m│[0m
 [2m│[0m                [2m│[0m                                                             [2m│[0m
 [2m│[0m                [2m│[0m                                                             [2m│[0m
-[2m╰─[0m [1mj/k[0m [2mcase[0m  [1mn/N[0m [2mfailure[0m  [1mq[0m [2mquit[0m  [1mspace/^B[0m [2mpage[0m  [1m^D/^U[0m [2mhalf[0m  [1mg/G[0m [2mends[0m [2m─────────╯[0m
+[2m╰─[0m [1mj/k[0m [2mcase[0m  [1mn/N[0m [2mfailure[0m  [1md[0m [2mdiff[0m  [1mq[0m [2mquit[0m  [1mspace/^B[0m [2mpage[0m  [1m^D/^U[0m [2mhalf[0m  [1mg/G[0m [2mends[0m [2m─╯[0m
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3

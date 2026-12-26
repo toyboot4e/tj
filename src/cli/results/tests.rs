@@ -254,3 +254,28 @@ fn drops_colors_of_solutions() {
     let lines = &view.columns.lines;
     assert!(lines.contains(&"red".to_owned()), "{lines:?}");
 }
+
+#[test]
+fn toggles_diff() {
+    let dir = tempfile::tempdir().unwrap();
+    let cases = cases(dir.path(), &["print 2", "print 3"]);
+    let mut runner = runner(stub("run-stdin"));
+    for is_requested in [false, true] {
+        if is_requested {
+            runner.display = Display::Diff;
+        }
+        let mut view = View::new(&runner, &cases);
+        finish(&mut view, 1);
+        for is_diff in [is_requested, !is_requested, is_requested] {
+            let screen = draw(&mut view, (20, 80)).join("\n");
+            assert_eq!(screen.contains("── diff "), is_diff, "{screen}");
+            assert_eq!(screen.contains("── expected "), !is_diff, "{screen}");
+            let hint = if is_diff { " d outputs " } else { " d diff " };
+            assert!(screen.contains(hint), "{screen}");
+            view.press(&Key::Char('d'), 10);
+        }
+        // An earlier failure does not replace the case that the user looks at.
+        finish(&mut view, 0);
+        assert_eq!(view.selected(), 1);
+    }
+}

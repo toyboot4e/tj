@@ -17,7 +17,7 @@ use crate::{
     case::CaseFiles,
     error::Chain,
     parallel, process,
-    runner::{self, DIFF_TITLE, Outcome, Runner, Verdict, heading, summary},
+    runner::{self, DIFF_TITLE, Display, Outcome, Runner, Verdict, heading, summary},
     style,
 };
 
@@ -46,10 +46,12 @@ struct View<'a> {
     states: Vec<State>,
     /// The test case that the user chose. Until then, the first failure is shown.
     chosen: Option<usize>,
+    /// Shows a diff instead of the output and the expected output.
+    is_diff: bool,
     columns: Columns,
-    /// The index of the test case whose text is in the columns, whether it has finished, and the
-    /// width. The text is kept as it can be long.
-    key: Option<(usize, bool, usize)>,
+    /// The index of the test case whose text is in the columns, whether it has finished, the width,
+    /// and whether it has a diff. The text is kept as it can be long.
+    key: Option<(usize, bool, usize, bool)>,
 }
 
 /// Runs the test cases and shows them until the user quits, which stops those that still run.
@@ -152,6 +154,7 @@ impl<'a> View<'a> {
             cases,
             states: cases.iter().map(|_| State::Waiting).collect(),
             chosen: None,
+            is_diff: runner.display == Display::Diff,
             columns: Columns::default(),
             key: None,
         }
@@ -184,6 +187,12 @@ impl<'a> View<'a> {
         let failure = match key {
             Key::Char('n') => (selected + 1..count).find(is_failure),
             Key::Char('N') => (0..selected).rev().find(is_failure),
+            Key::Char('d') => {
+                self.is_diff = !self.is_diff;
+                // Results that arrive later must not replace the text.
+                self.chosen = Some(selected);
+                return;
+            }
             _ => {
                 let chosen = self.columns.press(key, page, selected, count);
                 self.chosen = chosen.or(self.chosen);
@@ -216,6 +225,7 @@ impl<'a> View<'a> {
             keys: &[
                 ("j/k", "case"),
                 ("n/N", "failure"),
+                ("d", if self.is_diff { "outputs" } else { "diff" }),
                 ("q", "quit"),
                 ("space/^B", "page"),
                 ("^D/^U", "half"),
@@ -257,7 +267,7 @@ impl<'a> View<'a> {
 
     /// Prepares the text of a test case, unless it is there already.
     fn wrap(&mut self, i: usize, width: usize) {
-        let key = Some((i, self.states[i].is_finished(), width));
+        let key = Some((i, self.states[i].is_finished(), width, self.is_diff));
         if self.key == key {
             return;
         }
@@ -265,7 +275,7 @@ impl<'a> View<'a> {
             State::Waiting | State::Running => Ok(vec![]),
             State::Done(outcome) => self
                 .runner
-                .sections(&self.cases[i], outcome)
+                .sections(&self.cases[i], outcome, self.is_diff)
                 .map_err(|e| Chain(&e).to_string()),
             State::Failed(e) => Err(Chain(e).to_string()),
         };

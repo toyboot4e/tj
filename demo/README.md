@@ -170,7 +170,7 @@ $ tj test -i -c ./naive
 │                │                                                             │
 │                │                                                             │
 │                │                                                             │
-╰─ j/k case  n/N failure  q quit  space/^B page  ^D/^U half  g/G ends ─────────╯
+╰─ j/k case  n/N failure  d diff  q quit  space/^B page  ^D/^U half  g/G ends ─╯
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
