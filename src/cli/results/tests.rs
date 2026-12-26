@@ -70,7 +70,9 @@ fn shows_progress_and_the_first_failure() {
     assert!(!view.is_finished());
 
     finish(&mut view, 0);
-    assert!(draw(&mut view, (20, 80))[0].starts_with("━━ WA 1/3 (stub) ━━ max "));
+    let summary = &draw(&mut view, (20, 80))[0];
+    assert!(summary.starts_with("━━ WA 1/3 max "), "{summary}");
+    assert!(summary.contains(" MB (stub) ━━"), "{summary}");
     assert!(view.is_finished());
     assert!(!view.result().unwrap());
 }

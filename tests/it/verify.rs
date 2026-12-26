@@ -622,14 +622,12 @@ fn summaries_tell_what_was_tested() {
         crate::project::stderr(&project.run(&["verify", "--force"]))
     };
     let stderr = verify(environment);
-    assert!(
-        stderr.contains("━━ AC 1/1 (a.test.cpp) ━━ max "),
-        "{stderr}"
-    );
+    assert!(stderr.contains("━━ AC 1/1 max "), "{stderr}");
+    assert!(stderr.contains(" MB (a.test.cpp) ━━"), "{stderr}");
     let path = std::path::Path::new("lib").join("b.test.steps");
-    let title = format!("━━ AC 1/1 ({}) ━━ max ", path.display());
+    let title = format!(" MB ({}) ━━", path.display());
     assert!(stderr.contains(&title), "{stderr}");
     let stderr = verify(&environment.repeat(2));
-    let title = "━━ AC 1/1 (a.test.cpp, c++) ━━ max ";
+    let title = " MB (a.test.cpp, c++) ━━";
     assert_eq!(stderr.matches(title).count(), 2, "{stderr}");
 }

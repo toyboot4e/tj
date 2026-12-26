@@ -1,16 +1,16 @@
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 [1m━━ verify: double.test.cpp ━━[0m
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-r8HSL8/a.out double.test.cpp
-✅ [1;32mAC[0m 1 (0.021 s, 1 MB)
-✅ [1;32mAC[0m 2 (0.001 s, 1 MB)
-✅ [1;32mAC[0m 3 (0.001 s, 1 MB)
-[1;32m━━ AC 3/3 (double.test.cpp) ━━ max 0.021 s, 1 MB ━━[0m
-[1m━━ verify: double_int.test.cpp ━━[0m
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jjcNxK/a.out double_int.test.cpp
-✅ [1;32mAC[0m 1 (0.019 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Q54iSI/a.out double.test.cpp
+✅ [1;32mAC[0m 1 (0.024 s, 1 MB)
 ✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
-❌ [1;31mWA[0m 3 (0.001 s, 1 MB)
+✅ [1;32mAC[0m 3 (0.002 s, 1 MB)
+[1;32m━━ AC 3/3 max 0.024 s, 1 MB (double.test.cpp) ━━[0m
+[1m━━ verify: double_int.test.cpp ━━[0m
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-CD8Cy3/a.out double_int.test.cpp
+✅ [1;32mAC[0m 1 (0.026 s, 1 MB)
+✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
+❌ [1;31mWA[0m 3 (0.002 s, 1 MB)
 [1minput:[0m
 2000000000
 
@@ -19,7 +19,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jjcNxK/a.out do
 
 [1mexpected:[0m
 4000000000
-[1;31m━━ WA 2/3 (double_int.test.cpp) ━━ max 0.019 s, 1 MB ━━[0m
+[1;31m━━ WA 2/3 max 0.026 s, 1 MB (double_int.test.cpp) ━━[0m
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged

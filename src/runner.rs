@@ -465,8 +465,9 @@ fn display(path: &Path) -> String {
 
 /// Sums up the test cases in one line, which looks different from [`Outcome::headline`].
 ///
-/// It has the first verdict other than AC, if any, the number of accepted test cases, the title
-/// unless it is empty, the longest time and the peak memory usage.
+/// It has the first verdict other than AC, if any, the number of accepted test cases, the longest
+/// time, the peak memory usage, and the title unless it is empty. The title is last, as it can be a
+/// long path.
 #[must_use]
 pub fn summary(title: &str, results: &[Measurements]) -> String {
     let accepted = results.iter().filter(|r| r.is_accepted()).count();
@@ -482,7 +483,7 @@ pub fn summary(title: &str, results: &[Measurements]) -> String {
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
     verdict.paint(&format!(
-        "━━ {verdict} {accepted}/{}{title} ━━ max {} ━━",
+        "━━ {verdict} {accepted}/{} max {}{title} ━━",
         results.len(),
         measured(slowest, heaviest)
     ))
