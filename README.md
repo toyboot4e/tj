@@ -19,6 +19,46 @@ Or install with Cargo:
 cargo install --locked --git https://github.com/toyboot4e/tj
 ```
 
+## Commands
+
+<!-- `$ cargo run -q -- --help` -->
+
+```
+Command line tools for competitive programming
+
+Usage: tj <COMMAND>
+
+Commands:
+  download         Download the test cases of a problem [aliases: d, dl]
+  listen           Receive samples from the Competitive Companion browser extension
+  test             Run a solution against test cases [alias: t]
+  test-reactive    Connect a solution to an interactive judge [alias: t/i]
+  generate-input   Generate random inputs, or look for one that breaks a solution [alias: g/i]
+  generate-output  Generate the missing outputs with a reference solution [alias: g/o]
+  submit           Submit a solution [alias: s]
+  watch            Wait for the verdict on the latest submission to Codeforces [alias: w]
+  login            Save a session cookie (AtCoder) or an API key (yukicoder)
+  logout           Delete saved credentials
+  session          Check whether the saved credentials work
+  new              Create a directory for a contest of AtCoder or Codeforces [alias: n]
+  add              Add tasks to the current contest directory [alias: a]
+  contest          Show a contest
+  task             Show a task
+  tasks            List the tasks of a contest
+  url              Show the URL of a contest or a task
+  format           Fill in a format string with a contest and a task
+  config-dir       Show the directory with config.toml and templates
+  templates        List the templates
+  verify           Verify a library with its `*.test.*` files [aliases: run, all]
+  help             Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+```
+
+`tj <command> --help` shows the options of each command.
+
 ## Supported online judges
 
 | Judge                 | Samples  | System cases        | Submit              |

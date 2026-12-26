@@ -22,6 +22,12 @@ local linters = new Mapping<String, Step> {
     exclude = List("tests/*/**")
     check = "echo 'move these to tests/it:' {{files}} && false"
   }
+  ["readme-help"] = new Step {
+    glob = List("README.md", "src/**/*.rs", "Cargo.toml", "Cargo.lock")
+    check = "mdsh --frozen"
+    fix = "mdsh"
+    stage = List("README.md")
+  }
   ["nixfmt"] = Builtins.nix_fmt
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor

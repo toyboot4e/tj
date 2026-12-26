@@ -28,6 +28,7 @@
             clippy
             gh-actions-lock
             hk
+            mdsh
             nixfmt
             rust-analyzer
             rustc
