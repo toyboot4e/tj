@@ -1,3 +1,5 @@
+set windows-shell := ["cmd.exe", "/C"]
+
 default: check test
 
 # Run every linter and formatter check
