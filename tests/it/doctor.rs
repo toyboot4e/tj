@@ -81,6 +81,7 @@ fn checks_settings_and_templates() {
     let text = project.succeed(&["doctor"]);
     let shows_dir = |line: &str| line.contains('✅') && line.ends_with("tj/templates");
     assert!(text.lines().any(shows_dir), "{text}");
+    assert!(!text.contains("no templates"), "{text}");
 
     project.write(config, "template = 'cpp'");
     let text = project.succeed(&["doctor"]);
