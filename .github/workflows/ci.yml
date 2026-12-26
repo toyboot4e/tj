@@ -23,6 +23,7 @@ jobs:
     env:
       # mbx would move `target` to where rust-cache doesn't look.
       MBX_DISABLE: "1"
+      HK_SKIP_STEPS: clippy-windows
     steps:
       - uses: actions/checkout@v7.0.1
         with:

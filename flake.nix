@@ -18,6 +18,8 @@
     {
       packages = forAllSystems (pkgs: {
         default = pkgs.callPackage ./package.nix { };
+        # This is not in the dev shell, as the toolchain takes over 1 GB.
+        clippy-windows = pkgs.callPackage ./clippy-windows.nix { };
       });
 
       checks = forAllSystems (pkgs: {

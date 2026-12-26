@@ -17,6 +17,11 @@ local linters = new Mapping<String, Step> {
     // `--fix` caps denied lints to warnings, so a second pass is what fails the hook.
     fix = "\(clippy) --fix --allow-dirty --allow-staged && \(clippy) -- -D warnings"
   }
+  // CI skips it, as another job runs Clippy on Windows.
+  ["clippy-windows"] = new Step {
+    glob = rustFiles
+    check = "nix run .#clippy-windows -- --quiet --all-targets -- -D warnings"
+  }
   ["rustdoc"] = new Step {
     glob = rustFiles
     check = "cargo doc --no-deps --document-private-items --quiet"
