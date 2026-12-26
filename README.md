@@ -282,6 +282,8 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->
 
+Two linters keep requests from bypassing these rules. [ast-grep](ast-grep/rules/no-direct-http.yml) rejects direct use of the HTTP library, `ureq`, outside of `src/http.rs`, and [cargo-deny](deny.toml) rejects other common HTTP crates. [hk](hk.pkl) runs both in the pre-commit hook and on CI.
+
 ## Not included
 
 - Bundling (`oj-bundle`)
