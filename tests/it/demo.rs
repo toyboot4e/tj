@@ -198,6 +198,95 @@ fn browses_until_quit() {
 }
 
 #[test]
+fn colors_progress_by_failures() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    for (name, input) in [("a", "0\n"), ("b", "1\n")] {
+        write(&project, &format!("home/test/{name}.in"), input);
+        write(&project, &format!("home/test/{name}.out"), "");
+    }
+    script(
+        &project,
+        "home/a.out",
+        "read n; [ $n = 0 ] || exec sleep 30; echo wrong",
+    );
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let output = record_terminal(&project, &root, &dir, 80, "tj test -i", "q", |output| {
+        output.contains("1/2 finished")
+    });
+    assert!(output.contains("\x1b[2K0/2 finished, 0 failed"), "{output}");
+    assert!(
+        output.contains("\x1b[31m1/2 finished, 1 failed"),
+        "{output}"
+    );
+}
+
+#[test]
+fn restores_terminal() {
+    let project = Project::new(&[]);
+    prepare(&project, "test");
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let command = "stty -g > before; tj test -i; stty -g > after";
+    let output = record_terminal(&project, &root, &dir, 80, command, "q", |output| {
+        output.contains("accepted")
+    });
+    let enable = output.find("\x1b[?1002h\x1b[?1006h").unwrap();
+    let disable = output.find("\x1b[?1006l\x1b[?1002l").unwrap();
+    assert!(enable < disable, "{output}");
+    let modes = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+    assert_eq!(modes("before"), modes("after"));
+}
+
+#[test]
+fn follows_standings_until_quit() {
+    let project = Project::new(&[]);
+    prepare(&project, "standings");
+    let url = format!("{CONTEST}/standings/json");
+    let is_ready = |output: &str| output.contains("no more updates") || output.contains("next in");
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let run = |command: &str, keys: &str| {
+        record_terminal(&project, &root, &dir, 80, command, keys, is_ready)
+    };
+
+    let output = run("tj standings -c abc300", "jq");
+    let last = last_screen(&output).unwrap();
+    let last = console::strip_ansi_codes(&last);
+    assert!(last.contains("9-20 of 20"), "{last}");
+    for command in [
+        "tj standings -c abc300 --once",
+        "tj standings -c abc300 < /dev/null",
+    ] {
+        let output = run(command, "q");
+        assert!(output.contains("victor"), "{output}");
+        assert!(!output.contains("j/k: "), "{output}");
+    }
+
+    // Neither final standings are followed, nor do users without a rating break the colors.
+    let mut standings: serde_json::Value = serde_json::from_str(&standings()).unwrap();
+    standings["Fixed"] = true.into();
+    for row in standings["StandingsData"].as_array_mut().unwrap() {
+        for key in ["Rating", "OldRating"] {
+            row[key] = 0.into();
+        }
+    }
+    page(&project, &url, &standings.to_string());
+    let output = record_terminal(
+        &project,
+        &root,
+        &dir,
+        80,
+        "tj standings -c abc300",
+        "q",
+        |output| output.contains("no more updates"),
+    );
+    assert!(output.contains("\x1b[32m"), "{output}");
+    assert!(!output.contains(";m"), "{output}");
+}
+
+#[test]
 fn asks_before_submission() {
     let project = Project::new(&[]);
     prepare(&project, "submit");
@@ -282,6 +371,20 @@ fn run_in_terminal(
     keys: &str,
     is_ready: impl Fn(&str) -> bool,
 ) -> String {
+    let output = record_terminal(project, root, dir, width, command, keys, is_ready);
+    last_screen(&output).unwrap_or(output)
+}
+
+/// Does the same as [`run_in_terminal`], but returns everything that the terminal gets.
+fn record_terminal(
+    project: &Project,
+    root: &Path,
+    dir: &Path,
+    width: u16,
+    command: &str,
+    keys: &str,
+    is_ready: impl Fn(&str) -> bool,
+) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     grantpt(&terminal).unwrap();
     unlockpt(&terminal).unwrap();
@@ -339,8 +442,7 @@ fn run_in_terminal(
     }
     closer.join().unwrap();
 
-    let output = String::from_utf8(output).unwrap().replace("\r\n", "\n");
-    last_screen(&output).unwrap_or(output)
+    String::from_utf8(output).unwrap().replace("\r\n", "\n")
 }
 
 /// Returns what a full-screen command shows at the end, or `None` for other commands.

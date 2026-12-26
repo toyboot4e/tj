@@ -6,7 +6,10 @@ use super::{
     CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, ScrollBar, Status, Title, USER_START, View, header,
     line, paint_row, rating_color,
 };
-use crate::judge::atcoder::{Account, Standings};
+use crate::{
+    cli::screen::{Action, Mouse},
+    judge::atcoder::{Account, Standings},
+};
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
     {"Assignment": "A", "TaskName": "First", "TaskScreenName": "x_a"},
@@ -195,4 +198,44 @@ fn shows_updates() {
     status.phase = Phase::Stopped;
     status.error = None;
     assert_eq!(title(&status, 80), "x: updated 80s ago, no more updates");
+}
+
+#[test]
+fn half_pages() {
+    let mut standings = standings();
+    let row = standings.rows[0].clone();
+    standings.rows = vec![row; 30];
+    let mut view = View {
+        only_favorites: false,
+        top: 0,
+        bar: ScrollBar::default(),
+    };
+    view.press(&Key::Char(CTRL_D), &standings, &account(), 10);
+    assert_eq!(view.top, 5);
+}
+
+#[test]
+fn uses_the_whole_window() {
+    let mut view = View {
+        only_favorites: false,
+        top: 0,
+        bar: ScrollBar::default(),
+    };
+    let standings = standings();
+    let table = header(&standings, false).chars().count();
+    for (width, is_compact) in [(table + 2, false), (table + 1, true)] {
+        let screen = draw(&mut view, &standings, (6, width));
+        assert_eq!(screen[2].contains(" o "), is_compact, "{width}");
+    }
+
+    // The bar is after a space, and its neighbors count too.
+    draw(&mut view, &standings, (6, 200));
+    for (column, is_hit) in [(table, true), (table + 2, true), (table + 3, false)] {
+        let mouse = Mouse {
+            action: Action::Press,
+            row: 4,
+            column,
+        };
+        assert_eq!(view.bar.handle(mouse).is_some(), is_hit, "{column}");
+    }
 }

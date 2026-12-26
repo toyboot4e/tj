@@ -79,8 +79,9 @@ fn wheel_scrolls() {
     let mut bar = bar(38);
     assert_eq!(act(&mut bar, Action::WheelDown, 0, 0), 40);
     assert_eq!(act(&mut bar, Action::WheelUp, 0, 0), 37);
-    bar.top = 1;
+    bar.top = 2;
     assert_eq!(act(&mut bar, Action::WheelUp, 0, 0), 0);
+    assert_eq!(act(&mut bar, Action::WheelDown, 0, 0), 3);
 }
 
 #[test]
@@ -124,10 +125,14 @@ fn reads_mouse() {
     assert_eq!(read("[<0;35;10m"), at(Action::Release, 34, 9));
     assert_eq!(read("[<32;300;1M"), at(Action::Drag, 299, 0));
     assert_eq!(read("[<64;1;1M"), at(Action::WheelUp, 0, 0));
-    // Control changes nothing.
+    // Shift, Alt and Control change nothing.
+    assert_eq!(read("[<68;1;1M"), at(Action::WheelUp, 0, 0));
+    assert_eq!(read("[<72;1;1M"), at(Action::WheelUp, 0, 0));
     assert_eq!(read("[<81;1;1M"), at(Action::WheelDown, 0, 0));
     // The right button and broken reports are skipped, along with the letters in them.
     assert_eq!(read("[<2;1;1Mq"), Some(Input::Key(Key::Char('q'))));
     assert_eq!(read("[<0;0;0Mq"), Some(Input::Key(Key::Char('q'))));
     assert_eq!(read("[<0;qMj"), Some(Input::Key(Key::Char('j'))));
+    let unknown = Key::UnknownEscSeq(vec!['[', '9', '9']);
+    assert_eq!(read("[99"), Some(Input::Key(unknown)));
 }

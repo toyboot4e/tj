@@ -198,3 +198,39 @@ fn wraps_and_cuts() {
     let long = "あ".repeat(TEXT_LIMIT);
     assert_eq!(cut(&long).len(), TEXT_LIMIT - TEXT_LIMIT % 3);
 }
+
+#[test]
+fn list_leaves_room_and_centers_the_chosen_case() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cases = cases(dir.path(), &[""; 20]);
+    cases[0].name = "long".repeat(20);
+    let runner = Runner::default();
+    let mut view = View::new(&runner, &cases);
+    view.chosen = Some(10);
+    let screen = draw(&mut view, (13, 80));
+    // Below the title, five cases are above the chosen one and five below it.
+    assert!(screen[6].starts_with(">     k"), "{screen:?}");
+    // The list takes up to half of the window.
+    let line = screen[1].chars().position(|c| c == '│');
+    assert_eq!(line, Some(41), "{screen:?}");
+}
+
+#[test]
+fn tells_if_text_is_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let cases = cases(dir.path(), &[""]);
+    let runner = runner(stub("print 2"));
+    for (length, is_cut) in [(TEXT_LIMIT, false), (TEXT_LIMIT + 1, true)] {
+        let mut outcome = runner.run_case(&cases[0]).unwrap();
+        outcome.execution.stdout = vec![b'x'; length];
+        let mut view = View::new(&runner, &cases);
+        view.states[0] = State::Done(outcome);
+        view.wrap(0, 80);
+        let has_note = view
+            .text
+            .lines
+            .iter()
+            .any(|line| line.contains("(the rest"));
+        assert_eq!(has_note, is_cut, "{length}");
+    }
+}

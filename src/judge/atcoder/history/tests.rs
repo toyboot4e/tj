@@ -103,3 +103,15 @@ fn refuses_invalid_names() {
     }
     assert!(requests.lock().unwrap().is_empty());
 }
+
+#[test]
+fn asks_again_from_the_start_of_the_overlap() {
+    let dir = tempfile::tempdir().unwrap();
+    let last = submission(2, 20 * DAY, "AC");
+    let (client, _) = server(vec![submission(1, 18 * DAY, "WJ"), last.clone()]);
+    history(&client, "Me", 0, dir.path()).unwrap();
+
+    let latest = [submission(1, 18 * DAY, "AC"), last];
+    let (client, _) = server(latest.to_vec());
+    assert_eq!(history(&client, "Me", 0, dir.path()).unwrap(), latest);
+}

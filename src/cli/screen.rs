@@ -4,8 +4,7 @@ use std::{io, time::Duration};
 
 use console::{Alignment, Key, Term, pad_str, truncate_str};
 
-use mouse::Action;
-pub(super) use mouse::{Capture, Input, Mouse, release};
+pub(super) use mouse::{Action, Capture, Input, Mouse, release};
 
 mod mouse;
 
