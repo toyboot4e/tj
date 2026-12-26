@@ -20,11 +20,17 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # mbx would move `target` to where rust-cache doesn't look.
+      MBX_DISABLE: "1"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          cmd-format: nix develop --command {0}
       - run: nix develop --command hk check --all
 
   test:
@@ -71,10 +77,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          cmd-format: nix develop ./tools#random --command {0}
       # The seeds are random, and printed to try the same cases again.
-      - run: nix develop --command just compare-configs
+      - run: nix develop .#random --command just compare-configs
         working-directory: tools
-      - run: nix develop --command just compare-outputs
+      - run: nix develop .#random --command just compare-outputs
         working-directory: tools
 
   metrics:

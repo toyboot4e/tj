@@ -33,24 +33,32 @@
         tj = tj.packages.${pkgs.stdenv.hostPlatform.system}.default;
       });
 
-      devShells = forAllSystems (pkgs: {
-        default =
-          let
-            inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) oj-verify tj;
-            inherit (pkgs.python3Packages) python toPythonModule;
-          in
-          pkgs.mkShell {
-            # To build `tj` from the working tree.
+      devShells = forAllSystems (
+        pkgs:
+        let
+          inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) oj-verify tj;
+          inherit (pkgs.python3Packages) python toPythonModule;
+          # For the comparisons on random cases, which build what they need of `tj` with Cargo.
+          random = pkgs.mkShell {
             inputsFrom = [ tj ];
             packages = [
               (python.withPackages (_: [ (toPythonModule oj-verify) ]))
+              pkgs.just
+            ];
+          };
+        in
+        {
+          inherit random;
+          default = pkgs.mkShell {
+            inputsFrom = [ random ];
+            packages = [
               pkgs.bun
               pkgs.git
               pkgs.hyperfine
-              pkgs.just
               tj
             ];
           };
-      });
+        }
+      );
     };
 }
