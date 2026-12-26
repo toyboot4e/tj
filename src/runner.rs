@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use crate::{
     case::{self, CaseFiles, Format},
-    compare::Comparator,
+    compare::{Comparator, Mismatch, Mode},
     files,
     parallel::{self, InOrder, Slots},
     process::{self, Execution},
@@ -27,6 +27,12 @@ pub const CHECKER: &str = if cfg!(windows) {
 const HEAD_LINES: usize = 20;
 const TAIL_LINES: usize = 10;
 const LINE_LENGTH: usize = 200;
+/// Shorter outputs are easy to compare without a diff.
+const MIN_DIFF_LINES: usize = 3;
+/// How much of the lines must match to show a diff without being asked, from 0 to 1.
+const MIN_DIFF_RATIO: f32 = 0.5;
+/// After this, a diff may be longer than needed.
+const DIFF_TIMEOUT: Duration = Duration::from_millis(200);
 const MEGABYTE: u64 = 1_000_000;
 
 #[derive(Debug, Error)]
@@ -86,6 +92,7 @@ impl Verdict {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Display {
+    /// Shorten texts, and show a diff if it explains a wrong answer better than both outputs.
     #[default]
     Summary,
     /// Show inputs and outputs in full.
@@ -265,17 +272,29 @@ impl Runner {
         if self.silent {
             return Ok(report);
         }
+        let mut mismatch = None;
         let is_expected = outcome.verdict == Verdict::Accepted && case.output.is_some();
         let sections = if is_expected {
             stderr_section(&outcome.execution).into_iter().collect()
         } else {
-            self.sections(case, outcome)?
+            let texts = Texts::read(case, outcome)?;
+            let mut diff = self.requested_diff(&texts);
+            if let Some(expected) = &texts.expected
+                && self.display == Display::Summary
+                && outcome.verdict == Verdict::WrongAnswer
+                && self.checker.is_none()
+            {
+                diff = self.helpful_diff(&texts.output, expected);
+                mismatch = self.comparator.mismatch(&texts.output, expected);
+            }
+            texts.sections(outcome, diff)
         };
         for (i, (title, content)) in sections.into_iter().enumerate() {
             let content = if self.display == Display::All {
                 content
             } else {
-                shorten(&content)
+                let is_compared = matches!(title, "output:" | "expected:");
+                shorten(&content, mismatch.filter(|_| is_compared))
             };
             if i > 0 {
                 report.push('\n');
@@ -295,26 +314,79 @@ impl Runner {
         case: &CaseFiles,
         outcome: &Outcome,
     ) -> Result<Vec<Section>, files::Error> {
+        let texts = Texts::read(case, outcome)?;
+        let diff = self.requested_diff(&texts);
+        Ok(texts.sections(outcome, diff))
+    }
+
+    fn requested_diff(&self, texts: &Texts) -> Option<String> {
+        let expected = texts.expected.as_deref()?;
+        (self.display == Display::Diff).then(|| self.diff(&texts.output, expected).0)
+    }
+
+    /// Returns a diff if it is easier to read than both outputs and shows only what matters.
+    fn helpful_diff(&self, output: &str, expected: &str) -> Option<String> {
+        let is_short = |text: &str| text.lines().nth(MIN_DIFF_LINES - 1).is_none();
+        if !self.comparator.is_exact() || is_short(output) || is_short(expected) {
+            return None;
+        }
+        let (diff, ratio) = self.diff(output, expected);
+        // The difference may be in the part of a long line that is cut.
+        let is_cut = diff
+            .lines()
+            .any(|line| line.chars().nth(LINE_LENGTH).is_some());
+        (ratio >= MIN_DIFF_RATIO && !is_cut).then_some(diff)
+    }
+
+    /// Returns a unified diff, and how much of the lines match from 0 to 1.
+    fn diff(&self, output: &str, expected: &str) -> (String, f32) {
+        let normalize = |text: &str| {
+            if self.comparator.mode == Mode::ExactMatch {
+                text.to_owned()
+            } else {
+                text.replace("\r\n", "\n")
+            }
+        };
+        let (output, expected) = (normalize(output), normalize(expected));
+        let diff = TextDiff::configure()
+            .timeout(DIFF_TIMEOUT)
+            .diff_lines(&expected, &output);
+        let text = diff.unified_diff().header("expected", "output").to_string();
+        (text, diff.ratio())
+    }
+}
+
+struct Texts {
+    input: String,
+    output: String,
+    expected: Option<String>,
+}
+
+impl Texts {
+    fn read(case: &CaseFiles, outcome: &Outcome) -> Result<Self, files::Error> {
         let text = |content: &[u8]| String::from_utf8_lossy(content).into_owned();
-        let output = text(&outcome.execution.stdout);
         let expected = case.output.as_deref().map(files::read).transpose()?;
-        let mut sections = vec![("input:", text(&files::read(&case.input)?))];
-        match expected.as_deref().map(text) {
-            Some(expected) if self.display == Display::Diff => {
-                let diff = TextDiff::from_lines(&expected, &output);
-                let diff = diff.unified_diff().header("expected", "output").to_string();
-                sections.push(("diff:", diff));
-            }
-            expected => {
-                sections.push(("output:", output));
-                sections.extend(expected.map(|expected| ("expected:", expected)));
-            }
+        Ok(Self {
+            input: text(&files::read(&case.input)?),
+            output: text(&outcome.execution.stdout),
+            expected: expected.as_deref().map(text),
+        })
+    }
+
+    /// Lists the texts, with the diff in place of both outputs if there is one.
+    fn sections(self, outcome: &Outcome, diff: Option<String>) -> Vec<Section> {
+        let mut sections = vec![("input:", self.input)];
+        if let Some(diff) = diff {
+            sections.push(("diff:", diff));
+        } else {
+            sections.push(("output:", self.output));
+            sections.extend(self.expected.map(|expected| ("expected:", expected)));
         }
         sections.extend(stderr_section(&outcome.execution));
         if !outcome.notes.is_empty() {
             sections.push(("note:", outcome.notes.clone()));
         }
-        Ok(sections)
+        sections
     }
 }
 
@@ -336,25 +408,53 @@ pub fn load(dir: &Path, format: &Format) -> Result<(Vec<CaseFiles>, Option<PathB
     Ok((format.find(dir)?, checker.is_file().then_some(checker)))
 }
 
-/// Cuts long lines and leaves out the middle of long texts.
-fn shorten(text: &str) -> String {
+/// Cuts long lines and leaves out the middle of long texts, or what is far from the mismatch if that
+/// would hide it.
+fn shorten(text: &str, mismatch: Option<Mismatch>) -> String {
     let lines: Vec<_> = text.lines().collect();
-    let omitted = lines.len().saturating_sub(HEAD_LINES + TAIL_LINES);
+    let shown = HEAD_LINES + TAIL_LINES;
+    let last_start = lines.len().saturating_sub(shown);
+    let ranges = match mismatch {
+        _ if last_start == 0 => [0..0, 0..lines.len()],
+        Some(Mismatch { line, .. }) if line >= HEAD_LINES => {
+            let start = (line - shown / 2).min(last_start);
+            [0..0, start..start + shown]
+        }
+        _ => [0..HEAD_LINES, lines.len() - TAIL_LINES..lines.len()],
+    };
+
     let mut result = String::new();
-    for (i, line) in lines.iter().enumerate() {
-        if omitted > 0 && i == HEAD_LINES {
-            result.extend(["... (", &omitted.to_string(), " lines)\n"]);
+    let omit = |result: &mut String, count: usize| {
+        if count > 0 {
+            result.extend(["... (", &count.to_string(), " lines)\n"]);
         }
-        if (HEAD_LINES..HEAD_LINES + omitted).contains(&i) {
-            continue;
+    };
+    let mut end = 0;
+    for range in ranges {
+        omit(&mut result, range.start - end);
+        end = range.end;
+        for i in range {
+            let column = mismatch.filter(|m| m.line == i).map_or(0, |m| m.column);
+            result.push_str(&shorten_line(lines[i], column));
+            result.push('\n');
         }
-        if let Some((end, _)) = line.char_indices().nth(LINE_LENGTH) {
-            result.push_str(&line[..end]);
-            result.push_str("...");
-        } else {
-            result.push_str(line);
-        }
-        result.push('\n');
+    }
+    omit(&mut result, lines.len() - end);
+    result
+}
+
+/// Cuts a long line so that the character at `column` is left.
+fn shorten_line(line: &str, column: usize) -> String {
+    let start = if column < LINE_LENGTH {
+        0
+    } else {
+        column - LINE_LENGTH / 2
+    };
+    let mut chars = line.chars().skip(start);
+    let mut result = if start > 0 { "..." } else { "" }.to_owned();
+    result.extend(chars.by_ref().take(LINE_LENGTH));
+    if chars.next().is_some() {
+        result.push_str("...");
     }
     result
 }

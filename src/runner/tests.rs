@@ -165,12 +165,82 @@ fn no_cases() {
 #[test]
 fn shortens() {
     let lines = |n: usize| (0..n).fold(String::new(), |text, i| text + &i.to_string() + "\n");
-    assert_eq!(shorten(&lines(30)), lines(30));
-    let short = shorten(&lines(100));
+    assert_eq!(shorten(&lines(30), None), lines(30));
+    let short = shorten(&lines(100), None);
     assert_eq!(short.lines().count(), 31);
     assert!(short.contains("19\n... (70 lines)\n90\n"), "{short}");
     assert_eq!(
-        shorten(&"あ".repeat(201)),
+        shorten(&"あ".repeat(201), None),
         format!("{}...\n", "あ".repeat(200))
     );
+}
+
+#[test]
+fn shortens_around_the_mismatch() {
+    let lines = (0..100).fold(String::new(), |text, i| text + &i.to_string() + "\n");
+    let at = |line| shorten(&lines, Some(Mismatch { line, column: 0 }));
+    assert_eq!(at(19), shorten(&lines, None));
+    let middle = at(50);
+    assert!(middle.starts_with("... (35 lines)\n35\n"), "{middle}");
+    assert!(middle.ends_with("\n64\n... (35 lines)\n"), "{middle}");
+    // The text can end before the mismatch.
+    for line in [99, 200] {
+        let end = at(line);
+        assert!(end.starts_with("... (70 lines)\n70\n"), "{end}");
+        assert!(end.ends_with("\n99\n"), "{end}");
+    }
+
+    let line = "a".repeat(300) + "b" + &"c".repeat(300);
+    let column = |column| shorten(&line, Some(Mismatch { line: 0, column }));
+    assert_eq!(column(199), format!("{}...\n", "a".repeat(200)));
+    let expected = format!("...{}b{}...\n", "a".repeat(100), "c".repeat(99));
+    assert_eq!(column(300), expected);
+}
+
+#[test]
+fn shows_helpful_diffs() {
+    let exact = Comparator::default();
+    let diff = |comparator, output: &str, expected: &str| {
+        let runner = Runner {
+            comparator,
+            ..Runner::default()
+        };
+        runner.helpful_diff(output, expected)
+    };
+    let found = diff(exact, "1\r\n2\r\n4\r\n", "1\n2\n3\n").unwrap();
+    assert!(found.ends_with(" 1\n 2\n-3\n+4\n"), "{found}");
+    assert_eq!(diff(exact, "1\n4\n", "1\n2\n3\n"), None);
+    assert_eq!(diff(exact, "1\n5\n6\n", "1\n2\n3\n"), None);
+    let long = "x".repeat(LINE_LENGTH);
+    let texts = [format!("1\n2\n{long}y\n"), format!("1\n2\n{long}z\n")];
+    assert_eq!(diff(exact, &texts[0], &texts[1]), None);
+    for comparator in [
+        Comparator {
+            error: Some(0.1),
+            ..exact
+        },
+        Comparator {
+            mode: Mode::IgnoreSpaces,
+            ..exact
+        },
+    ] {
+        assert_eq!(diff(comparator, "1\n2\n4\n", "1\n2\n3\n"), None);
+    }
+}
+
+#[test]
+fn reports_diffs_of_wrong_answers() {
+    let expected = "1\n2\n3\n";
+    let mut runner = Runner {
+        command: stub("cat"),
+        ..Runner::default()
+    };
+    let report = |runner: &Runner| verdict(runner, "1\n2\n4\n", Some(expected)).1;
+    let has_diff = |report: &str| report.contains("diff:\n") && !report.contains("output:\n");
+    assert!(has_diff(&report(&runner)));
+    runner.checker = Some(stub("exit 1"));
+    assert!(!has_diff(&report(&runner)));
+    runner.checker = None;
+    runner.display = Display::All;
+    assert!(!has_diff(&report(&runner)));
 }

@@ -75,3 +75,22 @@ proptest! {
         prop_assert_eq!(is_close(a, b, error), is_close(b, a, error));
     }
 }
+
+#[test]
+fn mismatches() {
+    let exact = Comparator::default();
+    let find = |comparator: Comparator, actual, expected| {
+        let found = comparator.mismatch(actual, expected);
+        found.map(|m| (m.line, m.column))
+    };
+    assert_eq!(find(exact, "1\r\n2\n", "1\n2\n"), None);
+    assert_eq!(find(exact, "1\nあb\n", "1\nあc\n"), Some((1, 1)));
+    assert_eq!(find(exact, "1\n", "1\n2\n"), Some((1, 0)));
+    assert_eq!(find(exact, "1\n2\n", "1\n"), Some((1, 0)));
+    assert_eq!(find(exact, "1", "1\n"), Some((0, 1)));
+    let float = Comparator {
+        error: Some(0.1),
+        ..exact
+    };
+    assert_eq!(find(float, "1.01\n25\n", "1\n22\n"), Some((1, 0)));
+}

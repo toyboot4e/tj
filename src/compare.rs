@@ -19,6 +19,14 @@ pub struct Comparator {
     pub error: Option<f64>,
 }
 
+/// The first difference between two texts, counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mismatch {
+    pub line: usize,
+    /// The number of characters before it in the line, or 0 if some differences don't matter.
+    pub column: usize,
+}
+
 impl Comparator {
     /// Tells whether the output is accepted.
     ///
@@ -50,6 +58,41 @@ impl Comparator {
                         .all(|(a, e)| self.words_match(a, e))
             }
         }
+    }
+
+    /// Finds where the output starts to differ, or returns `None` if every line matches.
+    ///
+    /// Lines are compared one by one, even with [`Mode::IgnoreSpacesAndNewlines`].
+    #[must_use]
+    pub fn mismatch(&self, actual: &str, expected: &str) -> Option<Mismatch> {
+        let (mut actual, mut expected) =
+            (actual.split_inclusive('\n'), expected.split_inclusive('\n'));
+        let mut line = 0;
+        loop {
+            let (a, e) = match (actual.next(), expected.next()) {
+                (None, None) => return None,
+                (a, e) => (a.unwrap_or_default(), e.unwrap_or_default()),
+            };
+            if !self.matches(a.as_bytes(), e.as_bytes()) {
+                let column = if self.is_exact() {
+                    a.chars().zip(e.chars()).take_while(|(a, e)| a == e).count()
+                } else {
+                    0
+                };
+                return Some(Mismatch { line, column });
+            }
+            line += 1;
+        }
+    }
+
+    /// Tells whether any difference matters, except for that between CRLF and LF.
+    #[must_use]
+    pub const fn is_exact(&self) -> bool {
+        self.error.is_none()
+            && matches!(
+                self.mode,
+                Mode::ExactMatch | Mode::CrlfInsensitiveExactMatch
+            )
     }
 
     fn words_match(&self, actual: &[u8], expected: &[u8]) -> bool {

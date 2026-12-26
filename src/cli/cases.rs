@@ -163,11 +163,12 @@ pub(super) struct Test {
     #[arg(short, long)]
     jobs: Option<usize>,
 
-    /// Show differences from the expected output
+    /// Always show differences from the expected output. By default, only wrong answers where most
+    /// lines match have them
     #[arg(short = 'D', long)]
     diff: bool,
 
-    /// Show inputs and outputs in full
+    /// Show inputs and outputs in full, without differences
     #[arg(long, conflicts_with = "diff")]
     full: bool,
 
