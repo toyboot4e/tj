@@ -130,7 +130,11 @@ fn templates() {
         spec.replace("COMMAND", command),
     )
     .unwrap();
+    fs::create_dir(templates.join(".git")).unwrap();
+    fs::write(templates.join("README.md"), "").unwrap();
     assert_eq!(Template::list(&templates).unwrap(), ["cpp"]);
+    let candidates = Template::candidates(&templates).unwrap();
+    assert_eq!(candidates, ["cpp", "not-a-template"]);
     assert!(Template::load(&templates, "none").is_err());
 
     let template = Template::load(&templates, "cpp").unwrap();
@@ -168,7 +172,7 @@ fn checks_templates() {
         r#"{"task": {"program": ["a", ["a", "{TaskID}"]], "static": ["a"], "submit": "{TaskID}"}}"#,
         r#"{"contest": {"static": [["a", "{ContestID}"]]}, "task": {"testdir": "{alphabet}"}}"#,
     ] {
-        check(json).unwrap();
+        assert!(check(json).is_empty(), "{json}");
     }
     for json in [
         r#"{"task": {"submit": "{x}"}}"#,
@@ -177,7 +181,7 @@ fn checks_templates() {
         r#"{"contest": {"static": [["a", "{TaskID}"]]}, "task": {}}"#,
     ] {
         assert!(
-            matches!(check(json), Err(Error::UnknownPlaceholder { .. })),
+            matches!(&*check(json), [Error::UnknownPlaceholder { .. }]),
             "{json}"
         );
     }
@@ -186,6 +190,8 @@ fn checks_templates() {
         r#"{"task": {"static": ["b"]}}"#,
         r#"{"contest": {"static": ["b"]}, "task": {}}"#,
     ] {
-        assert!(matches!(check(json), Err(Error::MissingFile(_))), "{json}");
+        assert!(matches!(&*check(json), [Error::MissingFile(_)]), "{json}");
     }
+    let json = r#"{"task": {"submit": "{x}", "program": ["b", ["c", "{y}"]]}}"#;
+    assert_eq!(check(json).len(), 4);
 }

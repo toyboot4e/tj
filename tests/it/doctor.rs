@@ -70,11 +70,19 @@ fn checks_settings_and_templates() {
     project.write(template, r#"{"task": {"program": ["main.cpp"]}}"#);
     assert!(problems(&project)[0].contains("main.cpp is missing"));
     project.write("../home/.config/tj/templates/cpp/main.cpp", "");
+    let misplaced = "../home/.config/tj/templates/rust/templates.json";
+    project.write(misplaced, "{}");
+    let found = problems(&project);
+    assert!(
+        matches!(&*found, [line] if line.starts_with("rust: template rust not found")),
+        "{found:?}"
+    );
+    std::fs::remove_dir_all(project.path("home/.config/tj/templates/rust")).unwrap();
     project.succeed(&["doctor"]);
 
     project.write(config, "template = 'cpp'");
     let text = project.succeed(&["doctor"]);
-    assert!(text.contains("template cpp (default)"), "{text}");
+    assert!(text.contains("✅ cpp (default)"), "{text}");
     project.write(config, "template = 'rust'");
     assert!(problems(&project)[0].contains("template rust not found"));
     project.write(config, "contest_dirname_format = '{TaskID}'");

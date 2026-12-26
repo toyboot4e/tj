@@ -118,6 +118,7 @@ fn check_settings(report: &mut Report) {
         Some(handle) => good(format_args!("codeforces_handle: {handle}")),
         None => note("codeforces_handle isn't set (`tj watch` needs it or a handle)"),
     }
+    section("Templates");
     if let Err(e) = check_templates(report, settings.default_template()) {
         report.problem(Chain(&e));
     }
@@ -125,7 +126,7 @@ fn check_settings(report: &mut Report) {
 
 fn check_templates(report: &mut Report, default: Option<&str>) -> Result<(), Error> {
     let dir = templates_dir()?;
-    let mut names = Template::list(&dir)?;
+    let mut names = Template::candidates(&dir)?;
     if names.is_empty() && default.is_none() {
         note(format_args!("no templates in {}", dir.display()));
     }
@@ -140,9 +141,13 @@ fn check_templates(report: &mut Report, default: Option<&str>) -> Result<(), Err
         } else {
             ""
         };
-        match Template::load(&dir, &name).and_then(|template| template.check()) {
-            Ok(()) => good(format_args!("template {name}{suffix}")),
-            Err(e) => report.problem(format_args!("template {name}{suffix}: {}", Chain(&e))),
+        let errors =
+            Template::load(&dir, &name).map_or_else(|e| vec![e], |template| template.check());
+        if errors.is_empty() {
+            good(format_args!("{name}{suffix}"));
+        }
+        for e in errors {
+            report.problem(format_args!("{name}{suffix}: {}", Chain(&e)));
         }
     }
     Ok(())

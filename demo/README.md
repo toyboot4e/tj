@@ -304,7 +304,8 @@ Accounts
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
-  ✅ template cpp (default)
+Templates
+  ✅ cpp (default)
 Current directory
   💡 not in a contest directory (no contest.acc.json found)
 Programs
@@ -329,7 +330,8 @@ Accounts
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
-  ✅ template cpp (default)
+Templates
+  ✅ cpp (default)
 Current directory
   ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
 Programs

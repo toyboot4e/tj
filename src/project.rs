@@ -300,28 +300,43 @@ impl Template {
     ///
     /// Fails if the directory cannot be read. Without the directory, there are no templates.
     pub fn list(templates: &Path) -> Result<Vec<String>, files::Error> {
+        let mut names = Self::candidates(templates)?;
+        names.retain(|name| templates.join(name).join(TEMPLATE_FILE).is_file());
+        Ok(names)
+    }
+
+    /// Does the same as [`Template::list`], but includes directories without `template.json` and
+    /// broken links, unless they are hidden.
+    ///
+    /// # Errors
+    ///
+    /// Fails if [`Template::list`] would.
+    pub fn candidates(templates: &Path) -> Result<Vec<String>, files::Error> {
         if matches!(templates.try_exists(), Ok(false)) {
             return Ok(vec![]);
         }
         let mut names: Vec<_> = files::entries(templates)?
             .iter()
-            .filter(|entry| entry.path().join(TEMPLATE_FILE).is_file())
+            .filter(|entry| {
+                let path = entry.path();
+                let is_hidden = entry.file_name().to_string_lossy().starts_with('.');
+                path.join(TEMPLATE_FILE).is_file() || !is_hidden && !path.is_file()
+            })
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .collect();
         names.sort();
         Ok(names)
     }
 
-    /// Checks that the files of the template exist and its format strings are valid.
-    ///
-    /// # Errors
-    ///
-    /// Fails for the first file or format string that is wrong.
-    pub fn check(&self) -> Result<(), Error> {
+    /// Checks that the files of the template exist and its format strings are valid. Returns an
+    /// error for each that is wrong.
+    #[must_use]
+    pub fn check(&self) -> Vec<Error> {
         let task = &self.spec.task;
-        for format in [&task.submit, &task.testdir].into_iter().flatten() {
-            check_format(format, true)?;
-        }
+        let formats = [&task.submit, &task.testdir].into_iter().flatten();
+        let mut errors: Vec<_> = formats
+            .filter_map(|format| check_format(format, true).err())
+            .collect();
         let contest = self.spec.contest.iter().flat_map(|c| &c.static_files);
         let files = task.program.iter().chain(&task.static_files);
         let files = files.map(|file| (file, true));
@@ -329,16 +344,16 @@ impl Template {
             let source = match file {
                 FileSpec::Same(name) => name,
                 FileSpec::Renamed(source, target) => {
-                    check_format(target, has_task)?;
+                    errors.extend(check_format(target, has_task).err());
                     source
                 }
             };
             let source = self.dir.join(source);
             if !source.exists() {
-                return Err(Error::MissingFile(source));
+                errors.push(Error::MissingFile(source));
             }
         }
-        Ok(())
+        errors
     }
 
     #[must_use]
