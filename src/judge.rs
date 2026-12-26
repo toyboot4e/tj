@@ -275,7 +275,7 @@ impl Cache {
         };
         let dir = cache_dir(Path::new(VERIFY_CACHE), url);
         if !is_cached(&dir, &problem) {
-            eprintln!("download:\n{}", style::url(url));
+            eprintln!("\ndownload: {}", style::url(url));
             let format = Format::new(DEFAULT_FORMAT)?;
             fill(&dir, |dir| {
                 problem.download(client, kind, &dir.join(TEST_DIR), &format)?;

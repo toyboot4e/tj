@@ -387,11 +387,10 @@ impl Verifier<'_> {
         }
         let is_standalone = attributes.contains_key("STANDALONE");
         let local_cases = local_cases(attributes, path)?;
-        let problem = match attributes.get("PROBLEM") {
+        let url = match attributes.get("PROBLEM") {
             _ if is_standalone => None,
-            Some(url) => Some(self.problem(url, log)?),
-            None if local_cases.is_some() => None,
-            None => return Err(Error::NoProblem),
+            None if local_cases.is_none() => return Err(Error::NoProblem),
+            url => url,
         };
 
         let mut runner = Runner {
@@ -409,15 +408,23 @@ impl Verifier<'_> {
             ..Runner::default()
         };
         let build = judge::build_dir()?;
-        if let Some(compile) = target.compile_command(path, self.basedir, build.path())? {
-            self.slots.run(|| {
-                if options.jobs <= 1 {
-                    process::run(&compile)
-                } else {
-                    process::run_logged(&compile, log)
-                }
-            })?;
-        }
+        let compile = target.compile_command(path, self.basedir, build.path())?;
+        let (problem, compiled) = parallel::join(
+            || url.map(|url| self.problem(url, log)).transpose(),
+            || {
+                compile.map_or(Ok(()), |compile| {
+                    self.slots.run(|| {
+                        if options.jobs <= 1 {
+                            process::run(&compile)
+                        } else {
+                            process::run_logged(&compile, log)
+                        }
+                    })
+                })
+            },
+        );
+        let problem = problem?;
+        compiled?;
         runner.command = target.execute_command(path, self.basedir, build.path())?;
 
         if is_standalone {

@@ -396,15 +396,35 @@ fn downloads_ahead() {
     // Generating test cases would slow down the running program.
     let (_, stderr) = verify(&["generated.test.steps", "--timeout", "1"]);
     assert!(stderr.contains("not run: generated.test.steps"), "{stderr}");
-    assert!(!stderr.contains("download:\n"), "{stderr}");
+    assert!(!stderr.contains("download:"), "{stderr}");
 
     // The other time limit makes the slow file run again.
     let args = ["next.test.steps", "--timeout", "60", "--tle", "50"];
     let (is_success, stderr) = verify(&args);
     assert!(is_success, "{stderr}");
-    let download = format!("download:\n{}\n", URL.replace("TEST", "NEXT"));
+    let download = format!("\n\ndownload: {}\n", URL.replace("TEST", "NEXT"));
     let download = stderr.find(&download).unwrap();
     assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");
+}
+
+#[test]
+fn compiles_while_preparing_problems() {
+    let library_checker = solution(2).replace(URL, "https://judge.yosupo.jp/problem/aplusb");
+    let project = project(&[
+        (
+            "downloaded.test.steps",
+            &solution(2).replace("TEST", "NEXT"),
+        ),
+        ("generated.test.steps", &library_checker),
+    ]);
+    // Cloning the repository of Library Checker fails.
+    project.copy_stub(&format!("bin/git{}", std::env::consts::EXE_SUFFIX));
+    for path in ["downloaded.test.steps", "generated.test.steps"] {
+        let output = project.offline(&["verify", path], &[]).output().unwrap();
+        let stderr = crate::project::stderr(&output);
+        assert!(stderr.contains("failed to prepare"), "{stderr}");
+        assert!(stderr.contains("$ stub copy"), "{stderr}");
+    }
 }
 
 #[test]
