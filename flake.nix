@@ -22,6 +22,7 @@
 
       checks = forAllSystems (pkgs: {
         inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) default;
+        tests = self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { doCheck = true; };
       });
 
       devShells = forAllSystems (pkgs: {

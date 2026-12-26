@@ -7,10 +7,10 @@ Command line tools for competitive programming in one binary. Targets the featur
 
 ## How to run
 
-Run with nix:
+Run with nix. The option lets it download the build from the binary cache instead of compiling:
 
 ```sh
-nix run github:toyboot4e/tj
+nix run --accept-flake-config github:toyboot4e/tj
 ```
 
 Or install with Cargo:

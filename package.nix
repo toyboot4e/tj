@@ -5,6 +5,7 @@
   pkg-config,
   aws-lc,
   git,
+  doCheck ? false,
 }:
 
 let
@@ -34,6 +35,9 @@ rustPlatform.buildRustPackage {
   ];
 
   buildInputs = [ aws-lc ];
+
+  # Users build this too, so only the checks of the flake run the tests.
+  inherit doCheck;
 
   # The tests listen on localhost.
   __darwinAllowLocalNetworking = true;
