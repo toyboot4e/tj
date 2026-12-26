@@ -89,11 +89,11 @@ metrics:
 
 # Report outdated crates, Nix inputs, GitHub Actions and so on, without changing anything
 outdated:
-    @bun tools/update.ts report
+    @bun tools/update/update.ts report
 
-# Update them in the working tree, and report what is left to do by hand
-update:
-    @bun tools/update.ts update
+# Update them in the working tree, and report what is left. `--breaking` includes breaking updates of crates
+update *args:
+    @bun tools/update/update.ts update {{ args }}
     git diff --stat
 
 # Build the Nix package and run its checks

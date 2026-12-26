@@ -8,7 +8,7 @@ Programs for the development of `tj`. Most of them compare it with [`oj`](https:
 | `compare-configs` | Compares how `tj verify` and `oj-verify` treat random config files and sources |
 | `compare-outputs` | Compares `tj test` with `oj test` on random outputs |
 | `etiquette.rs` | Prints the etiquette section of the main README |
-| `update.ts` | Reports and updates outdated dependencies and tools |
+| `update` | Reports and updates outdated dependencies and tools |
 
 `nix develop` in this directory provides both tools and everything else that the recipes need.
 

@@ -42,6 +42,7 @@
                 bun
                 cargo
                 cargo-deny
+                cargo-edit
                 cargo-mutants
                 clippy
                 gh-actions-lock

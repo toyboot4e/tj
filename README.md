@@ -330,7 +330,7 @@ just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the 
 just test-manual  # needs you at the terminal, accounts and Competitive Companion
 just mutants      # look for untested code
 just outdated     # report outdated dependencies and tools
-just update       # update them, without committing
+just update       # update them, without committing. `--breaking` includes breaking updates of crates
 ```
 
 - `just test-manual` submits with your accounts, so `tj login` first. Pass the start of a name to choose tests, such as `just test-manual listens`.

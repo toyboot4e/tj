@@ -1,29 +1,25 @@
 /** Reports what is outdated in this repository, and updates it. */
 
-import { globSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { globSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
+import { parseArgs } from "node:util";
+import { type Outdated, outdated, ROOT, read, revision, run, SHORT } from "./common.ts";
+import { crates, updateRequirements } from "./crates.ts";
+import { findLibraries, updateLibraries } from "./libraries.ts";
 
-interface Outdated {
-  name: string;
-  current: string;
-  latest: string;
-}
 interface Source {
   title: string;
-  /** What `just update` leaves alone, and why. */
+  /** What to do about what `just update` leaves alone. */
   note?: string;
+  /** Whether updates can break the build, so that they need `--breaking`. */
+  breaking?: boolean;
   find: () => Promise<Outdated[]>;
   update?: () => Promise<void>;
 }
 interface FlakeLock {
   nodes: { nixpkgs: { locked: { rev: string }; original: { ref: string } } };
 }
-interface Manifest {
-  libraries: Record<string, { url: string; rev: string }>;
-}
-
-const ROOT = resolve(import.meta.dir, "..");
 const MBX = join(ROOT, "mbx.nix");
 const MBX_URL = "https://github.com/jdx/mr-boxington";
 const MBX_VERSION = /version = "(?<version>[^"]+)"/u;
@@ -31,23 +27,26 @@ const MBX_BINARY = /(?<start>target = "(?<target>[^"]+)";\s*hash = ")[^"]+/gu;
 const WORKFLOWS = "*.{yml,yaml}";
 const ACTION = /(?<=uses: *)(?<name>(?<repo>[\w.-]+\/[\w.-]+)[\w./-]*)@(?<version>v[\d.]+)/gu;
 const RELEASE = /refs\/tags\/(?<version>v?\d+\.\d+\.\d+)$/gmu;
-const CRATE =
-  /^ *(?<status>Updating|Unchanged) (?<name>\S+) v(?<current>\S+)(?: -> v(?<compatible>\S+))?(?: \(available: v(?<latest>[^\s,)]+).*\))?$/gmu;
 const FLAKES = [".", "tools"];
-const SHORT = 10;
 
 const SOURCES: Source[] = [
   {
+    title: "Breaking updates of crates",
+    note: "`just update --breaking` makes them, and you fix the code",
+    breaking: true,
+    find: () => crates("breaking"),
+    update: updateRequirements,
+  },
+  {
     title: "Crates",
-    find: async () => (await crates()).filter(({ held }) => !held),
+    find: () => crates("compatible"),
     update: async () => {
       await run(["cargo", "update"]);
     },
   },
   {
-    title: "Crates held back by version requirements",
-    note: "edit Cargo.toml by hand, or update the crates that need them",
-    find: async () => (await crates()).filter(({ held }) => held),
+    title: "Crates held back on purpose or by other crates",
+    find: () => crates("held"),
   },
   {
     title: "Nixpkgs, with Rust and the linters",
@@ -61,21 +60,22 @@ const SOURCES: Source[] = [
   },
   { title: "mbx", find: findMbx, update: updateMbx },
   { title: "GitHub Actions", find: findActions, update: updateActions },
-  {
-    title: "Libraries of `just compare`",
-    note: "edit tools/compare/libraries.toml by hand, as the files to run can move",
-    find: findLibraries,
-  },
+  { title: "Libraries of `just compare`", find: findLibraries, update: updateLibraries },
 ];
 
 async function main(): Promise<void> {
-  const [mode, ...rest] = process.argv.slice(2);
-  if ((mode !== "report" && mode !== "update") || rest.length > 0) {
-    throw new Error("usage: update.ts report|update");
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { breaking: { type: "boolean", default: false } },
+  });
+  const [mode, ...rest] = positionals;
+  const known = mode === "update" || (mode === "report" && !values.breaking);
+  if (!known || rest.length > 0) {
+    throw new Error("usage: update.ts report|update [--breaking]");
   }
   if (mode === "update") {
-    for (const { title, update } of SOURCES) {
-      if (update) {
+    for (const { title, update, breaking } of SOURCES) {
+      if (update && (values.breaking || !breaking)) {
         console.log(`Updating: ${title}`);
         // biome-ignore lint/performance/noAwaitInLoops: Nix and Cargo print their progress.
         await attempt(title, update);
@@ -115,17 +115,6 @@ function show({ title, note }: Source, found: Outdated[]): void {
   }
 }
 
-async function crates(): Promise<(Outdated & { held: boolean })[]> {
-  const output = await run(["cargo", "update", "--dry-run", "--verbose", "--color", "never"]);
-  return [...output.matchAll(CRATE)].flatMap(({ groups = {} }) => {
-    const { name = "", current = "", compatible, latest } = groups;
-    return [
-      ...(compatible ? [{ name, current, latest: compatible, held: false }] : []),
-      ...(latest ? [{ name, current: compatible ?? current, latest, held: true }] : []),
-    ];
-  });
-}
-
 function findNixpkgs(): Promise<Outdated[]> {
   return outdated(FLAKES, async (flake) => {
     const path = join(flake, "flake.lock");
@@ -133,14 +122,6 @@ function findNixpkgs(): Promise<Outdated[]> {
     const { locked, original } = nodes.nixpkgs;
     const head = await revision("https://github.com/NixOS/nixpkgs", `refs/heads/${original.ref}`);
     return { name: path, current: locked.rev.slice(0, SHORT), latest: head.slice(0, SHORT) };
-  });
-}
-
-function findLibraries(): Promise<Outdated[]> {
-  const manifest = Bun.TOML.parse(read(join(ROOT, "tools/compare/libraries.toml"))) as Manifest;
-  return outdated(Object.entries(manifest.libraries), async ([name, { url, rev }]) => {
-    const head = await revision(url, "HEAD");
-    return { name, current: rev.slice(0, SHORT), latest: head.slice(0, SHORT) };
   });
 }
 
@@ -211,19 +192,6 @@ async function updateActions(): Promise<void> {
   await run(["gh-actions-lock", "--no-interactive"]);
 }
 
-async function outdated<T>(items: T[], check: (item: T) => Promise<Outdated>): Promise<Outdated[]> {
-  const checked = await Promise.all(items.map(check));
-  return checked.filter(({ current, latest }) => current !== latest);
-}
-
-async function revision(url: string, ref: string): Promise<string> {
-  const [rev] = (await run(["git", "ls-remote", url, ref])).split("\t");
-  if (!rev) {
-    throw new Error(`${url} has no ${ref}`);
-  }
-  return rev;
-}
-
 /** Returns the highest version among the tags, without prereleases. */
 async function latestRelease(url: string): Promise<string> {
   const tags = await run(["git", "ls-remote", "--tags", "--refs", url]);
@@ -233,25 +201,6 @@ async function latestRelease(url: string): Promise<string> {
     throw new Error(`${url} has no releases`);
   }
   return latest;
-}
-
-function read(path: string): string {
-  return readFileSync(path, "utf8");
-}
-
-/** Returns the output, with that to stderr after it, as Cargo reports updates there. */
-async function run(command: string[]): Promise<string> {
-  const child = Bun.spawn(command, { cwd: ROOT, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, status] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (status !== 0) {
-    // Cargo reports every retry before the cause.
-    throw new Error(`${command.join(" ")} failed: ${stderr.trim().split("\n").at(-1)?.trim()}`);
-  }
-  return stdout + stderr;
 }
 
 await main();
