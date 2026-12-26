@@ -10,7 +10,7 @@ use crate::{
     config::Config,
     files,
     http::Client,
-    paths,
+    parallel, paths,
     verify::{self, Split},
 };
 
@@ -22,9 +22,9 @@ pub(super) struct Verify {
     #[arg(long, help = format!("Path to the config file [default: {}]", paths::VERIFY_CONFIG))]
     config_file: Option<PathBuf>,
 
-    /// Number of files and test cases to run in parallel
-    #[arg(short, long, default_value_t = 1)]
-    jobs: usize,
+    /// Number of files and test cases to run in parallel [default: half of the CPUs, up to 8]
+    #[arg(short, long)]
+    jobs: Option<usize>,
 
     /// Stop starting new files after this many seconds, and fail if any are left
     #[arg(long, value_parser = parse_seconds)]
@@ -75,7 +75,7 @@ impl Verify {
         write_gitignore()?;
         let options = verify::Options {
             tle: self.tle,
-            jobs: self.jobs,
+            jobs: self.jobs.unwrap_or_else(parallel::timed_jobs),
             timeout: self.timeout,
             force: self.force,
         };

@@ -178,8 +178,10 @@ Name a file `*.test.*` and point it at a problem:
 ```sh
 tj verify                     # every verification file
 tj verify a.test.cpp          # chosen files
-tj verify -j 4                # up to 4 programs at the same time, with the output in order
+tj verify -j 1                # one program at a time, if a time is close to the limit
 ```
+
+Files and test cases run in parallel on half of the CPUs, up to 8, with the output in order.
 
 AtCoder problems are tested only with samples.
 
