@@ -22,6 +22,7 @@ use crate::{
 mod account;
 mod cases;
 mod contest;
+mod history;
 mod standings;
 mod submit;
 mod verify;
@@ -144,6 +145,8 @@ enum Command {
     Watch(watch::Watch),
     /// Follow the standings of a contest of AtCoder, with your favorite users
     Standings(standings::ShowStandings),
+    /// Show what a user solved on AtCoder in the last 4 weeks
+    History(history::History),
 
     /// Save a session cookie (AtCoder) or an API key (yukicoder)
     Login(account::Login),
@@ -210,6 +213,7 @@ impl Cli {
             Command::Submit(args) => args.run(&client()?),
             Command::Watch(args) => args.run(&client()?),
             Command::Standings(args) => args.run(&client()?).map(|()| true),
+            Command::History(args) => args.run(&client()?).map(|()| true),
             Command::Login(args) => args.run(),
             Command::Logout(args) => args.run().map(|()| true),
             Command::Session => account::show_session(&client()?),

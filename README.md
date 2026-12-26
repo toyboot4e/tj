@@ -38,6 +38,7 @@ Commands:
   submit           Submit a solution [alias: s]
   watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
   standings        Follow the standings of a contest of AtCoder, with your favorite users
+  history          Show what a user solved on AtCoder in the last 4 weeks
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
@@ -94,9 +95,12 @@ g++ -O2 main.cpp && tj test   # run ./a.out on the samples
 tj submit main.cpp            # copy the code and open the submission page
 tj watch                      # wait for the verdict
 tj standings                  # follow the standings, with your favorite users
+tj history                    # show what you solved in the last 4 weeks
 ```
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
+
+`history` gets the submissions from [AtCoder Problems](https://kenkoooo.com/atcoder/), which can lag behind AtCoder. Give it a user to use it without a login.
 
 ### Codeforces
 
@@ -255,6 +259,7 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 | `$XDG_DATA_HOME/tj/session.json` | Saved credentials |
 | `$XDG_CACHE_HOME/tj/library-checker-problems` | Clone of the Library Checker problems, to generate test cases |
 | `$XDG_CACHE_HOME/tj/library-checker-checkers` | Compiled checkers of Library Checker, which many problems share |
+| `$XDG_CACHE_HOME/tj/atcoder-submissions` | Latest submissions of users to AtCoder, for `tj history` |
 | `.verify-helper/config.toml` | Settings of `tj verify` |
 | `.verify-helper/.gitignore` | Created by `tj verify` to ignore its cache |
 | `.verify-helper/cache` | Test cases and temporary builds of `tj verify` |
@@ -279,12 +284,14 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 | `yukicoder.me` | 1s |
 | `judgeapi.u-aizu.ac.jp` | 1s |
 | `judgedat.u-aizu.ac.jp` | 100ms |
+| `kenkoooo.com` | 2s |
 | Others | 1s |
 
 - Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
 - `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
+- `tj history` keeps the submissions from AtCoder Problems, and asks only for the latest ones.
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->
 
@@ -327,5 +334,6 @@ This is a rewrite in Rust, not a translation or a copy, but the behavior and fil
 | [online-judge-tools](https://github.com/online-judge-tools/oj), its [API client](https://github.com/online-judge-tools/api-client) and [verification-helper](https://github.com/online-judge-tools/verification-helper) | MIT, Kimiyuki Onaka  |
 | [atcoder-cli](https://github.com/Tatamo/atcoder-cli)                                                                                                                                                                    | BSD-3-Clause, Tatamo |
 | [aclogin](https://github.com/key-moon/aclogin)                                                                                                                                                                          | MIT, key-moon        |
+| [acac-cli](https://github.com/RyosukeDTomita/acac-cli)                                                                                                                                                                  | MIT, Ryosuke D. Tomita |
 
 Thanks to their authors.

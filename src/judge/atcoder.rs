@@ -11,11 +11,14 @@ use super::InvalidSelector;
 use crate::{
     case::{self, Case, pair_samples},
     etiquette::ATCODER_POLL_INTERVAL,
+    files,
     http::{self, Client, parse_url},
 };
 
+mod history;
 mod standings;
 
+pub use history::{PastSubmission, history};
 pub use standings::{Account, Row, Score, Standings, account, standings};
 
 const ORIGIN: &str = "https://atcoder.jp";
@@ -51,8 +54,14 @@ pub enum Error {
     MalformedSubmission(&'static str),
     #[error("the list of favorite users has an unknown form")]
     MalformedFavorites,
+    #[error("invalid user name: {0}")]
+    InvalidUser(String),
+    #[error("failed to encode the submissions")]
+    Encode(#[source] serde_json::Error),
     #[error("timed out")]
     TimedOut,
+    #[error(transparent)]
+    File(#[from] files::Error),
     #[error(transparent)]
     Http(#[from] http::Error),
     #[error(transparent)]

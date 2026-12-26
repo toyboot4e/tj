@@ -16,6 +16,8 @@ pub const SESSION: &str = "$XDG_DATA_HOME/tj/session.json";
 pub const LIBRARY_CHECKER: &str = "$XDG_CACHE_HOME/tj/library-checker-problems";
 /// Compiled checkers of Library Checker, which many problems share
 pub const CHECKERS: &str = "$XDG_CACHE_HOME/tj/library-checker-checkers";
+/// Latest submissions of users to AtCoder, for `tj history`
+pub const ATCODER_SUBMISSIONS: &str = "$XDG_CACHE_HOME/tj/atcoder-submissions";
 /// Settings of `tj verify`
 pub const VERIFY_CONFIG: &str = ".verify-helper/config.toml";
 /// Created by `tj verify` to ignore its cache

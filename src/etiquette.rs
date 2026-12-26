@@ -12,7 +12,7 @@
 //! | Polling for standings | `tj standings` until it quits: [`ATCODER_STANDINGS_INTERVAL`], [`ATCODER_STANDINGS_TIMEOUT`] |
 //! | Other polling | none |
 //! | Retries | none |
-//! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |
+//! | Cache | `tj verify` downloads the test cases of a problem once and keeps them. `tj history` keeps submissions, and asks AtCoder Problems only for those since two days before the last one |
 //! | Identity | [`USER_AGENT`] |
 //! | Git | outside of the client: the problems of Library Checker are cloned once, and pulled at most once per run |
 
@@ -48,6 +48,11 @@ pub const HOSTS: &[Host] = &[
     Host {
         name: "judgedat.u-aizu.ac.jp",
         interval: Duration::from_millis(100),
+    },
+    // The API of AtCoder Problems asks to sleep for more than one second.
+    Host {
+        name: "kenkoooo.com",
+        interval: Duration::from_secs(2),
     },
 ];
 

@@ -1,0 +1,56 @@
+use super::*;
+
+fn submission(epoch_second: i64, contest: &str, problem: &str, result: &str) -> PastSubmission {
+    PastSubmission {
+        id: 0,
+        epoch_second,
+        problem_id: problem.to_owned(),
+        contest_id: contest.to_owned(),
+        result: result.to_owned(),
+    }
+}
+
+#[test]
+fn groups_by_day_and_week() {
+    // The start of 2026-06-20 in Japan, a Saturday.
+    let saturday = 1_781_881_200;
+    let submissions = [
+        submission(saturday, "abc463", "abc463_b", "AC"),
+        submission(saturday, "abc463", "abc463_c", "WA"),
+        submission(saturday + 1, "abc463", "abc463_a", "AC"),
+        submission(saturday + 2, "abc463", "abc463_a", "AC"),
+        submission(saturday + DAY - 1, "abc100", "arc099_a", "AC"),
+        submission(saturday + DAY, "abc463", "abc463_a", "AC"),
+        submission(saturday - 1, "APG4b", "APG4b_a", "AC"),
+    ];
+    let expected = "\
+┌──────────────────┬────┬─────────────────────────┐
+│ Date             │ AC │ Problems                │
+├──────────────────┼────┼─────────────────────────┤
+│ 2026-06-19 (Fri) │  1 │ APG4bA                  │
+│ 2026-06-20 (Sat) │  3 │ abc100A abc463A abc463B │
+├──────────────────┼────┼─────────────────────────┤
+│ week total       │  4 │                         │
+├──────────────────┼────┼─────────────────────────┤
+│ 2026-06-21 (Sun) │  1 │ abc463A                 │
+├──────────────────┼────┼─────────────────────────┤
+│ week total       │  1 │                         │
+└──────────────────┴────┴─────────────────────────┘
+";
+    assert_eq!(table(&solved(&submissions)), expected);
+}
+
+#[test]
+fn dates() {
+    for (day, expected) in [
+        (0, "1970-01-01 (Thu)"),
+        (11_016, "2000-02-29 (Tue)"),
+        (11_017, "2000-03-01 (Wed)"),
+        (20_818, "2026-12-31 (Thu)"),
+        (20_819, "2027-01-01 (Fri)"),
+        (47_540, "2100-02-28 (Sun)"),
+        (47_541, "2100-03-01 (Mon)"),
+    ] {
+        assert_eq!(date(day), expected);
+    }
+}

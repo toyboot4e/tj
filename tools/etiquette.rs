@@ -27,5 +27,9 @@ fn main() {
          open, for up to {} hours.",
         ATCODER_STANDINGS_TIMEOUT.as_secs() / 3600
     );
+    println!(
+        "- `tj history` keeps the submissions from AtCoder Problems, and asks only for the latest \
+         ones."
+    );
     println!("- The User-Agent is `{USER_AGENT}`.");
 }

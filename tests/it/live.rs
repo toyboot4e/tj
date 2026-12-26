@@ -52,6 +52,15 @@ fn creates_contests() {
 
 #[test]
 #[ignore = "accesses judges"]
+fn history() {
+    let project = Project::new(&[]);
+    // The second run uses the cache.
+    let table = project.succeed(&["history", "chokudai"]);
+    assert_eq!(project.succeed(&["history", "chokudai"]), table);
+}
+
+#[test]
+#[ignore = "accesses judges"]
 fn codeforces() {
     let project = Project::new(&[]);
     project.succeed(&["new", "1900", "--choice", "all"]);
