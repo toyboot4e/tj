@@ -87,7 +87,7 @@ fn cplusplus_macros() {
         ),
         ("ignored.test.cpp", &ignored.replace("#error ignored\n", "")),
     ]);
-    // Every environment has a C++ compiler under this name if it has a linker.
+    // `c++` is the usual name of the default compiler, be it GCC or Clang.
     project.write(
         ".verify-helper/config.toml",
         "[[languages.cpp.environments]]\nCXX = 'c++'\nCXXFLAGS = ['-std=c++17']\n",

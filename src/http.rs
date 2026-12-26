@@ -61,7 +61,8 @@ impl Client {
     }
 
     fn with_limiter(session: Session, limiter: Limiter) -> Self {
-        // Redirects are followed by hand, so that credentials never go to another host.
+        // `get` follows redirects itself, so that each request waits for its host and has only the
+        // credentials for it.
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)

@@ -69,7 +69,7 @@ fn main() -> Result<ExitCode> {
                     .spawn()?;
             }
             "exit" => return Ok(ExitCode::from(argument()?.parse::<u8>()?)),
-            // Checks that the files given by the remaining arguments have these words.
+            // Compares the next argument with the words of the remaining files, joined without spaces.
             "check" => {
                 println!("judged");
                 let expected = argument()?;

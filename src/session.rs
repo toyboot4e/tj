@@ -80,7 +80,7 @@ impl Session {
     fn write(&self, path: &Path) -> Result<(), Error> {
         let mut json = serde_json::to_vec_pretty(self).map_err(Error::Encode)?;
         json.push(b'\n');
-        // This makes the file readable only by the owner on Unix. On Windows, the home directory is.
+        // Only the owner can read the file on Unix. On Windows, the home directory protects it.
         Ok(files::write_atomically(path, &json)?)
     }
 }

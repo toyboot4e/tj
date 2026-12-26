@@ -85,7 +85,7 @@ impl Format {
     /// ```
     #[must_use]
     pub fn path(&self, name: &str, ext: &str) -> String {
-        // `%e` goes first because a name may contain it.
+        // The name is inserted last because it may contain `%e`.
         let (head, tail) = self.format.split_once("%s").unwrap_or_default();
         format!(
             "{}{name}{}",

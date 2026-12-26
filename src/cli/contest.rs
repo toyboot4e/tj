@@ -217,7 +217,7 @@ impl TaskOptions {
             .unwrap_or(&settings.test_dirname_format);
         let test_dir = (!self.no_tests).then(|| format(test_dir)).transpose()?;
         let problem = Problem::from_url(&task.url)?;
-        // `listen` fills these in.
+        // `tj listen` receives the samples of Codeforces instead.
         let has_samples = !matches!(problem, Problem::Codeforces(_));
         if let Some(test_dir) = test_dir.as_ref().filter(|_| has_samples) {
             let result = problem.download(

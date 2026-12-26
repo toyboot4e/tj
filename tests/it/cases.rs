@@ -78,7 +78,7 @@ fn generates_cases() {
     }
     project.succeed(&["test", "-c", "stub multiply 2"]);
 
-    // 0 * 2 == 0 * 0 and 2 * 2 == 2 + 2, but not for 1.
+    // Doubling and squaring give the same result only for 0 and 2.
     let hack = [&generator[..], &reference, &["--hack", "stub square"]].concat();
     project.succeed(&hack);
     let input: u32 = project.read("test/hack-000.in").trim().parse().unwrap();

@@ -103,7 +103,7 @@ impl Submit {
                     .map_err(judge::Error::from)?;
                 println!("{response}");
             }
-            // These judges accept submissions only from browsers.
+            // AtCoder accepts submissions only from browsers.
             Problem::AtCoder(problem) => hand_over(&problem.submit_url(), &file, &code)?,
             Problem::Codeforces(problem) => {
                 let handle = Settings::load()?.codeforces_handle;

@@ -159,7 +159,7 @@ pub fn run(
         if options.jobs <= 1 {
             return verifier.verify(path, &|text| eprint!("{text}"));
         }
-        // Print at once, so that files don't mix.
+        // Print everything about a file together, so that files don't mix.
         let buffer = Mutex::new(String::new());
         let outcome = verifier.verify(path, &|text| {
             buffer
