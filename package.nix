@@ -21,6 +21,7 @@ rustPlatform.buildRustPackage {
       ./Cargo.toml
       ./src
       ./tests
+      (lib.fileset.fileFilter (file: file.hasExt "rs") ./tools)
     ];
   };
 

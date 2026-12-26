@@ -27,7 +27,7 @@ if (kind !== "docs" && kind !== "comments") {
   process.exit(2);
 }
 if (paths.length === 0) {
-  paths.push("src", "tests", "examples");
+  paths.push("src", "tests", "tools");
 }
 
 const { exitCode, stdout } = Bun.spawnSync(

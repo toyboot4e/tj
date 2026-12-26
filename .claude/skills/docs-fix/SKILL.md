@@ -8,7 +8,7 @@ argument-hint: "[comments] [path...]"
 
 Run every command at the repository root. Arguments: `$ARGUMENTS`
 
-Without `comments`, handle only docstrings (`///` and `//!`). With `comments`, handle only the others (`//` and `/* */`). Paths limit the work to those files, and the default is all of `src`, `tests` and `examples`.
+Without `comments`, handle only docstrings (`///` and `//!`). With `comments`, handle only the others (`//` and `/* */`). Paths limit the work to those files, and the default is all of `src`, `tests` and `tools`.
 
 1. List them with `bun .claude/skills/docs-fix/list.ts docs [path...]` or `list.ts comments [path...]`. It prints each one with the line of code below it.
 2. Check each against the rules below. Read the code before changing what a comment claims: when they disagree, find out which is right, and report a bug in the code instead of documenting it.

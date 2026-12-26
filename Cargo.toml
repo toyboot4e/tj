@@ -41,6 +41,11 @@ proptest = "1"
 name = "stub"
 path = "src/testing/stub.rs"
 
+# Tools for development are examples for the same reason.
+[[example]]
+name = "etiquette"
+path = "tools/etiquette.rs"
+
 [profile.release]
 codegen-units = 1
 lto = true
