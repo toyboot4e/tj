@@ -11,7 +11,10 @@ use console::{Key, Term};
 
 use super::{
     Error,
-    screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Screen, TICK, fit, is_quit, read_keys, scroll_bar},
+    screen::{
+        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Screen, ScrollBar, TICK, fit, is_quit,
+        read_inputs,
+    },
     watch::atcoder_contest,
 };
 use crate::{
@@ -53,7 +56,7 @@ pub(super) struct ShowStandings {
 }
 
 enum Event {
-    Key(Key),
+    Input(Input),
     /// The standings are being downloaded.
     Start,
     Update(Result<Standings, atcoder::Error>),
@@ -66,6 +69,7 @@ struct View {
     only_favorites: bool,
     /// The index of the first row on the screen.
     top: usize,
+    bar: ScrollBar,
 }
 
 /// Where the standings come from.
@@ -114,6 +118,7 @@ impl ShowStandings {
         let view = View {
             only_favorites: self.favorites,
             top: 0,
+            bar: ScrollBar::default(),
         };
         if self.once || !io::stdout().is_terminal() || !io::stdin().is_terminal() {
             if let Some(problem) = problem {
@@ -151,12 +156,13 @@ fn follow(
     mut view: View,
 ) -> io::Result<()> {
     let term = Term::stdout();
+    let _capture = Capture::new()?;
     let (sender, events) = mpsc::channel();
     let (quit, quitting) = mpsc::channel::<()>();
     thread::scope(|scope| {
         let keys = sender.clone();
         scope.spawn(move || {
-            read_keys(|key| keys.send(Event::Key(key)).is_ok());
+            read_inputs(|input| keys.send(Event::Input(input)).is_ok());
         });
         let is_final = standings.is_final;
         scope.spawn(move || {
@@ -196,9 +202,12 @@ fn follow(
                 result = screen.show(&term, size, lines);
             }
             match events.recv_timeout(TICK) {
-                Ok(Event::Key(key)) if is_quit(&key) => break,
-                Ok(Event::Key(key)) => {
+                Ok(Event::Input(Input::Key(key))) if is_quit(&key) => break,
+                Ok(Event::Input(Input::Key(key))) => {
                     view.press(&key, &standings, account, page_size(size.0));
+                }
+                Ok(Event::Input(Input::Mouse(mouse))) => {
+                    view.top = view.bar.handle(mouse).unwrap_or(view.top);
                 }
                 Ok(Event::Start) => status.phase = Phase::Updating,
                 Ok(Event::Update(Ok(update))) => {
@@ -316,7 +325,7 @@ impl View {
 
     /// Returns the lines of the screen, whose size is the height and the width.
     fn draw(
-        &self,
+        &mut self,
         title: &Title,
         standings: &Standings,
         account: &Account,
@@ -348,7 +357,9 @@ impl View {
             fit(&header(standings, is_compact), width),
             mine.map_or_else(|| fit("you are not in the standings yet", width), paint),
         ];
-        let bar = scroll_bar(top, page, rows.len());
+        let position = (lines.len(), table_width + 1);
+        self.bar.update(position, top, page, rows.len());
+        let bar = self.bar.draw();
         lines.extend((0..page).map(|i| {
             let row = rows.get(top + i);
             let text = row.map_or_else(|| fit("", table_width), |row| paint(row));

@@ -222,7 +222,7 @@ impl Cli {
         now: SystemTime,
     ) -> Result<bool, Error> {
         raise_stack_limit();
-        kill_children_on_interrupt()?;
+        kill_children_on_interrupt(screen::release)?;
         match self.command {
             Command::Download(args) => args.run(&client()?).map(|()| true),
             Command::Listen(args) => args.run().map(|()| true),

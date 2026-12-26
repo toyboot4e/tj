@@ -28,7 +28,7 @@ wait4 = "0.1"
 zip = { version = "6", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["process", "termios"] }
 
 [target.'cfg(windows)'.dependencies]
 win32job = "2"

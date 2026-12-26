@@ -128,7 +128,7 @@ fn quitting_stops_solutions() {
     let command = "tj test -i -c ./stuck sample-1; echo $? > status; \
                    sleep 0.2; kill -0 $(cat pid) 2> /dev/null || echo stopped >> status";
     let dir = root.join("home");
-    let output = run_in_terminal(&project, &root, &dir, 80, command, |output| {
+    let output = run_in_terminal(&project, &root, &dir, 80, command, "q", |output| {
         let is_running = output.contains("is running");
         while is_running && !dir.join("pid").exists() {
             assert!(start.elapsed() < Duration::from_secs(20));
@@ -140,6 +140,36 @@ fn quitting_stops_solutions() {
     assert!(output.contains("0/1 finished"), "{output}");
     let status = fs::read_to_string(dir.join("status")).unwrap();
     assert_eq!(status, "1\nstopped\n");
+}
+
+#[test]
+fn mouse_moves_scroll_bar() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let input = "line\n".repeat(200);
+    write(&project, "home/test/a.in", &input);
+    write(&project, "home/test/a.out", "");
+    script(&project, "home/a.out", "echo wrong");
+    let root = project.path("").canonicalize().unwrap();
+    let show = |mouse: &str| {
+        let dir = root.join("home");
+        let keys = format!("{mouse}q");
+        let command = "tj test -i";
+        // The window has 16 lines, so the text is in the lines from 3 to 15.
+        run_in_terminal(&project, &root, &dir, 80, command, &keys, |output| {
+            output.contains("accepted")
+        })
+    };
+    let is_top = |output: &str| output.contains("input:");
+    assert!(is_top(&show("")));
+    let click = "\x1b[<0;80;15M\x1b[<0;80;15m";
+    assert!(show(click).contains("│ wrong"));
+    // Nothing moves after the release.
+    assert!(show(&format!("{click}\x1b[<32;80;1M")).contains("│ wrong"));
+    let hold = "\x1b[<0;80;3M\x1b[<32;80;9M";
+    let output = show(hold);
+    assert!(!is_top(&output) && !output.contains("│ wrong"), "{output}");
+    assert!(is_top(&show(&format!("{hold}\x1b[<32;10;1M"))));
 }
 
 /// Hides what differs in each run: measurements, temporary names and the clock.
@@ -175,7 +205,7 @@ fn record(name: &str, recording: &str) -> String {
             command.starts_with("tj standings") && output.contains("j/k: ")
                 || command.starts_with("tj test -i") && output.contains("accepted")
         };
-        let output = run_in_terminal(&project, &root, &dir, width, command, can_quit);
+        let output = run_in_terminal(&project, &root, &dir, width, command, "q", can_quit);
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));
     }
     text
@@ -183,14 +213,15 @@ fn record(name: &str, recording: &str) -> String {
 
 /// Runs a command like a user does, and returns the text that stays on the screen.
 ///
-/// Presses `q` once `can_quit` returns `true` for the output so far.
+/// Presses the keys once `is_ready` returns `true` for the output so far.
 fn run_in_terminal(
     project: &Project,
     root: &Path,
     dir: &Path,
     width: u16,
     command: &str,
-    can_quit: impl Fn(&str) -> bool,
+    keys: &str,
+    is_ready: impl Fn(&str) -> bool,
 ) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     grantpt(&terminal).unwrap();
@@ -231,15 +262,15 @@ fn run_in_terminal(
     drop(shell);
 
     let mut terminal = File::from(terminal);
-    let mut has_quit = false;
+    let mut has_pressed = false;
     let mut output = vec![];
     let mut buffer = [0; 4096];
     // Linux reports the end as an error.
     while let Ok(count @ 1..) = terminal.read(&mut buffer) {
         output.extend_from_slice(&buffer[..count]);
-        if !has_quit && can_quit(&String::from_utf8_lossy(&output)) {
-            terminal.write_all(b"q").unwrap();
-            has_quit = true;
+        if !has_pressed && is_ready(&String::from_utf8_lossy(&output)) {
+            terminal.write_all(keys.as_bytes()).unwrap();
+            has_pressed = true;
         }
     }
     child.wait().unwrap();

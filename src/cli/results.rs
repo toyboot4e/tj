@@ -10,7 +10,10 @@ use console::{Key, Term, measure_text_width, strip_ansi_codes, truncate_str};
 
 use super::{
     Error,
-    screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Screen, TICK, fit, is_quit, read_keys, scroll_bar},
+    screen::{
+        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Mouse, Screen, ScrollBar, TICK, fit,
+        is_quit, read_inputs,
+    },
 };
 use crate::{
     case::CaseFiles,
@@ -28,7 +31,7 @@ const LABEL_WIDTH: usize = 6;
 const TEXT_LIMIT: usize = 1 << 20;
 
 enum Event {
-    Key(Key),
+    Input(Input),
     /// The test case with the index is running.
     Start(usize),
     Finish(usize, Box<Result<Outcome, runner::Error>>),
@@ -49,6 +52,7 @@ struct View<'a> {
     chosen: Option<usize>,
     /// The index of the first line of the text on the screen.
     top: usize,
+    bar: ScrollBar,
     text: Text,
 }
 
@@ -68,12 +72,13 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
         return Err(runner::Error::NoCases.into());
     }
     let mut view = View::new(runner, cases);
+    let capture = Capture::new().map_err(Error::Terminal)?;
     let term = Term::stdout();
     let (sender, events) = mpsc::channel();
     thread::scope(|scope| {
         let keys = sender.clone();
         scope.spawn(move || {
-            read_keys(|key| keys.send(Event::Key(key)).is_ok());
+            read_inputs(|input| keys.send(Event::Input(input)).is_ok());
         });
         scope.spawn(move || {
             let indices: Vec<_> = (0..cases.len()).collect();
@@ -103,8 +108,9 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
                 result = screen.show(&term, size, view.draw(size));
             }
             match events.recv_timeout(TICK) {
-                Ok(Event::Key(key)) if is_quit(&key) => break,
-                Ok(Event::Key(key)) => view.press(&key, page_size(size.0)),
+                Ok(Event::Input(Input::Key(key))) if is_quit(&key) => break,
+                Ok(Event::Input(Input::Key(key))) => view.press(&key, page_size(size.0)),
+                Ok(Event::Input(Input::Mouse(mouse))) => view.handle(mouse),
                 Ok(Event::Start(i)) => view.states[i] = State::Running,
                 Ok(Event::Finish(i, result)) => {
                     view.states[i] = match *result {
@@ -117,6 +123,7 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
             }
         }
         println!();
+        drop(capture);
         if !view.is_finished() {
             process::kill_children_and_exit(1);
         }
@@ -162,6 +169,7 @@ impl<'a> View<'a> {
             states: cases.iter().map(|_| State::Waiting).collect(),
             chosen: None,
             top: 0,
+            bar: ScrollBar::default(),
             text: Text::default(),
         }
     }
@@ -221,6 +229,14 @@ impl<'a> View<'a> {
         self.chosen = Some(chosen);
     }
 
+    fn handle(&mut self, mouse: Mouse) {
+        if let Some(top) = self.bar.handle(mouse) {
+            self.top = top;
+            // Results that arrive later must not replace the text.
+            self.chosen = Some(self.selected());
+        }
+    }
+
     /// Returns the lines of the screen, whose size is the height and the width.
     fn draw(&mut self, (height, width): (usize, usize)) -> Vec<String> {
         let page = page_size(height);
@@ -232,7 +248,10 @@ impl<'a> View<'a> {
         self.wrap(selected, text_width);
         let text = &self.text.lines;
         let top = self.top.min(text.len().saturating_sub(page));
-        let bar = scroll_bar(top, page, text.len());
+        // The title and the headline are above the text.
+        self.bar
+            .update((2, list_width + text_width + 4), top, page, text.len());
+        let bar = self.bar.draw();
 
         let rows = page + 1;
         let first = selected

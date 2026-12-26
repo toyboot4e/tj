@@ -4,8 +4,16 @@ use std::{io, time::Duration};
 
 use console::{Alignment, Key, Term, pad_str, truncate_str};
 
+use mouse::Action;
+pub(super) use mouse::{Capture, Input, Mouse, release};
+
+mod mouse;
+
 /// How often to look at the clock and the size of the window.
 pub(super) const TICK: Duration = Duration::from_millis(100);
+
+/// How many rows the wheel scrolls.
+const WHEEL: usize = 3;
 
 pub(super) const CTRL_B: char = '\x02';
 pub(super) const CTRL_D: char = '\x04';
@@ -16,15 +24,15 @@ pub(super) const fn is_quit(key: &Key) -> bool {
     matches!(key, Key::Char('q') | Key::Escape | Key::CtrlC)
 }
 
-/// Passes keys to `send` until the user quits or `send` returns `false`.
+/// Passes keys and the mouse to `send` until the user quits or `send` returns `false`.
 ///
 /// Reading a key changes the mode of the terminal, so this must not outlive the view.
-pub(super) fn read_keys(send: impl Fn(Key) -> bool) {
+pub(super) fn read_inputs(send: impl Fn(Input) -> bool) {
     let term = Term::stdout();
     loop {
-        let key = term.read_key().unwrap_or(Key::Escape);
-        let is_last = is_quit(&key);
-        if !send(key) || is_last {
+        let input = mouse::read(&term).unwrap_or(Input::Key(Key::Escape));
+        let is_last = matches!(&input, Input::Key(key) if is_quit(key));
+        if !send(input) || is_last {
             break;
         }
     }
@@ -71,22 +79,88 @@ pub(super) fn fit(text: &str, width: usize) -> String {
     pad_str(&text, width, Alignment::Left, None).into_owned()
 }
 
-/// Returns a character for each line of the page. It is blank if every row fits.
-pub(super) fn scroll_bar(top: usize, page: usize, rows: usize) -> Vec<char> {
-    if rows <= page {
-        return vec![' '; page];
+/// A scroll bar that the mouse can move.
+#[derive(Default)]
+pub(super) struct ScrollBar {
+    /// The first row and the column on the screen.
+    position: (usize, usize),
+    top: usize,
+    page: usize,
+    rows: usize,
+    /// How far below the start of the thumb the user holds it.
+    held: Option<usize>,
+}
+
+impl ScrollBar {
+    /// Updates what the bar shows: a page of the rows from `top`.
+    pub(super) const fn update(
+        &mut self,
+        position: (usize, usize),
+        top: usize,
+        page: usize,
+        rows: usize,
+    ) {
+        self.position = position;
+        self.top = top;
+        self.page = page;
+        self.rows = rows;
     }
-    let length = (page * page / rows).max(1);
-    let start = top * (page - length) / (rows - page);
-    (0..page)
-        .map(|i| {
-            if (start..start + length).contains(&i) {
-                '█'
-            } else {
-                '│'
+
+    /// Returns where the thumb starts and its length, or `None` if every row fits.
+    fn thumb(&self) -> Option<(usize, usize)> {
+        let hidden = self.rows.checked_sub(self.page).filter(|&n| n > 0)?;
+        let length = (self.page * self.page / self.rows).max(1);
+        Some((self.top * (self.page - length) / hidden, length))
+    }
+
+    /// Returns a character for each line of the page. It is blank if every row fits.
+    pub(super) fn draw(&self) -> Vec<char> {
+        let Some((start, length)) = self.thumb() else {
+            return vec![' '; self.page];
+        };
+        (0..self.page)
+            .map(|i| {
+                if (start..start + length).contains(&i) {
+                    '█'
+                } else {
+                    '│'
+                }
+            })
+            .collect()
+    }
+
+    /// Returns the new first row if the mouse scrolls.
+    pub(super) fn handle(&mut self, mouse: Mouse) -> Option<usize> {
+        let (start, length) = self.thumb()?;
+        let (first, column) = self.position;
+        match mouse.action {
+            Action::WheelUp => return Some(self.top.saturating_sub(WHEEL)),
+            Action::WheelDown => return Some((self.top + WHEEL).min(self.rows - self.page)),
+            Action::Release => {
+                self.held = None;
+                return None;
             }
-        })
-        .collect()
+            Action::Press => {
+                // One column is hard to hit, and nothing else is next to it.
+                let is_hit = mouse.column.abs_diff(column) <= 1
+                    && (first..first + self.page).contains(&mouse.row);
+                let row = mouse.row.saturating_sub(first);
+                self.held = is_hit.then(|| {
+                    if (start..start + length).contains(&row) {
+                        row - start
+                    } else {
+                        length / 2
+                    }
+                });
+            }
+            Action::Drag => {}
+        }
+        let free = self.page - length;
+        let target = mouse.row.saturating_sub(first).saturating_sub(self.held?);
+        let target = target.min(free);
+        // Many rows share a position of the thumb, so don't move between them.
+        (target != start).then(|| (target * (self.rows - self.page)).div_ceil(free))
+    }
 }
 
 #[cfg(test)]

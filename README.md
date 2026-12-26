@@ -143,6 +143,8 @@ It uses half of the CPUs, up to 8, as programs that compete for the CPU take lon
 
 `tj test -i` opens a view to browse the results while the test cases run, with the full input, output, expected output and stderr of each. `j` and `k` choose a test case, `n` and `N` go to the next and the previous failure, space and `^B` scroll, and `q` quits.
 
+The scroll bars of `tj test -i` and `tj standings` can be dragged or clicked, and the wheel scrolls too, except on Windows. To select text with the mouse, hold Shift, or Option in some terminals.
+
 ### Finding a failing case
 
 Generate random inputs until your solution and a naive one disagree:

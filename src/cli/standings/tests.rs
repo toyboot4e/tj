@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use console::Key;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, USER_START, View, header, line,
-    paint_row, rating_color,
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, ScrollBar, Status, Title, USER_START, View, header,
+    line, paint_row, rating_color,
 };
 use crate::judge::atcoder::{Account, Standings};
 
@@ -36,7 +36,7 @@ fn account() -> Account {
     }
 }
 
-fn draw(view: &View, standings: &Standings, size: (usize, usize)) -> Vec<String> {
+fn draw(view: &mut View, standings: &Standings, size: (usize, usize)) -> Vec<String> {
     let title = Title {
         text: "title".into(),
         paint: str::to_owned,
@@ -45,7 +45,7 @@ fn draw(view: &View, standings: &Standings, size: (usize, usize)) -> Vec<String>
 }
 
 /// Lists the users in the rows of a screen, without the user's own row on top.
-fn users(view: &View, page: usize) -> Vec<&'static str> {
+fn users(view: &mut View, page: usize) -> Vec<&'static str> {
     let screen = draw(view, &standings(), (page + 4, 200));
     let name = |line: &String| {
         let mut names = ["first", "friend", "third", "me"].into_iter();
@@ -115,10 +115,11 @@ fn scrolls() {
     let mut view = View {
         only_favorites: false,
         top: 0,
+        bar: ScrollBar::default(),
     };
     let mut press = |key| {
         view.press(&key, &standings(), &account(), 2);
-        users(&view, 2)
+        users(&mut view, 2)
     };
     let first = ["first", "friend"];
     let middle = ["friend", "third"];
@@ -146,26 +147,27 @@ fn scrolls() {
 
 #[test]
 fn fits_window() {
-    let view = View {
+    let mut view = View {
         only_favorites: false,
         top: 9,
+        bar: ScrollBar::default(),
     };
     let mut standings = standings();
     for size in [(1, 1), (3, 5), (5, 12), (6, 60), (30, 200)] {
-        let screen = draw(&view, &standings, size);
+        let screen = draw(&mut view, &standings, size);
         assert_eq!(screen.len(), size.0);
         let fits = |line: &String| console::strip_ansi_codes(line).chars().count() <= size.1.max(2);
         assert!(screen.iter().all(fits), "{size:?}: {screen:?}");
     }
-    assert!(draw(&view, &standings, (6, 60))[2].contains(" o "));
-    assert!(draw(&view, &standings, (6, 80))[2].contains(" 1:23 "));
+    assert!(draw(&mut view, &standings, (6, 60))[2].contains(" o "));
+    assert!(draw(&mut view, &standings, (6, 80))[2].contains(" 1:23 "));
     // The scroll bar is next to the table, even in a wide window.
-    let screen = draw(&view, &standings, (6, 200));
+    let screen = draw(&mut view, &standings, (6, 200));
     assert!(screen[4].ends_with(" █"), "{screen:?}");
     let table = screen[1].trim_end().chars().count();
     assert_eq!(screen[4].chars().count(), table + 2);
     standings.rows.clear();
-    let screen = draw(&view, &standings, (5, 80));
+    let screen = draw(&mut view, &standings, (5, 80));
     assert!(screen[2].contains("not in the standings"));
     assert!(screen[4].starts_with("0-0 of 0"));
 }

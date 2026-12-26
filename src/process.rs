@@ -282,13 +282,16 @@ pub fn which(name: &str) -> Option<PathBuf> {
         .find(|path| platform::is_executable(path))
 }
 
-/// Makes Ctrl-C stop the programs under test too.
+/// Makes Ctrl-C stop the programs under test too, after `cleanup`.
 ///
 /// # Errors
 ///
 /// Fails if there is a handler already.
-pub fn kill_children_on_interrupt() -> Result<(), Error> {
-    Ok(ctrlc::set_handler(|| Group::kill_all_and_exit(130))?)
+pub fn kill_children_on_interrupt(cleanup: fn()) -> Result<(), Error> {
+    Ok(ctrlc::set_handler(move || {
+        cleanup();
+        Group::kill_all_and_exit(130)
+    })?)
 }
 
 /// Stops the programs that [`execute`] still runs, and exits.
