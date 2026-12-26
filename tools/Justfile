@@ -6,12 +6,14 @@ alias v := verify
 
 default: bench
 
-# Verify the library with both tools, which also downloads the test cases
+# Verify the library in `examples` with both tools, which also downloads the test cases
+[working-directory: "../examples"]
 verify:
     tj verify
     oj-verify run
 
 # Compare full runs, then runs with nothing to do
+[working-directory: "../examples"]
 bench: verify
     hyperfine --runs 3 --export-markdown full.md \
         --prepare 'rm -f .verify-helper/timestamps.local.json' \

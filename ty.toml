@@ -2,5 +2,5 @@
 all = "error"
 
 [analysis]
-# Only the dev shell of `examples` has them.
+# Only the dev shell of `tools` has them.
 allowed-unresolved-imports = ["onlinejudge_command.**", "onlinejudge_verify.**"]

@@ -46,6 +46,18 @@ path = "src/testing/stub.rs"
 name = "etiquette"
 path = "tools/etiquette.rs"
 
+[[example]]
+name = "compare"
+path = "tools/compare/main.rs"
+
+[[example]]
+name = "compare-configs"
+path = "tools/compare-configs/main.rs"
+
+[[example]]
+name = "compare-outputs"
+path = "tools/compare-outputs/main.rs"
+
 [profile.release]
 codegen-units = 1
 lto = true
