@@ -341,7 +341,7 @@ just              # lint and test
 just test-live    # run the tests that access the judges
 just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard
 just test-manual  # needs you at the terminal, accounts and Competitive Companion
-just mutants      # look for untested code
+just mutants-main # look for untested code in what changed on `main` since the last run
 just outdated     # report outdated dependencies and tools
 just update       # update them, without committing. `--breaking` includes breaking updates of crates
 ```

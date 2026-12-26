@@ -11,6 +11,7 @@ alias tm := test-manual
 alias tc := test-contest
 alias m := mutants
 alias mi := mutants-iterate
+alias mm := mutants-main
 alias mf := mutants-fix
 alias n := nix
 alias r := run
@@ -71,16 +72,48 @@ test-manual name="":
 test-contest judge:
     cargo test running::{{ judge }} -- --ignored --nocapture --test-threads=1
 
+# mbx turns off incremental compilation, and cannot cache builds in the temporary directories of cargo-mutants
+without_mbx := "MBX_DISABLE=1"
+
 mutants *args:
-    cargo mutants {{ args }}
+    {{ without_mbx }} cargo mutants {{ args }}
 
 # Look again, skipping what the tests caught in earlier runs
 mutants-iterate *args:
-    cargo mutants --iterate {{ args }}
+    {{ without_mbx }} cargo mutants --iterate {{ args }}
 
-# Add tests for missed mutants with Claude Code, in all code or that changed since a commit
-mutants-fix commit="":
-    claude "/mutants-fix {{ commit }}"
+# Look for untested code on `main`, in what changed since the last run, `all` code or that since a commit
+mutants-main since="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    since={{ quote(since) }}
+    # This worktree stays, so that the results do too.
+    tree="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/worktrees/mutants"
+    [ -d "$tree" ] || git worktree add --detach "$tree" main
+    git -C "$tree" switch --quiet --detach main
+    cd "$tree"
+    commit=$(git rev-parse HEAD)
+    last=refs/mutants/last
+    base=${since:-$(git rev-parse --quiet --verify "$last" || echo all)}
+    options=(-j 2)
+    if [ "$base" != all ]; then
+        diff=$(mktemp)
+        trap 'rm -f "$diff"' EXIT
+        git diff "$base" "$commit" -- src > "$diff"
+        options+=(--in-diff "$diff")
+    fi
+    echo "mutants of $commit since $base"
+    status=0
+    {{ without_mbx }} cargo mutants "${options[@]}" || status=$?
+    # Missed mutants and timeouts end with 2 and 3. Other failures leave code unchecked.
+    case $status in
+        0 | 2 | 3) [ -n "$since" ] && [ "$since" != all ] || git update-ref "$last" "$commit" ;;
+    esac
+    exit "$status"
+
+# Add tests for missed mutants with Claude Code. The argument is that of `mutants-main`
+mutants-fix since="":
+    claude "/mutants-fix {{ since }}"
 
 # Build the API documentation. `just doc --open` shows it in the browser
 doc *args:

@@ -1,7 +1,7 @@
 ---
 name: mutants-fix
-description: Run cargo-mutants on tj and add tests for the mutants that no test catches, then land them. Use when the user asks to run or fix mutants, or to look for untested code. An argument limits it to code changed since that commit.
-argument-hint: "[commit]"
+description: Run cargo-mutants on tj and add tests for the mutants that no test catches, then land them. Use when the user asks to run or fix mutants, or to look for untested code. Without an argument, it looks at what changed on main since the last run. `all` looks at all code, and a commit at what changed since it.
+argument-hint: "[all | commit]"
 ---
 
 # Fix missed mutants
@@ -9,12 +9,13 @@ argument-hint: "[commit]"
 Argument: `$ARGUMENTS`
 
 1. Work in your own worktree as `AGENTS.md` says, up to date with `main`.
-2. Start the run in the background, so that you are told when it ends:
-   - Without an argument, copy `mutants.out` of the main checkout into the worktree if it exists, which only reads from there. Then run `just mutants-iterate -j 2`, which skips what earlier runs caught. It can take hours, as mutants whose line moved run again.
-   - With a commit, save `git diff <commit> HEAD -- src` to a file outside of the repository and run `just mutants -j 2 --in-diff <file>`.
-3. Tell the user how many mutants there are. The run uses its own copy of the code, so write tests for the entries of `mutants.out/missed.txt` while it goes on.
+2. Run `just mutants-main $ARGUMENTS` in the background, so that you are told when it ends. Do not start it while another one runs.
+   - It checks the commit of `main` in the worktree `.claude/worktrees/mutants` of the main checkout, which stays for later runs. Never edit files there or remove it.
+   - `refs/mutants/last` is the commit that the last run checked. Later runs do not show its missed mutants again, so handle all of them.
+   - A run with `all` can take more than an hour. Suggest one once in a while, as other runs do not notice when changes to tests leave old code untested.
+3. Tell the user how many mutants there are. Write tests in your own worktree for the entries of `mutants.out/missed.txt` in the worktree of the run while it goes on.
 4. Add tests by the rules below.
-5. When it ends, run `just mutants -j 2 --re <regex>` for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed.
+5. When it ends, run `just mutants -j 2 --re <regex>` in your own worktree for the mutants that you handled and for those in `timeout.txt` that look like false alarms of a busy computer. Fix what is still missed. `--re` adds every mutant that deletes a field, about 24 of them, whatever the regex is.
 6. Commit and land as `AGENTS.md` says.
 7. Report how many were missed and are caught now, and list the rest with the reason for each.
 
