@@ -400,15 +400,15 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
 ### Speed
 
-Seven files of [maspypy/library](https://github.com/maspypy/library), with 130 test cases already downloaded:
+The seven files of [`examples`](examples), with their 164 test cases already downloaded:
 
 |                 | `oj-verify` | `tj verify` |
 |-----------------|-------------|-------------|
-| `-j 1`          | 18.1 s      | 14.8 s      |
-| `-j 4`          | 12.8 s      | 4.9 s       |
-| Nothing changed | 0.3 s       | under 0.1 s |
+| `-j 1`          | 20.7 s      | 20.0 s      |
+| `-j 4`          | 15.0 s      | 7.7 s       |
+| Nothing changed | 0.52 s      | 0.01 s      |
 
-Medians of three runs on a 10-core Apple silicon Mac, with a slightly patched library under Rosetta.
+Means on an Apple M5 with 10 cores and Clang 23. To measure it yourself, run `nix develop --command just bench` in [`tools`](tools).
 
 ## Windows
 

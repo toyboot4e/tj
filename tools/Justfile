@@ -19,7 +19,7 @@ bench: verify
         --prepare 'rm -f .verify-helper/timestamps.local.json' \
         'oj-verify run -j 1' 'tj verify --force -j 1' \
         'oj-verify run -j 4' 'tj verify --force -j 4'
-    hyperfine --runs 10 --export-markdown unchanged.md 'oj-verify run -j 4' 'tj verify -j 4'
+    hyperfine --warmup 1 --runs 10 --export-markdown unchanged.md 'oj-verify run -j 4' 'tj verify -j 4'
 
 # Check that both tools agree on real libraries. `just compare --help` shows how to run a part of it
 compare *args:
