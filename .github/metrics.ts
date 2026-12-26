@@ -1,4 +1,4 @@
-/** Measures the size and speed of tj, and compares them with earlier commits. */
+/** Measures the size, speed and build time of tj, and compares them with earlier commits. */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { machine, tmpdir, type } from "node:os";
@@ -14,6 +14,7 @@ const SUFFIX = process.platform === "win32" ? ".exe" : "";
 const TITLES = {
   size: "Executable size (MB)",
   crates: "Dependencies (crates)",
+  build: "Clean release build (s)",
   startup: "`tj --version` (relative)",
   test: `\`tj test\` with ${CASES} cases (relative)`,
 };
@@ -22,14 +23,15 @@ const KEYS = Object.keys(TITLES) as Key[];
 
 /** How much a metric may grow in one step. Timings on shared runners are too noisy to fail on. */
 const FAIL_ABOVE: Partial<Record<Key, number>> = { size: 0.05 };
-const WARN_ABOVE: Partial<Record<Key, number>> = { startup: 0.25, test: 0.25 };
+const WARN_ABOVE: Partial<Record<Key, number>> = { build: 0.25, startup: 0.25, test: 0.25 };
 
 type Metrics = Record<Key, number> & { image: string; rustc: string };
 type Platforms = Record<string, Metrics>;
 interface Commit {
   commit: string;
   date: string;
-  platforms: Platforms;
+  /** Records from before a metric was added lack it. */
+  platforms: Record<string, Partial<Metrics>>;
 }
 
 const USAGE = `usage: metrics.ts measure
@@ -52,6 +54,7 @@ function main(): void {
 function measure(): Metrics & { platform: string } {
   output("cargo", "build", "--locked", "--release");
   output("cargo", "build", "--locked", "--example", "stub");
+  const build = measureBuild();
   const target = resolve(process.env.CARGO_TARGET_DIR ?? "target");
   const tj = join(target, "release", `tj${SUFFIX}`);
   const stub = join(target, "debug", "examples", `stub${SUFFIX}`);
@@ -64,8 +67,20 @@ function measure(): Metrics & { platform: string } {
     rustc: output("rustc", "--version"),
     size: round(statSync(tj).size / 1e6),
     crates: crates.size - 1,
+    build,
     ...measureSpeed(tj, stub),
   };
+}
+
+/** Returns how many seconds a release build takes without any cache. */
+function measureBuild(): number {
+  const directory = mkdtempSync(join(tmpdir(), "tj-build-"));
+  try {
+    const command = ["cargo", "build", "--locked", "--release", "--target-dir", directory];
+    return round(milliseconds(command) / 1000);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
 }
 
 /** Times tj relative to bare runs of the stub, so that runners of different speed compare. */
@@ -150,7 +165,7 @@ function report(directory: string, commit: string, measured: string[]): void {
 }
 
 /** Prints a table of changes, and returns whether they are within the limits. */
-function compare(previous: Platforms, current: Platforms): boolean {
+function compare(previous: Commit["platforms"], current: Platforms): boolean {
   const errors: string[] = [];
   const row = (...cells: string[]) => console.log(`| ${cells.join(" | ")} |`);
   row("Platform", ...Object.values(TITLES));
@@ -187,8 +202,8 @@ function charts(history: Commit[], names: string[]): string {
     for (const name of names) {
       const points = history
         .flatMap(({ commit, platforms }) => {
-          const metrics = platforms[name];
-          return metrics ? [{ label: `"${commit.slice(0, 7)}"`, value: metrics[key] }] : [];
+          const value = platforms[name]?.[key];
+          return value === undefined ? [] : [{ label: `"${commit.slice(0, 7)}"`, value }];
         })
         .slice(-CHARTED_COMMITS);
       const labels = points.map((point) => point.label).join(", ");

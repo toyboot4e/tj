@@ -59,7 +59,7 @@ docs-fix *paths:
 docs-fix-comments *paths:
     claude "/docs-fix comments {{ paths }}"
 
-# Print the size and speed of the release build as JSON
+# Print the size, speed and build time of the release build as JSON
 metrics:
     @bun .github/metrics.ts measure
 
