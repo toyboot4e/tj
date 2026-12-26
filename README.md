@@ -29,6 +29,7 @@ Command line tools for competitive programming
 Usage: tj <COMMAND>
 
 Commands:
+  demo             Show what other commands look like, without running them
   download         Download the test cases of a problem [aliases: d, dl]
   listen           Receive samples from the Competitive Companion browser extension
   test             Run a solution against test cases [alias: t]
@@ -52,7 +53,6 @@ Commands:
   config-dir       Show the directory with config.toml and templates
   templates        List the templates
   verify           Verify a library with its `*.test.*` files [aliases: run, all]
-  demo             Show what other commands look like, without running them
   help             Print this message or the help of the given subcommand(s)
 
 Options:

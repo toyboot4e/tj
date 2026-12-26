@@ -124,6 +124,9 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Show what other commands look like, without running them
+    Demo(demo::Demo),
+
     /// Download the test cases of a problem
     #[command(visible_aliases = ["d", "dl"])]
     Download(cases::Download),
@@ -184,9 +187,6 @@ enum Command {
     /// Verify a library with its `*.test.*` files
     #[command(visible_aliases = ["run", "all"])]
     Verify(verify::Verify),
-
-    /// Show what other commands look like, without running them
-    Demo(demo::Demo),
 }
 
 /// Where test cases are.
