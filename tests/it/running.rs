@@ -35,6 +35,8 @@ fn atcoder() {
     wait_for("check that the page has A selected and submit");
     verdict(command(&project, &task, &["watch"]));
     confirm("Does the verdict match the page?");
+    succeed(command(&project, &task, &["standings"]));
+    confirm("Does your rank match the page?");
 }
 
 #[test]

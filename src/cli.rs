@@ -22,6 +22,7 @@ use crate::{
 mod account;
 mod cases;
 mod contest;
+mod standings;
 mod submit;
 mod verify;
 mod watch;
@@ -70,6 +71,8 @@ pub enum Error {
     Failed { program: String, status: ExitStatus },
     #[error("give a handle, or set codeforces_handle in config.toml")]
     NoHandle,
+    #[error("give a contest of AtCoder with --contest")]
+    NoContest,
     #[error(transparent)]
     UnknownHome(#[from] UnknownHome),
     #[error(transparent)]
@@ -137,6 +140,8 @@ enum Command {
     /// Wait for the verdict on the latest submission to AtCoder or Codeforces
     #[command(visible_alias = "w")]
     Watch(watch::Watch),
+    /// Show the rank and the score of a user in a contest of AtCoder
+    Standings(standings::Standings),
 
     /// Save a session cookie (AtCoder) or an API key (yukicoder)
     Login(account::Login),
@@ -202,6 +207,7 @@ impl Cli {
             Command::GenerateOutput(args) => args.run().map(|()| true),
             Command::Submit(args) => args.run(&client()?),
             Command::Watch(args) => args.run(&client()?),
+            Command::Standings(args) => args.run(&client()?).map(|()| true),
             Command::Login(args) => args.run(),
             Command::Logout(args) => args.run().map(|()| true),
             Command::Session => account::show_session(&client()?),

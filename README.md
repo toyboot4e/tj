@@ -37,6 +37,7 @@ Commands:
   generate-output  Generate the missing outputs with a reference solution [alias: g/o]
   submit           Submit a solution [alias: s]
   watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
+  standings        Show the rank and the score of a user in a contest of AtCoder
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
@@ -92,6 +93,7 @@ cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
 tj submit main.cpp            # copy the code and open the submission page
 tj watch                      # wait for the verdict
+tj standings                  # show your rank and score
 ```
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.

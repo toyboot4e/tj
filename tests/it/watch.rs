@@ -18,6 +18,11 @@ fn chooses_judge() {
         (&empty, &["watch", "-c", "abc300"], "tj login"),
         (&empty, &["watch", "-c", "1900"], "unsupported contest"),
         (&empty, &["watch", "-c", "abc300", "me"], "cannot be used"),
+        (&empty, &["standings"], "--contest"),
+        (&codeforces, &["standings"], "--contest"),
+        (&atcoder, &["standings"], "tj login"),
+        (&empty, &["standings", "-c", "abc300", "me"], "tj login"),
+        (&empty, &["standings", "-c", "1900"], "unsupported contest"),
     ] {
         let stderr = project.fail(args);
         assert!(stderr.contains(message), "{args:?}: {stderr}");

@@ -14,6 +14,10 @@ use crate::{
     http::{self, Client, parse_url},
 };
 
+mod standings;
+
+pub use standings::{Standing, standing};
+
 const ORIGIN: &str = "https://atcoder.jp";
 
 #[derive(Debug, Error)]
@@ -39,12 +43,16 @@ pub enum Error {
     InvalidTask(String),
     #[error("no samples found in the statement")]
     NoSamples,
-    #[error("AtCoder shows submissions only with a login: run `tj login`")]
+    #[error("AtCoder shows this only with a login: run `tj login`")]
     NotLoggedIn,
     #[error("no submissions to {0}")]
     NoSubmissions(String),
     #[error("a submission has no {0}")]
     MalformedSubmission(&'static str),
+    #[error("failed to find your name on AtCoder; give it as an argument")]
+    UnknownUser,
+    #[error("{0} is not in the standings; compile errors don't count")]
+    NotInStandings(String),
     #[error("timed out")]
     TimedOut,
     #[error(transparent)]
@@ -231,27 +239,25 @@ fn latest_submission(client: &Client, contest: &str) -> Result<Option<Submission
     if !is_id(contest) {
         return Err(Error::InvalidContest(contest.to_owned()));
     }
+    let url = format!("{}/submissions/me", contest_url(contest));
+    let html = String::from_utf8(get_private(client, &url)?)
+        .map_err(|source| http::Error::NotUtf8 { url, source })?;
+    parse_latest_submission(&html)
+}
+
+/// Fetches a page that needs a login.
+fn get_private(client: &Client, url: &str) -> Result<Vec<u8>, Error> {
     if client.session().atcoder.is_none() {
         return Err(Error::NotLoggedIn);
     }
-    let url = format!("{}/submissions/me", contest_url(contest));
-    let parsed = parse_url(&url)?;
-    let response = client.get_once(&parsed)?;
+    let url = parse_url(url)?;
+    let response = client.get_once(&url)?;
     match response.status {
-        200 => {}
+        200 => Ok(response.body),
         // An expired session redirects to the login page.
-        300..=399 => return Err(Error::NotLoggedIn),
-        status => {
-            return Err(http::Error::Status {
-                url: parsed,
-                status,
-            }
-            .into());
-        }
+        300..=399 => Err(Error::NotLoggedIn),
+        status => Err(http::Error::Status { url, status }.into()),
     }
-    let html =
-        String::from_utf8(response.body).map_err(|source| http::Error::NotUtf8 { url, source })?;
-    parse_latest_submission(&html)
 }
 
 /// Tells whether the session of the client works.

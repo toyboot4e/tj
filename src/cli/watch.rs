@@ -25,13 +25,7 @@ impl Watch {
     pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
         let contest = match (&self.handle, self.contest) {
             (Some(_), _) => None,
-            (None, Some(name)) => match ContestId::parse(&name)? {
-                ContestId::AtCoder(id) => Some(id),
-                ContestId::Codeforces(_) => {
-                    return Err(judge::Error::UnsupportedContest(name).into());
-                }
-            },
-            (None, None) => current_contest()?,
+            (None, name) => atcoder_contest(name)?,
         };
         if let Some(contest) = contest {
             let submission = atcoder::wait_for_verdict(client, &contest, POLL_TIMEOUT)
@@ -47,7 +41,18 @@ impl Watch {
     }
 }
 
-/// Returns the ID of the contest of the current directory if it is on AtCoder.
+/// Returns the ID of the given contest, which must be on AtCoder, or of the one of the current
+/// directory if it is on AtCoder.
+pub(super) fn atcoder_contest(name: Option<String>) -> Result<Option<String>, Error> {
+    let Some(name) = name else {
+        return current_contest();
+    };
+    match ContestId::parse(&name)? {
+        ContestId::AtCoder(id) => Ok(Some(id)),
+        ContestId::Codeforces(_) => Err(judge::Error::UnsupportedContest(name).into()),
+    }
+}
+
 fn current_contest() -> Result<Option<String>, Error> {
     let project = match Project::find(&current_dir()?) {
         Ok((_, project)) => project,
