@@ -27,6 +27,7 @@ use crate::{
 
 mod account;
 mod cases;
+mod columns;
 mod contest;
 mod demo;
 mod doctor;
@@ -270,10 +271,7 @@ impl Cli {
                 Ok(true)
             }
             Command::Doctor => Ok(doctor::run(client)),
-            Command::Demo(args) => {
-                args.run();
-                Ok(true)
-            }
+            Command::Demo(args) => args.run().map(|()| true),
         }
     }
 }

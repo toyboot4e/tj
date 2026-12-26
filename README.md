@@ -69,7 +69,7 @@ Options:
 
 </details>
 
-`tj demo` shows what they look like, as does [`demo`](demo/README.md) without colors.
+`tj demo` shows what they look like, in a view with a list of commands on the left. So does [`demo`](demo/README.md), without colors.
 
 ## Supported online judges
 
@@ -508,7 +508,7 @@ just update       # update them, without committing. `--breaking` includes break
 `just test` runs the commands in `demo/*.ansi` again, and fails if the output differs, apart from the time and the memory. After changing it on purpose, update the recordings and review the diff:
 
 ```sh
-just demo          # show the recordings in color, or `just demo test` for one
+just demo          # browse the recordings in color, or print one with `just demo test`
 just demo-update   # run the commands again and update `demo`
 ```
 

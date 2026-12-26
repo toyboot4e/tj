@@ -79,7 +79,7 @@ once +recipes:
         [ "$(key "$recipe")" != "$before" ] || touch "$passed/$recipe-$before"
     done
 
-# Show the recorded output of `tj` in this terminal, all or that of the given commands
+# Browse the recorded output of `tj` in this terminal, or print that of the given commands
 demo *commands:
     cargo run -q -- demo {{ commands }}
 

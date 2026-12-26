@@ -115,6 +115,30 @@ fn shows_recordings() {
 }
 
 #[test]
+fn browses_recordings() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let run = |command: &str| {
+        run_in_terminal(&project, &root, &dir, 120, command, "jjq", |output| {
+            output.contains("j/k: command")
+        })
+    };
+    let output = console::strip_ansi_codes(&run("tj demo")).into_owned();
+    assert!(output.contains("> new "), "{output}");
+    assert!(
+        output.contains("│ Create a directory for a contest"),
+        "{output}"
+    );
+    for command in ["tj demo history", "tj demo < /dev/null"] {
+        let output = run(command);
+        assert!(output.contains("tj history"), "{output}");
+        assert!(!output.contains("j/k: command"), "{output}");
+    }
+}
+
+#[test]
 fn every_command_is_recorded() {
     // These need a browser, print nothing, or show recordings themselves.
     let exceptions = ["listen", "logout", "demo"];

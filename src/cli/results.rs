@@ -6,14 +6,12 @@ use std::{
     thread,
 };
 
-use console::{AnsiCodeIterator, Key, Term, measure_text_width, strip_ansi_codes, truncate_str};
+use console::{Key, Term, strip_ansi_codes};
 
 use super::{
     Error,
-    screen::{
-        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Mouse, Screen, ScrollBar, TICK, fit,
-        is_quit, read_inputs,
-    },
+    columns::{Columns, Frame, List, page_size, wrap},
+    screen::{Capture, Input, Mouse, Screen, TICK, fit, is_quit, read_inputs},
 };
 use crate::{
     case::CaseFiles,
@@ -23,10 +21,8 @@ use crate::{
     style,
 };
 
-/// The lines around the text: the title, the headline of the test case and the keys.
-const EXTRA_LINES: usize = 3;
-/// The columns before the name of a test case: the cursor and the verdict.
-const LABEL_WIDTH: usize = 6;
+/// The columns of a verdict and a space.
+const LABEL_WIDTH: usize = 4;
 /// How many bytes of each text to keep and show, as a solution can print gigabytes.
 const TEXT_LIMIT: usize = 1 << 20;
 
@@ -50,18 +46,10 @@ struct View<'a> {
     states: Vec<State>,
     /// The test case that the user chose. Until then, the first failure is shown.
     chosen: Option<usize>,
-    /// The index of the first line of the text on the screen.
-    top: usize,
-    bar: ScrollBar,
-    text: Text,
-}
-
-/// The wrapped text of a test case, which is kept as it can be long.
-#[derive(Default)]
-struct Text {
-    /// The index of the test case, whether it has finished, and the width.
+    columns: Columns,
+    /// The index of the test case whose text is in the columns, whether it has finished, and the
+    /// width. The text is kept as it can be long.
     key: Option<(usize, bool, usize)>,
-    lines: Vec<String>,
 }
 
 /// Runs the test cases and shows them until the user quits, which stops those that still run.
@@ -133,10 +121,6 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
     view.result()
 }
 
-fn page_size(height: usize) -> usize {
-    height.saturating_sub(EXTRA_LINES).max(1)
-}
-
 impl State {
     const fn is_finished(&self) -> bool {
         matches!(self, Self::Done(_) | Self::Failed(_))
@@ -168,9 +152,8 @@ impl<'a> View<'a> {
             cases,
             states: cases.iter().map(|_| State::Waiting).collect(),
             chosen: None,
-            top: 0,
-            bar: ScrollBar::default(),
-            text: Text::default(),
+            columns: Columns::default(),
+            key: None,
         }
     }
 
@@ -196,100 +179,44 @@ impl<'a> View<'a> {
 
     fn press(&mut self, key: &Key, page: usize) {
         let selected = self.selected();
-        let last = self.cases.len() - 1;
-        let end = self.text.lines.len().saturating_sub(page);
-        let half = (page / 2).max(1);
-        // The window can grow.
-        let top = self.top.min(end);
+        let count = self.cases.len();
         let is_failure = |&i: &usize| self.states[i].is_failure();
-        let (chosen, top) = match key {
-            Key::ArrowDown | Key::Char('j') => ((selected + 1).min(last), None),
-            Key::ArrowUp | Key::Char('k') => (selected.saturating_sub(1), None),
-            Key::Home | Key::Char('g') => (0, None),
-            Key::End | Key::Char('G') => (last, None),
-            Key::Char('n') => (
-                (selected + 1..=last).find(is_failure).unwrap_or(selected),
-                None,
-            ),
-            Key::Char('N') => (
-                (0..selected).rev().find(is_failure).unwrap_or(selected),
-                None,
-            ),
-            Key::PageDown | Key::Char(' ' | CTRL_F) => (selected, Some(top + page)),
-            Key::PageUp | Key::Char(CTRL_B) => (selected, Some(top.saturating_sub(page))),
-            Key::Char(CTRL_D) => (selected, Some(top + half)),
-            Key::Char(CTRL_U) => (selected, Some(top.saturating_sub(half))),
-            _ => return,
+        let failure = match key {
+            Key::Char('n') => (selected + 1..count).find(is_failure),
+            Key::Char('N') => (0..selected).rev().find(is_failure),
+            _ => {
+                let chosen = self.columns.press(key, page, selected, count);
+                self.chosen = chosen.or(self.chosen);
+                return;
+            }
         };
-        self.top = match top {
-            Some(top) => top.min(end),
-            None if chosen == selected => self.top,
-            None => 0,
-        };
-        self.chosen = Some(chosen);
+        let chosen = failure.unwrap_or(selected);
+        self.chosen = Some(self.columns.select(selected, chosen));
     }
 
     fn handle(&mut self, mouse: Mouse) {
-        if let Some(top) = self.bar.handle(mouse) {
-            self.top = top;
+        if self.columns.handle(mouse) {
             // Results that arrive later must not replace the text.
             self.chosen = Some(self.selected());
         }
     }
 
     /// Returns the lines of the screen, whose size is the height and the width.
-    fn draw(&mut self, (height, width): (usize, usize)) -> Vec<String> {
-        let page = page_size(height);
+    fn draw(&mut self, size: (usize, usize)) -> Vec<String> {
         let selected = self.selected();
-        let names = self.cases.iter().map(|case| measure_text_width(&case.name));
-        let list_width = (LABEL_WIDTH + names.max().unwrap_or(0)).min(width / 2);
-        // A line separates the columns, and the scroll bar follows the text, each after a space.
-        let text_width = width.saturating_sub(list_width + 5).max(1);
-        self.wrap(selected, text_width);
-        let text = &self.text.lines;
-        let top = self.top.min(text.len().saturating_sub(page));
-        // The title and the headline are above the text.
-        self.bar
-            .update((2, list_width + text_width + 4), top, page, text.len());
-        let bar = self.bar.draw();
-
-        let rows = page + 1;
-        let first = selected
-            .saturating_sub(rows / 2)
-            .min(self.cases.len().saturating_sub(rows));
-        let body = (0..rows).map(|row| {
-            let i = first + row;
-            let name = self.cases.get(i).map_or_else(String::new, |case| {
-                let cursor = if i == selected { ">" } else { " " };
-                let name = if i == selected {
-                    style::bold(&case.name)
-                } else {
-                    case.name.clone()
-                };
-                format!("{cursor} {} {name}", self.states[i].label())
-            });
-            let text = if row == 0 {
-                self.headline(selected)
-            } else {
-                let line = text.get(top + row - 1).map_or("", String::as_str);
-                match bar[row - 1] {
-                    ' ' => line.to_owned(),
-                    bar => format!("{} {bar}", fit(line, text_width)),
-                }
-            };
-            format!("{} │ {text}", fit(&name, list_width))
-        });
-
-        let mut lines = vec![self.title()];
-        lines.extend(body);
-        lines.push(
-            "j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit".to_owned(),
-        );
-        lines.truncate(height);
-        lines
-            .iter()
-            .map(|line| truncate_str(line, width, "").into_owned())
-            .collect()
+        let list = List {
+            names: self.cases.iter().map(|case| case.name.as_str()).collect(),
+            label_width: LABEL_WIDTH,
+            selected,
+        };
+        self.wrap(selected, list.text_width(size.1));
+        let frame = Frame {
+            title: self.title(),
+            headline: self.headline(selected),
+            keys: "j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit",
+        };
+        let label = |i: usize| format!("{} ", self.states[i].label());
+        self.columns.draw(size, &list, label, frame)
     }
 
     fn title(&self) -> String {
@@ -324,7 +251,7 @@ impl<'a> View<'a> {
     /// Prepares the text of a test case, unless it is there already.
     fn wrap(&mut self, i: usize, width: usize) {
         let key = Some((i, self.states[i].is_finished(), width));
-        if self.text.key == key {
+        if self.key == key {
             return;
         }
         let sections = match &self.states[i] {
@@ -350,49 +277,14 @@ impl<'a> View<'a> {
                 lines.push(style::bold("(the rest is not shown)"));
             }
         }
-        self.text = Text { key, lines };
+        self.columns.lines = lines;
+        self.key = key;
     }
 }
 
 /// Returns the start of a text that is too long to show.
 fn cut(text: &str) -> &str {
     &text[..text.floor_char_boundary(TEXT_LIMIT)]
-}
-
-/// Splits a line up to the width, without anything that would move the cursor.
-///
-/// Each part has the colors of its own, so that it can be shown without the others.
-fn wrap(line: &str, width: usize, lines: &mut Vec<String>) {
-    const RESET: &str = "\x1b[0m";
-    let line = line.replace('\t', "    ");
-    let mut rest = String::new();
-    let mut column = 0;
-    let mut color = "";
-    for (text, is_code) in AnsiCodeIterator::new(&line) {
-        if is_code {
-            rest.push_str(text);
-            color = if text == RESET { "" } else { text };
-            continue;
-        }
-        for c in text.chars() {
-            let c = if c.is_control() { '\u{fffd}' } else { c };
-            let size = if c.is_ascii() {
-                1
-            } else {
-                measure_text_width(c.encode_utf8(&mut [0; 4]))
-            };
-            if column + size > width && column > 0 {
-                if !color.is_empty() {
-                    rest.push_str(RESET);
-                }
-                lines.push(std::mem::replace(&mut rest, color.to_owned()));
-                column = 0;
-            }
-            rest.push(c);
-            column += size;
-        }
-    }
-    lines.push(rest);
 }
 
 #[cfg(test)]

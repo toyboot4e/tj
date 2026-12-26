@@ -1,8 +1,11 @@
 use std::{fs, path::Path, time::Duration};
 
+use console::measure_text_width;
+
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
+    cli::screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U},
     testing::stub,
 };
 
@@ -131,18 +134,18 @@ fn scrolls_text() {
         (Key::PageUp, 10),
     ] {
         view.press(&key, 10);
-        assert_eq!(view.top, expected, "{key:?}");
+        assert_eq!(view.columns.top, expected, "{key:?}");
     }
     let screen = draw(&mut view, (13, 80));
     assert!(screen[2].contains("│ 9 "), "{screen:?}");
     assert!(screen.iter().any(|line| line.ends_with(" █")));
     (0..20).for_each(|_| view.press(&Key::PageDown, 10));
-    assert_eq!(view.top, end);
+    assert_eq!(view.columns.top, end);
     // Another case starts from its top, but keys that stay on a case don't scroll it.
     view.press(&Key::Char('k'), 10);
-    assert_eq!(view.top, end);
+    assert_eq!(view.columns.top, end);
     view.press(&Key::Char('j'), 10);
-    assert_eq!(view.top, 0);
+    assert_eq!(view.columns.top, 0);
 }
 
 #[test]
@@ -188,16 +191,7 @@ fn shows_errors() {
 }
 
 #[test]
-fn wraps_and_cuts() {
-    let mut lines = vec![];
-    for line in ["abcde", "", "あいう"] {
-        wrap(line, 4, &mut lines);
-    }
-    assert_eq!(lines, ["abcd", "e", "", "あい", "う"]);
-    lines.clear();
-    // A character that is wider than the window must not loop forever.
-    wrap("あい", 1, &mut lines);
-    assert_eq!(lines, ["あ", "い"]);
+fn cuts_long_texts() {
     assert_eq!(cut("short"), "short");
     // The limit is in the middle of a character.
     let long = "あ".repeat(TEXT_LIMIT);
@@ -232,18 +226,10 @@ fn tells_if_text_is_cut() {
         view.states[0] = State::Done(outcome);
         view.wrap(0, 80);
         let has_note = view
-            .text
+            .columns
             .lines
             .iter()
             .any(|line| line.contains("(the rest"));
         assert_eq!(has_note, is_cut, "{length}");
     }
-}
-
-#[test]
-fn wraps_colored_lines() {
-    let mut lines = vec![];
-    wrap("a\x1b[31mbcd\x1b[0me", 2, &mut lines);
-    let expected = ["a\x1b[31mb\x1b[0m", "\x1b[31mcd\x1b[0m", "e"];
-    assert_eq!(lines, expected);
 }
