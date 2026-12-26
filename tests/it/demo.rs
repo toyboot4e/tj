@@ -349,6 +349,20 @@ fn prepare(project: &Project, name: &str) {
             write(project, "home/abc300/contest.acc.json", &contest);
             write(project, "home/abc300/a/main.cpp", "int main() {}\n");
         }
+        "doctor" => {
+            for name in ["g++", "clang++", "git"] {
+                script(project, &format!("bin/{name}"), "exit 1");
+            }
+            let config = "template = \"cpp\"\ncodeforces_handle = \"me\"\n";
+            write(project, "home/.config/tj/config.toml", config);
+            let template = "home/.config/tj/templates/cpp";
+            write(project, &format!("{template}/main.cpp"), "int main() {}\n");
+            write(
+                project,
+                &format!("{template}/template.json"),
+                r#"{"task": {"program": ["main.cpp"], "submit": "main.cpp"}}"#,
+            );
+        }
         "session" => {
             for template in ["cpp", "rust"] {
                 let path = format!("home/.config/tj/templates/{template}/template.json");

@@ -162,11 +162,7 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
         eprintln!("warning: no clipboard command found, so copy the code yourself");
     }
     println!("{url}");
-    let opener = env::var("BROWSER").map_or_else(
-        |_| find_command(OPENERS),
-        |browser| (!browser.is_empty()).then(|| vec![browser]),
-    );
-    if let Some([program, args @ ..]) = opener.as_deref() {
+    if let Some([program, args @ ..]) = opener().as_deref() {
         let status = Command::new(program)
             .args(args)
             .arg(url)
@@ -186,7 +182,7 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
 }
 
 fn copy(content: &[u8]) -> Result<bool, Error> {
-    let command = find_command(CLIPBOARDS);
+    let command = clipboard();
     let Some([program, args @ ..]) = command.as_deref() else {
         return Ok(false);
     };
@@ -205,6 +201,19 @@ fn copy(content: &[u8]) -> Result<bool, Error> {
         source,
     })?;
     Ok(status.success())
+}
+
+/// Finds the command that copies stdin.
+pub(super) fn clipboard() -> Option<Vec<String>> {
+    find_command(CLIPBOARDS)
+}
+
+/// Finds the command that opens a URL. An empty `$BROWSER` means none.
+pub(super) fn opener() -> Option<Vec<String>> {
+    env::var("BROWSER").map_or_else(
+        |_| find_command(OPENERS),
+        |browser| (!browser.is_empty()).then(|| vec![browser]),
+    )
 }
 
 /// Finds the first command that is installed.

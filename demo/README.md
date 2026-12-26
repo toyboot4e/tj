@@ -268,6 +268,49 @@ $ tj format '{ContestID}-{tasklabel}' abc300 A
 abc300-a
 ```
 
+## doctor
+
+```console
+# Checks your setup, and fails if something is broken
+$ tj doctor
+Accounts
+  ok     AtCoder: logged in
+  note   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+Settings
+  ok     /home/me/.config/tj/config.toml
+  ok     codeforces_handle: me
+  ok     template cpp (default)
+Current directory
+  note   not in a contest directory, which has contest.acc.json
+Programs
+  ok     C++: g++, clang++
+  ok     git
+  ok     clipboard: pbcopy
+  ok     browser: true
+# In a contest directory, it checks that too
+$ tj new abc300 --choice all
+created /home/me/abc300
+created /home/me/abc300/a
+created /home/me/abc300/b
+created /home/me/abc300/c
+$ cd abc300
+$ tj doctor
+Accounts
+  ok     AtCoder: logged in
+  note   yukicoder: no API key; submission and system test cases need `tj login yukicoder`
+Settings
+  ok     /home/me/.config/tj/config.toml
+  ok     codeforces_handle: me
+  ok     template cpp (default)
+Current directory
+  ok     contest abc300 in /home/me/abc300, with 3 of 3 tasks added
+Programs
+  ok     C++: g++, clang++
+  ok     git
+  ok     clipboard: pbcopy
+  ok     browser: true
+```
+
 ## verify
 
 ```console

@@ -5,7 +5,7 @@
 //! `# `, and run `just demo-update`.
 
 /// The recordings with their names, in the order to show them.
-pub const RECORDINGS: [(&str, &str); 10] = [
+pub const RECORDINGS: [(&str, &str); 11] = [
     ("new", include_str!("../demo/new.ansi")),
     ("download", include_str!("../demo/download.ansi")),
     ("test", include_str!("../demo/test.ansi")),
@@ -18,6 +18,7 @@ pub const RECORDINGS: [(&str, &str); 10] = [
     ("standings", include_str!("../demo/standings.ansi")),
     ("history", include_str!("../demo/history.ansi")),
     ("session", include_str!("../demo/session.ansi")),
+    ("doctor", include_str!("../demo/doctor.ansi")),
     ("verify", include_str!("../demo/verify.ansi")),
 ];
 

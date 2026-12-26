@@ -25,6 +25,7 @@ mod account;
 mod cases;
 mod contest;
 mod demo;
+mod doctor;
 mod history;
 mod results;
 mod screen;
@@ -126,6 +127,8 @@ pub struct Cli {
 enum Command {
     /// Show what other commands look like, without running them
     Demo(demo::Demo),
+    /// Check your logins, settings, contest directory and programs
+    Doctor,
 
     /// Download the test cases of a problem
     #[command(visible_aliases = ["d", "dl"])]
@@ -247,6 +250,7 @@ impl Cli {
             Command::ConfigDir => Ok(contest::show_config_dir().map(|()| true)?),
             Command::Templates => contest::show_templates().map(|()| true),
             Command::Verify(args) => args.run(&client()?),
+            Command::Doctor => Ok(doctor::run(client)),
             Command::Demo(args) => {
                 args.run();
                 Ok(true)

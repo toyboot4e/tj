@@ -153,3 +153,39 @@ fn templates() {
     assert_eq!(read("a/static.cpp"), "new");
     assert_eq!(read("a/log").trim_end(), "abc300_a 0 abc300");
 }
+
+#[test]
+fn checks_templates() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("x")).unwrap();
+    fs::write(dir.path().join("x/a"), "").unwrap();
+    let check = |json: &str| {
+        fs::write(dir.path().join("x").join(TEMPLATE_FILE), json).unwrap();
+        Template::load(dir.path(), "x").unwrap().check()
+    };
+    for json in [
+        r#"{"task": {}}"#,
+        r#"{"task": {"program": ["a", ["a", "{TaskID}"]], "static": ["a"], "submit": "{TaskID}"}}"#,
+        r#"{"contest": {"static": [["a", "{ContestID}"]]}, "task": {"testdir": "{alphabet}"}}"#,
+    ] {
+        check(json).unwrap();
+    }
+    for json in [
+        r#"{"task": {"submit": "{x}"}}"#,
+        r#"{"task": {"testdir": "{x}"}}"#,
+        r#"{"task": {"program": [["a", "{x}"]]}}"#,
+        r#"{"contest": {"static": [["a", "{TaskID}"]]}, "task": {}}"#,
+    ] {
+        assert!(
+            matches!(check(json), Err(Error::UnknownPlaceholder { .. })),
+            "{json}"
+        );
+    }
+    for json in [
+        r#"{"task": {"program": ["b"]}}"#,
+        r#"{"task": {"static": ["b"]}}"#,
+        r#"{"contest": {"static": ["b"]}, "task": {}}"#,
+    ] {
+        assert!(matches!(check(json), Err(Error::MissingFile(_))), "{json}");
+    }
+}

@@ -30,6 +30,7 @@ Usage: tj <COMMAND>
 
 Commands:
   demo             Show what other commands look like, without running them
+  doctor           Check your logins, settings, contest directory and programs
   download         Download the test cases of a problem [aliases: d, dl]
   listen           Receive samples from the Competitive Companion browser extension
   test             Run a solution against test cases [alias: t]
@@ -100,6 +101,8 @@ tj watch                      # wait for the verdict
 tj standings                  # follow the standings, with your favorite users
 tj history                    # show what you solved in the last 4 weeks, or `--days 90`
 ```
+
+`tj doctor` checks your logins, settings, templates, contest directory and programs, and fails if any of them is broken.
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
 

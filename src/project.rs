@@ -38,6 +38,8 @@ pub enum Error {
     UnknownPlaceholder { placeholder: String, format: String },
     #[error("template {name} not found")]
     TemplateNotFound { name: String, source: files::Error },
+    #[error("{} is missing", .0.display())]
+    MissingFile(PathBuf),
     #[error("failed to start the template command")]
     Start(#[source] io::Error),
     #[error("the template command failed: {0}")]
@@ -174,6 +176,27 @@ pub fn format_name(
     Ok(name.into_owned())
 }
 
+/// Checks a format string without a real contest. Only formats with `has_task` can name the task.
+///
+/// # Errors
+///
+/// Fails if [`format_name`] would.
+pub fn check_format(format: &str, has_task: bool) -> Result<(), Error> {
+    let contest = Contest {
+        id: "abc300".to_owned(),
+        title: "AtCoder Beginner Contest 300".to_owned(),
+        url: atcoder::contest_url("abc300"),
+    };
+    let task = Task {
+        id: "abc300_a".to_owned(),
+        label: "A".to_owned(),
+        title: "N-choice question".to_owned(),
+        url: format!("{}/tasks/abc300_a", contest.url),
+        directory: None,
+    };
+    format_name(format, &contest, has_task.then_some((0, &task))).map(|_| ())
+}
+
 fn value(name: &str, contest: &Contest, task: Option<(usize, &Task)>) -> Option<String> {
     // Titles come from the network and may contain anything.
     let title = |s: &str| s.replace(FORBIDDEN_IN_NAMES, "_");
@@ -287,6 +310,35 @@ impl Template {
             .collect();
         names.sort();
         Ok(names)
+    }
+
+    /// Checks that the files of the template exist and its format strings are valid.
+    ///
+    /// # Errors
+    ///
+    /// Fails for the first file or format string that is wrong.
+    pub fn check(&self) -> Result<(), Error> {
+        let task = &self.spec.task;
+        for format in [&task.submit, &task.testdir].into_iter().flatten() {
+            check_format(format, true)?;
+        }
+        let contest = self.spec.contest.iter().flat_map(|c| &c.static_files);
+        let files = task.program.iter().chain(&task.static_files);
+        let files = files.map(|file| (file, true));
+        for (file, has_task) in contest.map(|file| (file, false)).chain(files) {
+            let source = match file {
+                FileSpec::Same(name) => name,
+                FileSpec::Renamed(source, target) => {
+                    check_format(target, has_task)?;
+                    source
+                }
+            };
+            let source = self.dir.join(source);
+            if !source.exists() {
+                return Err(Error::MissingFile(source));
+            }
+        }
+        Ok(())
     }
 
     #[must_use]

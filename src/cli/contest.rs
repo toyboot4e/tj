@@ -53,6 +53,24 @@ impl Settings {
             source: e.into(),
         })
     }
+
+    /// Returns the name of the template to use by default.
+    pub(super) fn default_template(&self) -> Option<&str> {
+        self.template.as_deref().filter(|name| !name.is_empty())
+    }
+
+    /// Lists the settings that are format strings, with whether each can name the task.
+    pub(super) fn formats(&self) -> [(&'static str, &str, bool); 3] {
+        [
+            (
+                "contest_dirname_format",
+                &self.contest_dirname_format,
+                false,
+            ),
+            ("task_dirname_format", &self.task_dirname_format, true),
+            ("test_dirname_format", &self.test_dirname_format, true),
+        ]
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ValueEnum)]
@@ -413,7 +431,7 @@ fn find_task(tasks: Vec<atcoder::Task>, contest: &str, id: &str) -> Result<(usiz
     }
 }
 
-fn templates_dir() -> Result<PathBuf, UnknownHome> {
+pub(super) fn templates_dir() -> Result<PathBuf, UnknownHome> {
     paths::resolve(paths::TEMPLATES)
 }
 
