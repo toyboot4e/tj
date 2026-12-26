@@ -156,7 +156,7 @@ impl State {
             Self::Waiting => "   ".to_owned(),
             Self::Running => "...".to_owned(),
             Self::Done(outcome) => outcome.verdict.paint(&fit(&outcome.verdict.to_string(), 3)),
-            Self::Failed(_) => style::red("ERR"),
+            Self::Failed(_) => style::paint("1;31", "ERR"),
         }
     }
 }
@@ -317,7 +317,7 @@ impl<'a> View<'a> {
             State::Waiting => format!("{name} is waiting"),
             State::Running => format!("{name} is running"),
             State::Done(outcome) => outcome.headline(name),
-            State::Failed(_) => format!("{} {name}", style::red("ERR")),
+            State::Failed(_) => format!("{} {name}", style::paint("1;31", "ERR")),
         }
     }
 

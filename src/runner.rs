@@ -61,13 +61,25 @@ impl fmt::Display for Verdict {
 }
 
 impl Verdict {
-    /// Colors a text by whether the solution is accepted.
+    /// Makes a text bold, and colors it by whether the solution is accepted.
     #[must_use]
     pub fn paint(self, text: &str) -> String {
-        if self == Self::Accepted {
-            style::green(text)
+        let code = if self == Self::Accepted {
+            "1;32"
         } else {
-            style::red(text)
+            "1;31"
+        };
+        style::paint(code, text)
+    }
+
+    /// Returns an emoji that takes two columns.
+    const fn emoji(self) -> &'static str {
+        match self {
+            Self::Accepted => "✅",
+            Self::WrongAnswer => "❌",
+            Self::RuntimeError => "💥",
+            Self::TimeLimitExceeded => "⏰",
+            Self::MemoryLimitExceeded => "💾",
         }
     }
 }
@@ -122,7 +134,8 @@ impl Outcome {
             elapsed, memory, ..
         } = self.execution;
         let label = self.verdict.paint(&self.verdict.to_string());
-        format!("{label} {name} ({})", measured(elapsed, memory))
+        let emoji = self.verdict.emoji();
+        format!("{emoji} {label} {name} ({})", measured(elapsed, memory))
     }
 }
 
@@ -350,14 +363,19 @@ fn display(path: &Path) -> String {
 pub fn summary(results: &[Measurements]) -> String {
     let accepted = results.iter().filter(|r| r.is_accepted()).count();
     let count = format!("{accepted}/{} accepted", results.len());
-    let count = if accepted == results.len() {
-        style::green(&count)
+    let verdict = if accepted == results.len() {
+        Verdict::Accepted
     } else {
-        style::red(&count)
+        Verdict::WrongAnswer
     };
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
-    format!("{count} (max {})", measured(slowest, heaviest))
+    format!(
+        "{} {} (max {})",
+        verdict.emoji(),
+        verdict.paint(&count),
+        measured(slowest, heaviest)
+    )
 }
 
 fn measured(elapsed: Duration, memory: u64) -> String {

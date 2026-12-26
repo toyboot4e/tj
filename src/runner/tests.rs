@@ -26,7 +26,7 @@ fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, Stri
     let verdict = outcome.verdict;
     assert_eq!(runner.run(&cases).unwrap(), verdict == Verdict::Accepted);
     // Reports are colored when the tests run in a terminal.
-    let color = Regex::new(r"\x1b\[\d+m").unwrap();
+    let color = Regex::new(r"\x1b\[[\d;]+m").unwrap();
     (verdict, color.replace_all(&report, "").into_owned())
 }
 
@@ -79,7 +79,7 @@ fn reports() {
         ..Runner::default()
     };
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    for word in ["WA a", "question", "wrong", "right"] {
+    for word in ["❌ WA a", "question", "wrong", "right"] {
         assert!(report.contains(word), "{report}");
     }
     assert!(report.contains("expected:\nright"), "{report}");

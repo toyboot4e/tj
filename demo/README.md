@@ -49,15 +49,15 @@ error: test already has test cases
 ```console
 # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-AC sample-1 (0.033 s, 2 MB)
-AC sample-2 (0.032 s, 2 MB)
-AC sample-3 (0.032 s, 2 MB)
-3/3 accepted (max 0.033 s, 2 MB)
+✅ AC sample-1 (0.030 s, 2 MB)
+✅ AC sample-2 (0.029 s, 2 MB)
+✅ AC sample-3 (0.030 s, 2 MB)
+✅ 3/3 accepted (max 0.030 s, 2 MB)
 
 # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-AC sample-1 (0.027 s, 2 MB)
-RE sample-2 (0.027 s, 2 MB)
+✅ AC sample-1 (0.041 s, 2 MB)
+💥 RE sample-2 (0.041 s, 2 MB)
 input:
 0
 output:
@@ -66,19 +66,19 @@ expected:
 0
 note:
 exit status: 1
-WA sample-3 (0.027 s, 2 MB)
+❌ WA sample-3 (0.041 s, 2 MB)
 input:
 2000000000
 output:
 -294967296
 expected:
 4000000000
-1/3 accepted (max 0.027 s, 2 MB)
+❌ 1/3 accepted (max 0.041 s, 2 MB)
 
 # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
-1/3 accepted (max 0.008 s, 2 MB)
-  AC  sample-1 │ RE sample-2 (0.008 s, 2 MB)
+❌ 1/3 accepted (max 0.019 s, 2 MB)
+  AC  sample-1 │ 💥 RE sample-2 (0.015 s, 2 MB)
 > RE  sample-2 │ input:
   WA  sample-3 │ 0
                │ output:
@@ -96,7 +96,7 @@ j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
 
 # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-WA sample-3 (0.006 s, 2 MB)
+❌ WA sample-3 (0.008 s, 2 MB)
 input:
 2000000000
 diff:
@@ -105,28 +105,28 @@ diff:
 @@ -1 +1 @@
 -4000000000
 +-294967296
-0/1 accepted (max 0.006 s, 2 MB)
+❌ 0/1 accepted (max 0.008 s, 2 MB)
 
 # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-AC sample-1 (0.034 s, 2 MB)
+✅ AC sample-1 (0.084 s, 2 MB)
 stderr:
 n = 3
-AC sample-2 (0.034 s, 2 MB)
+✅ AC sample-2 (0.084 s, 2 MB)
 stderr:
 n = 0
-2/2 accepted (max 0.034 s, 2 MB)
+✅ 2/2 accepted (max 0.084 s, 2 MB)
 
 # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-TLE sample-1 (0.203 s, 2 MB)
+⏰ TLE sample-1 (0.228 s, 2 MB)
 input:
 3
 output:
 
 expected:
 6
-0/1 accepted (max 0.203 s, 2 MB)
+❌ 0/1 accepted (max 0.228 s, 2 MB)
 ```
 
 ## test-reactive
@@ -146,14 +146,14 @@ $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 saved hack-000
 
 $ tj test hack-000
-WA hack-000 (0.004 s, 2 MB)
+❌ WA hack-000 (0.009 s, 2 MB)
 input:
 21
 output:
 43
 expected:
 42
-0/1 accepted (max 0.004 s, 2 MB)
+❌ 0/1 accepted (max 0.009 s, 2 MB)
 
 # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
@@ -345,23 +345,23 @@ Programs
 # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 verify: double.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-G3qNoI/a.out double.test.cpp
-AC 1 (0.028 s, 1 MB)
-AC 2 (0.003 s, 1 MB)
-AC 3 (0.003 s, 1 MB)
-3/3 accepted (max 0.028 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-PFTnoA/a.out double.test.cpp
+✅ AC 1 (0.070 s, 1 MB)
+✅ AC 2 (0.003 s, 1 MB)
+✅ AC 3 (0.003 s, 1 MB)
+✅ 3/3 accepted (max 0.070 s, 1 MB)
 verify: double_int.test.cpp
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-9Schha/a.out double_int.test.cpp
-AC 1 (0.022 s, 1 MB)
-AC 2 (0.003 s, 1 MB)
-WA 3 (0.003 s, 1 MB)
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-1thJsI/a.out double_int.test.cpp
+✅ AC 1 (0.020 s, 1 MB)
+✅ AC 2 (0.002 s, 1 MB)
+❌ WA 3 (0.002 s, 1 MB)
 input:
 2000000000
 output:
 -294967296
 expected:
 4000000000
-2/3 accepted (max 0.022 s, 1 MB)
+❌ 2/3 accepted (max 0.020 s, 1 MB)
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
