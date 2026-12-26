@@ -1,15 +1,25 @@
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtins.pkl"
 
+local rustFiles = List("**/*.rs", "Cargo.toml", "Cargo.lock", "clippy.toml")
+
 local linters = new Mapping<String, Step> {
   ["trailing-whitespace"] = Builtins.trailing_whitespace
   ["newlines"] = Builtins.newlines
   ["cargo-fmt"] = Builtins.cargo_fmt
   ["cargo-clippy"] = (Builtins.cargo_clippy) {
+    glob = rustFiles
     local clippy = "cargo clippy --manifest-path {{workspace_indicator}} --quiet --all-targets"
     check = "\(clippy) -- -D warnings"
     // `--fix` caps denied lints to warnings, so a second pass is what fails the hook.
     fix = "\(clippy) --fix --allow-dirty --allow-staged && \(clippy) -- -D warnings"
+  }
+  ["rustdoc"] = new Step {
+    glob = rustFiles
+    check = "cargo doc --no-deps --document-private-items --quiet"
+    env {
+      ["RUSTDOCFLAGS"] = "-D warnings"
+    }
   }
   // `clippy::tests_outside_test_module` requires the `#[cfg(test)]` that the rule looks for.
   ["ast-grep"] = new Step {
@@ -36,6 +46,13 @@ local linters = new Mapping<String, Step> {
   ["ruff-format"] = Builtins.ruff_format
   ["ty"] = Builtins.ty
   ["biome"] = Builtins.biome
+  // The steps above check only the changed files, but a config affects all of them.
+  ["linter-configs"] = new Step {
+    glob = List("ruff.toml", "ty.toml", "biome.jsonc")
+    depends = List("ruff", "ruff-format", "ty", "biome")
+    check =
+      "ruff check $(git ls-files '*.py') && ruff format --check $(git ls-files '*.py') && ty check $(git ls-files '*.py') && biome check $(git ls-files '*.ts')"
+  }
   ["nixfmt"] = Builtins.nix_fmt
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor
