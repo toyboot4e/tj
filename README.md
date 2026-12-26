@@ -35,7 +35,7 @@ Usage: tj <COMMAND>
 
 Commands:
   demo             Show what other commands look like, without running them
-  doctor           Check your logins, settings, contest directory and programs
+  doctor           Check your logins, settings, contest directory, programs and orphaned processes
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work

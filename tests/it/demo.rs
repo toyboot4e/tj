@@ -557,6 +557,7 @@ fn prepare(project: &Project, name: &str) {
             for name in ["g++", "clang++", "git"] {
                 script(project, &format!("bin/{name}"), "exit 1");
             }
+            script(project, "bin/ps", "exit 0");
             let config = "template = \"cpp\"\ncodeforces_handle = \"me\"\n";
             write(project, "home/.config/tj/config.toml", config);
             let template = "home/.config/tj/templates/cpp";

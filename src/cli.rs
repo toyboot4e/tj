@@ -128,7 +128,7 @@ pub struct Cli {
 enum Command {
     /// Show what other commands look like, without running them
     Demo(demo::Demo),
-    /// Check your logins, settings, contest directory and programs
+    /// Check your logins, settings, contest directory, programs and orphaned processes
     Doctor,
 
     /// Save a session cookie (AtCoder) or an API key (yukicoder)

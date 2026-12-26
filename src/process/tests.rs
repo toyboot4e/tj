@@ -125,3 +125,22 @@ fn failures_are_errors() {
     assert!(run(&stub("exit 1")).is_err());
     assert!(run_logged(&stub("exit 1"), &|_| {}).is_err());
 }
+
+#[test]
+fn orphans_have_neither_terminal_nor_parent() {
+    let list = "
+    1     0 ??       34-05:36:35 /sbin/launchd
+  700     1 ?              10:00 /usr/lib/systemd/systemd --user
+   10     1 ??          02:10:26 tj standings --contest abc300
+   11   700 ?              00:03 /usr/bin/tj test -i
+   12     1 ttys001        00:03 tj test
+   13    12 ??             00:03 tj test
+   14     1 ??             00:03 vim tj
+   15     1 ??             00:01 tj doctor
+";
+    let orphans = find_orphans(list, 15);
+    let pids: Vec<_> = orphans.iter().map(|orphan| orphan.pid).collect();
+    assert_eq!(pids, [10, 11]);
+    assert_eq!(orphans[0].elapsed, "02:10:26");
+    assert_eq!(orphans[0].command, "tj standings --contest abc300");
+}

@@ -314,6 +314,8 @@ Programs
   ✅ git: installed (for Library Checker)
   ✅ clipboard: pbcopy (for tj submit)
   ✅ browser: firefox (for tj submit)
+Processes
+  ✅ no orphaned tj
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -341,6 +343,8 @@ Programs
   ✅ git: installed (for Library Checker)
   ✅ clipboard: pbcopy (for tj submit)
   ✅ browser: firefox (for tj submit)
+Processes
+  ✅ no orphaned tj
 ```
 
 ## verify

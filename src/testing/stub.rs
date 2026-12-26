@@ -25,6 +25,8 @@ fn main() -> Result<ExitCode> {
         Some("browser") => steps.push_front("save-url".into()),
         // This is `a.out` or `a.exe`.
         Some("a") => steps.extend(["multiply".into(), "2".into()]),
+        // The processes of the computer must not affect tests.
+        Some("ps") => steps = ["print-processes".into()].into(),
         Some("checker") => steps = ["exit".into(), "0".into()].into(),
         _ => {}
     }
@@ -98,6 +100,7 @@ fn main() -> Result<ExitCode> {
                 let words = script.split_whitespace().map(str::to_owned);
                 steps = words.chain(steps).collect();
             }
+            "print-processes" => print!("{}", fs::read_to_string(home()?.join("processes"))?),
             "save-stdin" => fs::write(home()?.join("clipboard"), read_stdin()?)?,
             "save-url" => fs::write(home()?.join("opened"), argument()?)?,
             _ => return Err(format!("unknown step: {step}").into()),

@@ -1,3 +1,5 @@
+use std::env::consts::EXE_SUFFIX;
+
 use crate::project::Project;
 
 const CONTEST: &str = r#"{
@@ -10,6 +12,14 @@ const CONTEST: &str = r#"{
          "url": "https://atcoder.jp/contests/abc300/tasks/abc300_b"}
     ]
 }"#;
+
+/// Creates a project where no other process runs, except those in `processes`.
+fn project(files: &[(&str, &str)]) -> Project {
+    let project = Project::new(files);
+    project.copy_stub(&format!("bin/ps{EXE_SUFFIX}"));
+    project.write("../home/processes", "");
+    project
+}
 
 /// Returns the lines about problems.
 #[track_caller]
@@ -27,7 +37,7 @@ fn problems(project: &Project) -> Vec<String> {
 
 #[test]
 fn new_users_have_no_problem() {
-    let text = Project::new(&[]).succeed(&["doctor"]);
+    let text = project(&[]).succeed(&["doctor"]);
     for part in [
         "`tj login`",
         "config.toml doesn't exist",
@@ -40,7 +50,7 @@ fn new_users_have_no_problem() {
 
 #[test]
 fn checks_contest_directory() {
-    let project = Project::new(&[("contest.acc.json", CONTEST)]);
+    let project = project(&[("contest.acc.json", CONTEST)]);
     let found = problems(&project);
     assert!(
         matches!(&*found, [line] if line.starts_with("abc300_a: ")),
@@ -64,7 +74,7 @@ fn checks_contest_directory() {
 
 #[test]
 fn checks_settings_and_templates() {
-    let project = Project::new(&[]);
+    let project = project(&[]);
     let config = "../home/.config/tj/config.toml";
     let template = "../home/.config/tj/templates/cpp/template.json";
     project.write(template, r#"{"task": {"program": ["main.cpp"]}}"#);
@@ -96,13 +106,26 @@ fn checks_settings_and_templates() {
 
 #[test]
 fn checks_other_files() {
-    let project = Project::new(&[(".verify-helper/config.toml", "[")]);
+    let project = project(&[(".verify-helper/config.toml", "[")]);
     assert_eq!(problems(&project).len(), 1);
     project.write(".verify-helper/config.toml", "");
     project.write("../home/.local/share/tj/session.json", "{");
     let found = problems(&project);
     assert!(
         matches!(&*found, [line] if line.contains("session.json")),
+        "{found:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn finds_orphans() {
+    let project = project(&[]);
+    assert!(project.succeed(&["doctor"]).contains("no orphaned"));
+    project.write("../home/processes", "42 1 ?? 02:10:26 tj test -i\n");
+    let found = problems(&project);
+    assert!(
+        matches!(&*found, [line] if line.contains("tj test -i") && line.contains("kill 42")),
         "{found:?}"
     );
 }

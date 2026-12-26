@@ -16,6 +16,8 @@ $ tj doctor
   ✅ git: installed (for Library Checker)
   ✅ clipboard: pbcopy (for [1;36mtj submit[0m)
   ✅ browser: firefox (for [1;36mtj submit[0m)
+[1mProcesses[0m
+  ✅ no orphaned [1;36mtj[0m
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -43,3 +45,5 @@ $ tj doctor
   ✅ git: installed (for Library Checker)
   ✅ clipboard: pbcopy (for [1;36mtj submit[0m)
   ✅ browser: firefox (for [1;36mtj submit[0m)
+[1mProcesses[0m
+  ✅ no orphaned [1;36mtj[0m

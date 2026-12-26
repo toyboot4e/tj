@@ -14,7 +14,7 @@ use crate::{
     http::{self, Client},
     judge::{Problem, atcoder, yukicoder},
     paths,
-    process::which,
+    process::{orphans, which},
     project::{self, Project, Task, Template, check_format},
     style::code,
 };
@@ -63,6 +63,7 @@ pub(super) fn run(client: impl FnOnce() -> Result<Client, Error>) -> bool {
     check_directory(&mut report);
     section("Programs");
     check_programs();
+    check_processes(&mut report);
     !report.has_problem
 }
 
@@ -238,6 +239,24 @@ fn check_programs() {
             good(format_args!("browser: {name} (for `tj submit`)"));
         }
         _ => note("no command to open the browser (`tj submit` only shows the URL)"),
+    }
+}
+
+fn check_processes(report: &mut Report) {
+    let Some(orphans) = orphans() else {
+        return;
+    };
+    section("Processes");
+    if orphans.is_empty() {
+        good("no orphaned `tj`");
+    }
+    for orphan in orphans {
+        report.problem(format_args!(
+            "orphaned for up to {}: {}. Run `kill {pid}`, or `kill -9 {pid}` if it stays",
+            orphan.elapsed,
+            orphan.command,
+            pid = orphan.pid
+        ));
     }
 }
 
