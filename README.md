@@ -317,12 +317,11 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 
 ## Development
 
-The tools come from Nix: run `direnv allow` once with [nix-direnv](https://github.com/nix-community/nix-direnv).
+The tools come from Nix: run `direnv allow` once with [nix-direnv](https://github.com/nix-community/nix-direnv). Entering the shell also installs the Git hooks.
 
 `cargo` goes through [mbx](https://github.com/jdx/mr-boxington) there, which shares builds between worktrees. It moves `target` to its cache and links to it, unless `MBX_TARGET_VIEWS=0`.
 
 ```sh
-just setup        # install the Git hooks, once
 just              # lint and test
 just test-live    # run the tests that access the judges
 just test-system  # needs Python, Ruby, Go, Java and GitHub, and overwrites the clipboard

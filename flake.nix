@@ -66,8 +66,13 @@
                 zizmor
               ]
               ++ lib.optional hasMbx mbx;
+            # The hooks hold the store path of hk, so every update needs them installed again.
+            # CI reads the standard output of commands in this shell.
+            shellHook = ''
+              hk install --quiet >&2
+            ''
             # Plain `cargo` goes through mbx, to share builds between worktrees.
-            shellHook = lib.optionalString hasMbx ''
+            + lib.optionalString hasMbx ''
               export PATH="${mbx}/libexec/mbx:$PATH"
             '';
           };
