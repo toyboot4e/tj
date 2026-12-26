@@ -1,6 +1,8 @@
+use std::time::{Duration, Instant};
+
 use console::Key;
 
-use super::{View, line};
+use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, line, scroll_bar};
 use crate::judge::atcoder::{Account, Standings};
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
@@ -31,65 +33,127 @@ fn account() -> Account {
     }
 }
 
-/// Lists what is on a screen with two rows per page, by the first word that is not a number.
-fn users(view: &View) -> Vec<String> {
-    let screen = view.draw("title", &standings(), &account(), (6, 200));
-    let row = |line: &String| {
-        let name = ["first", "friend", "third", "me"]
-            .into_iter()
-            .find(|name| line.contains(&format!(" {name} ")));
-        name.unwrap().to_owned()
+fn draw(view: &View, standings: &Standings, size: (usize, usize)) -> Vec<String> {
+    let title = Title {
+        text: "title".into(),
+        paint: str::to_owned,
     };
-    screen[2..screen.len() - 1].iter().map(row).collect()
+    view.draw(&title, standings, &account(), size)
+}
+
+/// Lists the users in the rows of a screen, without the user's own row on top.
+fn users(view: &View, page: usize) -> Vec<&'static str> {
+    let screen = draw(view, &standings(), (page + 4, 200));
+    let name = |line: &String| {
+        let mut names = ["first", "friend", "third", "me"].into_iter();
+        names
+            .find(|name| line.contains(&format!(" {name} ")))
+            .unwrap()
+    };
+    assert_eq!(name(&screen[2]), "me");
+    screen[3..screen.len() - 1].iter().map(name).collect()
 }
 
 #[test]
 fn formats_row() {
     let standings = standings();
-    let line = line(&standings, &standings.rows[3]);
-    let words: Vec<_> = line.split_whitespace().collect();
-    assert_eq!(
-        words,
-        ["4", "me", "300.50", "10:05+1", "1:23", "10:05+1", "-2?"]
-    );
+    for (is_compact, expected) in [
+        (
+            false,
+            ["4", "me", "300.50", "10:05+1", "1:23", "10:05+1", "-2?"],
+        ),
+        (true, ["4", "me", "300.50", "10:05+1", "o", "+1", "-2?"]),
+    ] {
+        let line = line(&standings, &standings.rows[3], is_compact);
+        assert_eq!(line.split_whitespace().collect::<Vec<_>>(), expected);
+    }
 }
 
 #[test]
-fn turns_pages() {
+fn scrolls() {
     let mut view = View {
         only_favorites: false,
-        page: 0,
+        top: 0,
     };
     let mut press = |key| {
         view.press(&key, &standings(), &account(), 2);
-        users(&view)
+        users(&view, 2)
     };
-    // The user's own row is always on top.
-    let first = ["me", "first", "friend"];
-    let second = ["me", "third", "me"];
-    assert_eq!(press(Key::ArrowLeft), first);
-    assert_eq!(press(Key::ArrowRight), second);
-    assert_eq!(press(Key::ArrowRight), second);
-    assert_eq!(press(Key::Home), first);
-    assert_eq!(press(Key::Char('m')), second);
-    assert_eq!(press(Key::Char('f')), ["me", "friend", "me"]);
-    assert_eq!(press(Key::Char('f')), first);
-    assert_eq!(press(Key::End), second);
-    assert_eq!(press(Key::PageUp), first);
+    let first = ["first", "friend"];
+    let middle = ["friend", "third"];
+    let last = ["third", "me"];
+    for (key, expected) in [
+        (Key::ArrowUp, first),
+        (Key::ArrowDown, last),
+        (Key::Char('j'), last),
+        (Key::Char('k'), first),
+        (Key::Char(CTRL_D), middle),
+        (Key::Char('j'), last),
+        (Key::Char(CTRL_U), middle),
+        (Key::Char(CTRL_U), first),
+        (Key::Char(CTRL_F), last),
+        (Key::Char(CTRL_B), first),
+        (Key::Char('m'), last),
+        (Key::Home, first),
+        (Key::End, last),
+        (Key::Char('f'), ["friend", "me"]),
+        (Key::Char('f'), first),
+    ] {
+        assert_eq!(press(key.clone()), expected, "{key:?}");
+    }
 }
 
 #[test]
-fn fits_screen() {
+fn fits_window() {
     let view = View {
         only_favorites: false,
-        page: 9,
+        top: 9,
     };
     let mut standings = standings();
-    let screen = view.draw("title", &standings, &account(), (5, 12));
-    assert_eq!(screen.len(), 5);
-    assert_eq!(screen[0], "page 4/4 of ");
+    for size in [(1, 1), (3, 5), (5, 12), (6, 60), (30, 200)] {
+        let screen = draw(&view, &standings, size);
+        assert_eq!(screen.len(), size.0);
+        let fits = |line: &String| console::strip_ansi_codes(line).chars().count() <= size.1.max(2);
+        assert!(screen.iter().all(fits), "{size:?}: {screen:?}");
+    }
+    assert!(draw(&view, &standings, (6, 60))[2].contains(" o "));
+    assert!(draw(&view, &standings, (6, 80))[2].contains(" 1:23 "));
     standings.rows.clear();
-    let screen = view.draw("title", &standings, &account(), (5, 80));
-    assert_eq!(screen[0], "page 1/1 of 0 users, title");
+    let screen = draw(&view, &standings, (5, 80));
     assert!(screen[2].contains("not in the standings"));
+    assert!(screen[4].starts_with("0-0 of 0"));
+}
+
+#[test]
+fn scroll_bars() {
+    let bar = |top, page, rows| scroll_bar(top, page, rows).into_iter().collect::<String>();
+    assert_eq!(bar(0, 4, 4), "    ");
+    assert_eq!(bar(0, 4, 8), "██││");
+    assert_eq!(bar(2, 4, 8), "│██│");
+    assert_eq!(bar(4, 4, 8), "││██");
+    assert_eq!(bar(0, 4, 9999), "█│││");
+    assert_eq!(bar(9995, 4, 9999), "│││█");
+}
+
+#[test]
+fn shows_updates() {
+    let start = Instant::now();
+    let mut status = Status::new(start);
+    let title = |status: &Status, seconds| {
+        let now = start + Duration::from_secs(seconds);
+        status.title("x", now).text
+    };
+    assert_eq!(title(&status, 0), "x: updated 0s ago, next in 60s");
+    assert_eq!(title(&status, 59), "x: updated 59s ago, next in 1s");
+    status.phase = Phase::Updating;
+    assert_eq!(title(&status, 61), "x: updated 61s ago, updating...");
+    status.phase = Phase::Waiting(start + Duration::from_secs(62));
+    status.error = Some("no network".into());
+    assert_eq!(
+        title(&status, 72),
+        "x: updated 72s ago, next in 50s, failed: no network"
+    );
+    status.phase = Phase::Stopped;
+    status.error = None;
+    assert_eq!(title(&status, 80), "x: updated 80s ago, no more updates");
 }
