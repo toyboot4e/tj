@@ -130,6 +130,20 @@ enum Command {
     /// Check your logins, settings, contest directory and programs
     Doctor,
 
+    /// Save a session cookie (AtCoder) or an API key (yukicoder)
+    Login(account::Login),
+    /// Delete saved credentials
+    Logout(account::Logout),
+    /// Check whether the saved credentials work
+    Session,
+
+    /// Create a directory for a contest of AtCoder or Codeforces
+    #[command(visible_alias = "n")]
+    New(contest::New),
+    /// Add tasks to the current contest directory
+    #[command(visible_alias = "a")]
+    Add(contest::Add),
+
     /// Download the test cases of a problem
     #[command(visible_aliases = ["d", "dl"])]
     Download(cases::Download),
@@ -159,19 +173,6 @@ enum Command {
     /// Show what a user solved on AtCoder, day by day
     History(history::History),
 
-    /// Save a session cookie (AtCoder) or an API key (yukicoder)
-    Login(account::Login),
-    /// Delete saved credentials
-    Logout(account::Logout),
-    /// Check whether the saved credentials work
-    Session,
-
-    /// Create a directory for a contest of AtCoder or Codeforces
-    #[command(visible_alias = "n")]
-    New(contest::New),
-    /// Add tasks to the current contest directory
-    #[command(visible_alias = "a")]
-    Add(contest::Add),
     /// Show a contest
     Contest(contest::ShowContest),
     /// Show a task

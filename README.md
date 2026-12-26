@@ -31,6 +31,11 @@ Usage: tj <COMMAND>
 Commands:
   demo             Show what other commands look like, without running them
   doctor           Check your logins, settings, contest directory and programs
+  login            Save a session cookie (AtCoder) or an API key (yukicoder)
+  logout           Delete saved credentials
+  session          Check whether the saved credentials work
+  new              Create a directory for a contest of AtCoder or Codeforces [alias: n]
+  add              Add tasks to the current contest directory [alias: a]
   download         Download the test cases of a problem [aliases: d, dl]
   listen           Receive samples from the Competitive Companion browser extension
   test             Run a solution against test cases [alias: t]
@@ -41,11 +46,6 @@ Commands:
   watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
   standings        Follow the standings of a contest of AtCoder, with your favorite users
   history          Show what a user solved on AtCoder, day by day
-  login            Save a session cookie (AtCoder) or an API key (yukicoder)
-  logout           Delete saved credentials
-  session          Check whether the saved credentials work
-  new              Create a directory for a contest of AtCoder or Codeforces [alias: n]
-  add              Add tasks to the current contest directory [alias: a]
   contest          Show a contest
   task             Show a task
   tasks            List the tasks of a contest
