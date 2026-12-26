@@ -27,6 +27,8 @@ fn main() -> Result<ExitCode> {
         Some("a") => steps.extend(["multiply".into(), "2".into()]),
         // The processes of the computer must not affect tests.
         Some("ps") => steps = ["print-processes".into()].into(),
+        // These tell the default browser.
+        Some("osascript" | "xdg-settings") => steps = ["print-browser".into()].into(),
         Some("checker") => steps = ["exit".into(), "0".into()].into(),
         _ => {}
     }
@@ -116,6 +118,7 @@ fn main() -> Result<ExitCode> {
                 steps = words.chain(steps).collect();
             }
             "print-processes" => print!("{}", fs::read_to_string(home()?.join("processes"))?),
+            "print-browser" => print!("{}", fs::read_to_string(home()?.join("browser"))?),
             "save-stdin" => fs::write(home()?.join("clipboard"), read_stdin()?)?,
             "save-url" => fs::write(home()?.join("opened"), argument()?)?,
             _ => return Err(format!("unknown step: {step}").into()),

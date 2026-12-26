@@ -148,8 +148,25 @@ fn saves_only_working_credentials() {
     // A login that fails keeps the last one.
     std::fs::remove_dir_all(project.path("pages")).unwrap();
     project.write("key", "wrong\n");
-    assert!(!login(&[]).status.success());
+    let output = login(&[]);
+    assert!(!output.status.success());
+    let status = "💡 yukicoder: not logged in\n";
+    assert!(stderr(&output).starts_with(status), "{}", stderr(&output));
     assert_eq!(std::fs::read_to_string(&session).unwrap(), saved);
+}
+
+#[test]
+fn login_sends_no_request_without_credentials() {
+    let project = Project::new(&[]);
+    // The judge would seem to know the user.
+    let pages = [("https://atcoder.jp/contests/abc001/submit", "")];
+    let output = project.offline(&["login"], &pages).output().unwrap();
+    let stderr = stderr(&output);
+    assert!(
+        stderr.starts_with("💡 atcoder: not logged in\n"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("nothing is given"), "{stderr}");
 }
 
 #[test]

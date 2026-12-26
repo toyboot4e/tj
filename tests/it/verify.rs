@@ -393,7 +393,8 @@ fn downloads_ahead() {
     let args = ["next.test.steps", "--timeout", "60", "--tle", "50"];
     let (is_success, stderr) = verify(&args);
     assert!(is_success, "{stderr}");
-    let download = stderr.find("download:\n").unwrap();
+    let download = format!("download:\n{}\n", URL.replace("TEST", "NEXT"));
+    let download = stderr.find(&download).unwrap();
     assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");
 }
 

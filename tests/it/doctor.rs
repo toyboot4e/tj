@@ -154,6 +154,31 @@ fn checks_other_files() {
     );
 }
 
+#[test]
+fn names_browser() {
+    let project = project(&[]);
+    for name in ["osascript", "xdg-settings"] {
+        project.copy_stub(&format!("bin/{name}{EXE_SUFFIX}"));
+    }
+    let expect = |opener: &str, name: &str| {
+        let mut command = project.command_in(&project.work(), &["doctor"]);
+        let output = command.env("BROWSER", opener).output().unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(&format!("browser: {name} (")), "{text}");
+    };
+    // The commands fail without an answer.
+    expect("open", "open");
+    for (opener, answer, name) in [
+        ("open", "/Applications/Firefox.app\n", "Firefox"),
+        ("xdg-open", "firefox.desktop\n", "firefox"),
+        ("xdg-open", ".desktop\n", "xdg-open"),
+        ("chromium", "firefox.desktop\n", "chromium"),
+    ] {
+        project.write("../home/browser", answer);
+        expect(opener, name);
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn finds_orphans() {

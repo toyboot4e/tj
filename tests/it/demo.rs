@@ -26,6 +26,7 @@ use similar::TextDiff;
 use tj::{
     cli::Cli,
     demo::{RECORDINGS, command, is_comment, window_width},
+    style::link,
 };
 
 use crate::project::{Project, example};
@@ -324,6 +325,8 @@ fn asks_before_submission() {
             output.contains("Submit?")
         });
         assert!(output.contains("Submit?"), "{output}");
+        let url = "https://yukicoder.me/problems/no/1";
+        assert!(output.contains(&link(url, url)), "{output}");
         let has_response = output.contains("accepted by the server");
         assert_eq!(has_response, is_submitted, "{output}");
         assert_eq!(output.contains("status 0"), is_submitted, "{output}");
@@ -338,7 +341,8 @@ fn hides_secrets() {
     let root = project.path("").canonicalize().unwrap();
     let dir = root.join("home");
     let command = "stty -g > before; tj login yukicoder; stty -g > after";
-    let keys = "secrex\x7ft\r";
+    // Ctrl+U drops the first characters, and Ctrl+B does nothing.
+    let keys = "no\x15\x02secrex\x7ft\r";
     let output = record_terminal(&project, &root, &dir, 80, command, keys, |output| {
         output.contains("API key: ")
     });
