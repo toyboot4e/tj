@@ -1,0 +1,42 @@
+# The page needs only `dist`, on any static server
+default: build test
+
+build: wasm images page
+
+# Without this shell, Rust has no standard library for WASI
+wasm:
+    nix develop . --command cargo build --release --example offline --target wasm32-wasip1 \
+        --manifest-path ../Cargo.toml --target-dir ../target/wasi
+    mkdir -p dist
+    cp ../target/wasi/wasm32-wasip1/release/examples/offline.wasm dist/tj.wasm
+
+page:
+    bun install --frozen-lockfile --ignore-scripts
+    bun build.ts
+
+# Draw the icons and the preview image of links
+images:
+    nix develop . --command just draw
+
+[private]
+draw:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p dist
+    resvg --width 48 icon.svg dist/favicon.png
+    resvg --width 192 icon.svg dist/icon-192.png
+    resvg --width 512 icon.svg dist/icon-512.png
+    # iOS and Android cut the corners themselves
+    square=$(sed 's/ rx="96"//' icon.svg)
+    resvg --resources-dir . --width 180 - dist/apple-touch-icon.png <<< "$square"
+    resvg --resources-dir . --width 512 - dist/icon-maskable-512.png <<< "$square"
+    resvg --skip-system-fonts --use-fonts-dir "$FONTS" og.svg dist/og.png
+
+# Run the shell, `tj` and Python without a browser. This needs `just wasm`
+test:
+    bunx tsc
+    bun test
+
+# Show the page at http://127.0.0.1:8000
+serve:
+    bun serve.ts

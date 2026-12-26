@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Try tj</title>
+    <meta name="description" content="Try tj, command line tools for competitive programming, in your browser." />
+    <meta name="theme-color" content="#16181d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Try tj" />
+    <meta property="og:description" content="Command line tools for competitive programming, in your browser." />
+    <meta property="og:image" content="og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="tj test accepting three samples in a terminal" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1><img src="icon.svg" alt="tj" width="40" height="40" /></h1>
+        <a href="https://github.com/toyboot4e/tj">GitHub</a>
+      </header>
+      <nav id="commands" aria-label="Commands to try">
+        <button type="button" data-line="tj doctor  # The AtCoder login is a dummy"><b>doctor</b></button>
+        <button type="button" class="recording" data-line="cat ~/recordings/login.ansi"><b>login</b></button>
+        <button type="button" data-line="cd ~ && rm -rf contest-demo-2 && tj new contest-demo-2"><b>new</b> contest</button>
+        <button type="button" data-line="cd ~/contest-demo/a && rm -rf tests && tj download -d tests https://atcoder.jp/contests/contest-demo/tasks/contest-demo_a"><b>download</b></button>
+        <button type="button" data-line="cd ~/contest-demo/a && tj test -c 'python3 main.py'"><b>test</b></button>
+        <button type="button" data-line="cd ~/table && tj test -c 'python3 wrong.py'"><b>test</b> a wrong one</button>
+        <button type="button" data-line="cd ~/contest-demo/a && tj test -c 'python3 slow.py' --tle 1  # One by one in this page, but in parallel on your machine"><b>test</b> a slow one</button>
+        <button type="button" class="recording" data-line="cat ~/recordings/test-interactive.ansi"><b>test</b> -i</button>
+        <button type="button" class="recording" data-line="cat ~/recordings/test-reactive.ansi"><b>test-reactive</b></button>
+        <button type="button" data-line="cd ~/contest-demo/a && tj generate-input 'python3 gen.py {seed}' -c 'python3 main.py' --hack 'python3 wrong.py'"><b>generate-input</b> to hack</button>
+        <button type="button" data-line="cd ~/library && tj verify"><b>verify</b> a library</button>
+        <button type="button" data-line="tj standings -c contest-demo"><b>standings</b></button>
+        <button type="button" class="recording" data-line="cat ~/recordings/standings.ansi"><b>standings</b>, live</button>
+        <button type="button" data-line="tj history"><b>history</b></button>
+        <button type="button" data-line="tj languages python"><b>languages</b></button>
+        <p class="recording">Buttons in this color show recordings, as they need a real terminal.</p>
+      </nav>
+      <output id="status">loading</output>
+      <footer>Thanks to <a href="https://xtermjs.org/">xterm.js</a> for the terminal.</footer>
+    </aside>
+    <main>
+      <div id="terminal"></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="title">
+      <form method="dialog">
+        <label id="title" for="editor"></label>
+        <button>Close (Esc)</button>
+      </form>
+      <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </dialog>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -3,6 +3,41 @@
   "files": { "includes": ["**/*.ts", "!!**/target"] },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "javascript": { "globals": ["Bun"] },
+  "overrides": [
+    {
+      // These rules don't fit the page, with the names of WASI, key codes and small parsers.
+      "includes": ["website/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noExcessiveLinesPerFunction": "off",
+            "useArraySome": "off",
+            "useMaxParams": "off"
+          },
+          "correctness": { "noUnresolvedImports": "off" },
+          "performance": { "useTopLevelRegex": "off" },
+          "security": { "noSecrets": "off" },
+          "style": {
+            "noExcessiveClassesPerFile": "off",
+            "noExcessiveLinesPerFile": "off",
+            "useExportsLast": "off",
+            "useGlobalThis": "off",
+            "useNamedCaptureGroup": "off",
+            "useNamingConvention": "off",
+            "useThisInClassMethods": "off",
+            "useUnicodeRegex": "off"
+          },
+          "suspicious": {
+            "noBitwiseOperators": "off",
+            "noLoopFunc": "off",
+            "noParametersOnlyUsedInRecursion": "off",
+            "noUnnecessaryConditions": "off"
+          }
+        }
+      }
+    }
+  ],
   "linter": {
     "rules": {
       "preset": "all",
