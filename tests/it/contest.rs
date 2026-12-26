@@ -61,6 +61,21 @@ fn adds_tasks() {
 }
 
 #[test]
+fn adds_tasks_without_samples() {
+    let contest = r#"{"contest": {"id": "abc300", "title": "ABC 300",
+        "url": "https://atcoder.jp/contests/abc300"}, "tasks": [
+        {"id": "abc300_a", "label": "A", "title": "One",
+         "url": "https://atcoder.jp/contests/abc300/tasks/abc300_a"}]}"#;
+    let project = Project::new(&[("contest.acc.json", contest)]);
+    let mut add = project.offline(&["add", "--choice", "all"], &[]);
+    let output = add.output().unwrap();
+    let message = stderr(&output);
+    assert!(output.status.success(), "{message}");
+    assert!(message.contains("warning: abc300_a: "), "{message}");
+    assert!(project.work().join("a").is_dir());
+}
+
+#[test]
 fn chooses_template() {
     let project = Project::new(&[("contest.acc.json", PROJECT)]);
     let add = ["add", "--choice", "none"];

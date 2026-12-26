@@ -1,6 +1,7 @@
 use std::{
-    io::{BufRead as _, BufReader, Write as _},
+    io::{BufRead as _, BufReader, Read as _, Write as _},
     net::TcpListener,
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -90,6 +91,24 @@ fn follows_redirects() {
     assert!(error.to_string().ends_with("/a/c returned 404"), "{error}");
     let error = client.get(&serve(vec![REDIRECT; 6])).unwrap_err();
     assert!(error.to_string().contains("too many redirects"), "{error}");
+}
+
+#[test]
+fn starts_tls_for_https() {
+    const HANDSHAKE: u8 = 22;
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (sender, first_byte) = mpsc::channel();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut byte = [0];
+        stream.read_exact(&mut byte).unwrap();
+        sender.send(byte[0]).unwrap();
+    });
+    let client = Client::with_limiter(Session::default(), Limiter::new(|_| Duration::ZERO));
+    assert!(client.get(&format!("https://127.0.0.1:{port}/")).is_err());
+    // The server sends this before it closes the connection, which is what ends the request.
+    assert_eq!(first_byte.try_recv(), Ok(HANDSHAKE));
 }
 
 #[test]
