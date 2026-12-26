@@ -9,19 +9,23 @@ fn urls() {
         ),
         (
             "http://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=DSL_1_A&lang=jp",
-            "Aoj(Problem { id: \"DSL_1_A\" })",
+            "Aoj(Id(\"DSL_1_A\"))",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/problems/0423",
-            "Aoj(Problem { id: \"0423\" })",
+            "Aoj(Id(\"0423\"))",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/courses/library/4/CGL/3/CGL_3_B",
-            "Aoj(Problem { id: \"CGL_3_B\" })",
+            "Aoj(Id(\"CGL_3_B\"))",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/challenges/sources/JAG/Prelim/2881",
-            "Aoj(Problem { id: \"2881\" })",
+            "Aoj(Id(\"2881\"))",
+        ),
+        (
+            "https://onlinejudge.u-aizu.ac.jp/services/room.html#RitsCamp19Day2/problems/a",
+            "Aoj(Arena { arena: \"RitsCamp19Day2\", letter: 'A' })",
         ),
         (
             "https://yukicoder.me/problems/no/499",
@@ -47,6 +51,12 @@ fn urls() {
         "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=",
         "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=a.b",
         "https://onlinejudge.u-aizu.ac.jp/home",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html#A",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html#A/problems/",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html#A/problems/AB",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html#A/problems/1",
+        "https://onlinejudge.u-aizu.ac.jp/services/room.html#a.b/problems/A",
         "https://yukicoder.me/problems/no/x",
         "https://yukicoder.me/contests/276",
         "https://judge.yosupo.jp/problem/..%2f",
