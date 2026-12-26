@@ -129,6 +129,8 @@ fn check_templates(report: &mut Report, default: Option<&str>) -> Result<(), Err
     let mut names = Template::candidates(&dir)?;
     if names.is_empty() && default.is_none() {
         note(format_args!("no templates in {}", dir.display()));
+    } else if dir.is_dir() {
+        good(dir.display());
     }
     if let Some(default) = default
         && !names.iter().any(|name| name == default)

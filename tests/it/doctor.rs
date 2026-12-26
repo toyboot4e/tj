@@ -78,7 +78,9 @@ fn checks_settings_and_templates() {
         "{found:?}"
     );
     std::fs::remove_dir_all(project.path("home/.config/tj/templates/rust")).unwrap();
-    project.succeed(&["doctor"]);
+    let text = project.succeed(&["doctor"]);
+    let shows_dir = |line: &str| line.contains('✅') && line.ends_with("tj/templates");
+    assert!(text.lines().any(shows_dir), "{text}");
 
     project.write(config, "template = 'cpp'");
     let text = project.succeed(&["doctor"]);

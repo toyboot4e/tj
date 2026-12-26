@@ -7,6 +7,7 @@ $ tj doctor
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
 [1mTemplates[0m
+  ✅ /home/me/.config/tj/templates
   ✅ cpp (default)
 [1mCurrent directory[0m
   💡 not in a contest directory (no contest.acc.json found)
@@ -33,6 +34,7 @@ $ tj doctor
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
 [1mTemplates[0m
+  ✅ /home/me/.config/tj/templates
   ✅ cpp (default)
 [1mCurrent directory[0m
   ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
