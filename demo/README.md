@@ -49,15 +49,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1 (0.028 s, 2 MB)
-✅ AC sample-2 (0.027 s, 2 MB)
-✅ AC sample-3 (0.027 s, 2 MB)
-━━ AC 3/3 max 0.028 s, 2 MB (./a.out) ━━
+✅ AC sample-1 (0.032 s, 2 MB)
+✅ AC sample-2 (0.030 s, 2 MB)
+✅ AC sample-3 (0.032 s, 2 MB)
+━━ AC 3/3 max 0.032 s, 2 MB (./a.out) ━━
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1 (0.070 s, 2 MB)
-💥 RE sample-2 (0.070 s, 2 MB)
+✅ AC sample-1 (0.024 s, 2 MB)
+💥 RE sample-2 (0.024 s, 2 MB)
 input:
 0
 
@@ -69,7 +69,7 @@ expected:
 
 note:
 exit status: 1
-❌ WA sample-3 (0.070 s, 2 MB)
+❌ WA sample-3 (0.023 s, 2 MB)
 input:
 2000000000
 
@@ -78,7 +78,7 @@ output:
 
 expected:
 4000000000
-━━ RE 1/3 max 0.070 s, 2 MB (./wrong) ━━
+━━ RE 1/3 max 0.024 s, 2 MB (./wrong) ━━
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
@@ -110,19 +110,39 @@ diff (- expected, + output):
 + -294967296
 ━━ WA 0/1 max 0.004 s, 2 MB (./wrong) ━━
 
+$ # Without `--diff`, that happens if most lines match. Colors show which words differ, even spaces
+$ tj test -c ./multiply -d table
+❌ WA sample (0.184 s, 2 MB)
+input:
+9
+
+diff (- expected, + output):
+  1 2 3 4 5 6 7 8 9
+  2 4 6 8 10 12 14 16 18
+- 3 6 9 12 15 18 21 24 27
++ 3 6 9 12 15 18 21 24 27 
+  4 8 12 16 20 24 28 32 36
+  5 10 15 20 25 30 35 40 45
+  6 12 18 24 30 36 42 48 54
+- 7 14 21 28 35 42 49 56 63
++ 7 14 21 28 35 42 49 54 63
+  8 16 24 32 40 48 56 64 72
+  9 18 27 36 45 54 63 72 81
+━━ WA 0/1 max 0.184 s, 2 MB (./multiply) ━━
+
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1 (0.019 s, 2 MB)
+✅ AC sample-1 (0.023 s, 2 MB)
 stderr:
 n = 3
-✅ AC sample-2 (0.019 s, 2 MB)
+✅ AC sample-2 (0.023 s, 2 MB)
 stderr:
 n = 0
-━━ AC 2/2 max 0.019 s, 2 MB (./debug) ━━
+━━ AC 2/2 max 0.023 s, 2 MB (./debug) ━━
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1 (0.207 s, 2 MB)
+⏰ TLE sample-1 (0.204 s, 2 MB)
 input:
 3
 
@@ -131,7 +151,7 @@ output:
 
 expected:
 6
-━━ TLE 0/1 max 0.207 s, 2 MB (./slow) ━━
+━━ TLE 0/1 max 0.204 s, 2 MB (./slow) ━━
 ```
 
 ## test-reactive

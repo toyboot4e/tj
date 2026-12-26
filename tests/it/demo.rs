@@ -532,6 +532,17 @@ fn prepare(project: &Project, name: &str) {
                 "read n; echo \"n = $n\" >&2; echo $((n * 2))",
             );
             script(project, "home/slow", "sleep 10");
+            let table = (1..=9)
+                .map(|i| (1..=9).map(|j| (i * j).to_string()).collect::<Vec<_>>())
+                .map(|row| row.join(" ") + "\n")
+                .collect::<String>();
+            write(project, "home/table/sample.in", "9\n");
+            write(project, "home/table/sample.out", &table);
+            let wrong = table
+                .replace("49 56", "49 54")
+                .replace("24 27\n", "24 27 \n");
+            let code = format!("cat << END\n{wrong}END");
+            script(project, "home/multiply", &code);
         }
         "test-reactive" => {
             script(project, "home/a.out", "echo 21; read answer");
