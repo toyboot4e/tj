@@ -17,9 +17,9 @@
     in
     {
       packages = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./package.nix { };
+        default = pkgs.callPackage ./nix/package.nix { };
         # This is not in the dev shell, as the toolchain takes over 1 GB.
-        clippy-windows = pkgs.callPackage ./clippy-windows.nix { };
+        clippy-windows = pkgs.callPackage ./nix/clippy-windows.nix { };
       });
 
       checks = forAllSystems (pkgs: {
@@ -37,7 +37,7 @@
       devShells = forAllSystems (
         pkgs:
         let
-          mbx = pkgs.callPackage ./mbx.nix { };
+          mbx = pkgs.callPackage ./nix/mbx.nix { };
           hasMbx = lib.meta.availableOn pkgs.stdenv.hostPlatform mbx;
         in
         {

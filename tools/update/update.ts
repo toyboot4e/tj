@@ -20,7 +20,7 @@ interface Source {
 interface FlakeLock {
   nodes: { nixpkgs: { locked: { rev: string }; original: { ref: string } } };
 }
-const MBX = join(ROOT, "mbx.nix");
+const MBX = join(ROOT, "nix", "mbx.nix");
 const MBX_URL = "https://github.com/jdx/mr-boxington";
 const MBX_VERSION = /version = "(?<version>[^"]+)"/u;
 const MBX_BINARY = /(?<start>target = "(?<target>[^"]+)";\s*hash = ")[^"]+/gu;
@@ -128,7 +128,7 @@ function findNixpkgs(): Promise<Outdated[]> {
 function findMbx(): Promise<Outdated[]> {
   const current = read(MBX).match(MBX_VERSION)?.groups?.version;
   if (!current) {
-    throw new Error("no version in mbx.nix");
+    throw new Error("no version in nix/mbx.nix");
   }
   return outdated([current], async () => ({
     name: "mbx",

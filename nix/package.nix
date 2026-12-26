@@ -7,25 +7,25 @@
 }:
 
 let
-  cargoToml = lib.importTOML ./Cargo.toml;
+  cargoToml = lib.importTOML ../Cargo.toml;
 in
 rustPlatform.buildRustPackage {
   pname = cargoToml.package.name;
   inherit (cargoToml.package) version;
 
   src = lib.fileset.toSource {
-    root = ./.;
+    root = ../.;
     fileset = lib.fileset.unions [
-      ./Cargo.lock
-      ./Cargo.toml
-      ./demo
-      ./src
-      ./tests
-      (lib.fileset.fileFilter (file: file.hasExt "rs") ./tools)
+      ../Cargo.lock
+      ../Cargo.toml
+      ../demo
+      ../src
+      ../tests
+      (lib.fileset.fileFilter (file: file.hasExt "rs") ../tools)
     ];
   };
 
-  cargoLock.lockFile = ./Cargo.lock;
+  cargoLock.lockFile = ../Cargo.lock;
 
   nativeBuildInputs = [ makeWrapper ];
 
