@@ -29,7 +29,10 @@ use tj::{
     style::link,
 };
 
-use crate::project::{Project, example};
+use crate::{
+    picture::{Picture, picture},
+    project::{Project, example},
+};
 
 /// The noon of 2026-06-20 in Japan.
 const NOW: i64 = 1_781_924_400;
@@ -47,6 +50,50 @@ const TITLES: [(&str, &str); 3] = [
 const SAMPLES: [(&str, &str); 3] = [("3", "6"), ("0", "0"), ("2000000000", "4000000000")];
 
 const DOUBLE: &str = "read n; echo $((n * 2))";
+
+/// The pictures in README, each with its recording.
+const PICTURES: [(&str, Picture); 4] = [
+    (
+        "test",
+        Picture {
+            start: "$ tj test -c ./multiply -d table",
+            commands: 1,
+            title: "tj test shows which words of a wrong answer differ",
+            rows: 18,
+            offset: 0,
+        },
+    ),
+    (
+        "standings",
+        Picture {
+            start: "$ # In a window with 60 columns",
+            commands: 1,
+            title: "tj standings follows a contest of AtCoder",
+            rows: 18,
+            offset: 10_500,
+        },
+    ),
+    (
+        "submit",
+        Picture {
+            start: "$ cd abc300",
+            commands: 3,
+            title: "tj submit copies the code, and tj watch waits for the result",
+            rows: 18,
+            offset: 3_500,
+        },
+    ),
+    (
+        "verify",
+        Picture {
+            start: "$ tj verify",
+            commands: 2,
+            title: "tj verify tests the files of a library, and skips an unchanged one",
+            rows: 18,
+            offset: 7_000,
+        },
+    ),
+];
 
 #[test]
 fn recordings_are_current() {
@@ -88,6 +135,9 @@ fn recordings_are_current() {
         check(&format!("{name}.ansi"), &new);
         // Measurements differ in each run, so the page has those of the file.
         let shown = if mask(&old) == mask(&new) { old } else { new };
+        for (_, options) in PICTURES.iter().filter(|(picture, _)| *picture == name) {
+            check(&format!("{name}.svg"), &picture(&shown, options));
+        }
         let shown = console::strip_ansi_codes(&shown).into_owned();
         write!(page, "\n## {name}\n\n```console\n{shown}```\n").unwrap();
     }

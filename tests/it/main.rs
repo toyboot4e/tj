@@ -13,6 +13,8 @@ mod manual;
 #[cfg(unix)]
 mod orphans;
 mod person;
+#[cfg(unix)]
+mod picture;
 mod processes;
 mod project;
 mod running;

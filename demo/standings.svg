@@ -1,0 +1,271 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 420" width="580" height="420" role="img">
+<title>tj standings follows a contest of AtCoder</title>
+<style>
+.loop { animation: 14000ms step-end -3500ms infinite }
+.keys { opacity: 0 }
+@keyframes keys1 {
+0% { opacity: 1; transform: none }
+4.285% { opacity: 1; transform: none; animation-timing-function: steps(29) }
+13.607% { opacity: 1; transform: translateX(261px) }
+13.614% { opacity: 0; transform: none }
+}
+@keyframes row2 { 0% { opacity: 0 } 14.107% { opacity: 1 } }
+@keyframes row3 { 0% { opacity: 0 } 14.607% { opacity: 1 } }
+@keyframes row4 { 0% { opacity: 0 } 15.107% { opacity: 1 } }
+@keyframes row5 { 0% { opacity: 0 } 15.607% { opacity: 1 } }
+@keyframes row6 { 0% { opacity: 0 } 16.107% { opacity: 1 } }
+@keyframes row7 { 0% { opacity: 0 } 16.607% { opacity: 1 } }
+@keyframes row8 { 0% { opacity: 0 } 17.107% { opacity: 1 } }
+@keyframes row9 { 0% { opacity: 0 } 17.607% { opacity: 1 } }
+@keyframes row10 { 0% { opacity: 0 } 18.107% { opacity: 1 } }
+@keyframes row11 { 0% { opacity: 0 } 18.607% { opacity: 1 } }
+@keyframes row12 { 0% { opacity: 0 } 19.107% { opacity: 1 } }
+@keyframes row13 { 0% { opacity: 0 } 19.607% { opacity: 1 } }
+@keyframes row14 { 0% { opacity: 0 } 20.107% { opacity: 1 } }
+@keyframes row15 { 0% { opacity: 0 } 20.607% { opacity: 1 } }
+@keyframes row16 { 0% { opacity: 0 } 21.107% { opacity: 1 } }
+@keyframes row17 { 0% { opacity: 0 } 21.607% { opacity: 1 } }
+@media (prefers-reduced-motion) { .loop { animation: none !important } }
+</style>
+<clipPath id="window"><rect x="2" y="45" width="576" height="360"/></clipPath>
+<rect x="1" y="1" width="578" height="418" rx="10" fill="#16181d" stroke="#333842" stroke-width="2"/>
+<circle cx="22" cy="21" r="6" fill="#ff5f57"/>
+<circle cx="42" cy="21" r="6" fill="#febc2e"/>
+<circle cx="62" cy="21" r="6" fill="#28c840"/>
+<g clip-path="url(#window)" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="15" fill="#d8dbe2">
+<g class="loop scroll">
+<g>
+<text x="20" y="60" textLength="9" fill="#6cb6ff" font-weight="bold">$</text>
+<text x="38" y="60" textLength="18" fill="#6cb6ff" font-weight="bold">tj</text>
+<text x="65" y="60" textLength="81" fill="#6cb6ff" font-weight="bold">standings</text>
+<text x="155" y="60" textLength="81" fill="#6cb6ff" font-weight="bold">--contest</text>
+<text x="245" y="60" textLength="54" fill="#6cb6ff" font-weight="bold">abc300</text>
+<g class="loop keys" style="animation-name:keys1">
+<rect x="38" y="45" width="270" height="20" fill="#16181d"/>
+<rect x="38" y="45" width="9" height="20" fill="#d8dbe2"/>
+</g>
+</g>
+<g class="loop" style="animation-name:row2">
+<text x="20" y="80" textLength="18" opacity="0.6">╭─</text>
+<text x="47" y="80" textLength="9" fill="#8ae234">●</text>
+<text x="65" y="80" textLength="54" fill="#8ae234">abc300</text>
+<text x="128" y="80" textLength="9" fill="#8ae234">·</text>
+<text x="146" y="80" textLength="63" fill="#8ae234">updated</text>
+<text x="218" y="80" textLength="18" fill="#8ae234">0s</text>
+<text x="245" y="80" textLength="27" fill="#8ae234">ago</text>
+<text x="281" y="80" textLength="9" fill="#8ae234">·</text>
+<text x="299" y="80" textLength="36" fill="#8ae234">next</text>
+<text x="344" y="80" textLength="18" fill="#8ae234">in</text>
+<text x="371" y="80" textLength="27" fill="#8ae234">60s</text>
+<text x="407" y="80" textLength="99" opacity="0.6">──────────╮</text>
+</g>
+<g class="loop" style="animation-name:row3">
+<text x="20" y="100" textLength="9" opacity="0.6">│</text>
+<text x="38" y="100" textLength="36" opacity="0.6">rank</text>
+<text x="83" y="100" textLength="36" opacity="0.6">user</text>
+<text x="155" y="100" textLength="9" opacity="0.6">│</text>
+<text x="173" y="100" textLength="54" opacity="0.6">points</text>
+<text x="281" y="100" textLength="36" opacity="0.6">time</text>
+<text x="326" y="100" textLength="36" opacity="0.6">perf</text>
+<text x="371" y="100" textLength="9" opacity="0.6">│</text>
+<text x="407" y="100" textLength="9" opacity="0.6">A</text>
+<text x="443" y="100" textLength="9" opacity="0.6">B</text>
+<text x="479" y="100" textLength="9" opacity="0.6">C</text>
+<text x="497" y="100" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row4">
+<text x="20" y="120" textLength="9" opacity="0.6">│</text>
+<text x="29" y="120" textLength="9" fill="#6cb6ff" font-weight="bold">❯</text>
+<text x="56" y="120" textLength="18" font-weight="bold">11</text>
+<text x="83" y="120" textLength="18" fill="#00af00" font-weight="bold">me</text>
+<text x="155" y="120" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="200" y="120" textLength="27" font-weight="bold">600</text>
+<text x="254" y="120" textLength="45" font-weight="bold">33:33</text>
+<text x="299" y="120" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="335" y="120" textLength="27" fill="#00af00" font-weight="bold">806</text>
+<text x="371" y="120" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="407" y="120" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="434" y="120" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="479" y="120" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="497" y="120" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row5">
+<text x="20" y="140" textLength="486" opacity="0.6">├──────────────┼───────────────────────┼─────────────┤</text>
+</g>
+<g class="loop" style="animation-name:row6">
+<text x="20" y="160" textLength="9" opacity="0.6">│</text>
+<text x="65" y="160" textLength="9">1</text>
+<text x="83" y="160" textLength="45" fill="#ff0000">trudy</text>
+<text x="155" y="160" textLength="9" opacity="0.6">│</text>
+<text x="200" y="160" textLength="27">600</text>
+<text x="281" y="160" textLength="36">3:03</text>
+<text x="326" y="160" textLength="36" fill="#0087ff">1812</text>
+<text x="371" y="160" textLength="9" opacity="0.6">│</text>
+<text x="407" y="160" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="160" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="160" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="160" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row7">
+<text x="20" y="180" textLength="9" opacity="0.6">│</text>
+<text x="65" y="180" textLength="9">2</text>
+<text x="83" y="180" textLength="45" fill="#ff8700">carol</text>
+<text x="155" y="180" textLength="9" opacity="0.6">│</text>
+<text x="200" y="180" textLength="27">600</text>
+<text x="281" y="180" textLength="36">6:06</text>
+<text x="326" y="180" textLength="36" fill="#00afaf">1519</text>
+<text x="371" y="180" textLength="9" opacity="0.6">│</text>
+<text x="407" y="180" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="180" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="180" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="180" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row8">
+<text x="20" y="200" textLength="9" opacity="0.6">│</text>
+<text x="29" y="200" textLength="9" fill="#e5c07b" font-weight="bold">★</text>
+<text x="65" y="200" textLength="9" font-weight="bold">3</text>
+<text x="83" y="200" textLength="45" fill="#ff8700" font-weight="bold">alice</text>
+<text x="155" y="200" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="200" y="200" textLength="27" font-weight="bold">600</text>
+<text x="263" y="200" textLength="36" font-weight="bold">9:09</text>
+<text x="299" y="200" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="326" y="200" textLength="36" fill="#00afaf" font-weight="bold">1363</text>
+<text x="371" y="200" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="407" y="200" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="434" y="200" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="479" y="200" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="497" y="200" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row9">
+<text x="20" y="220" textLength="9" opacity="0.6">│</text>
+<text x="65" y="220" textLength="9">4</text>
+<text x="83" y="220" textLength="36" fill="#d7af00">dave</text>
+<text x="155" y="220" textLength="9" opacity="0.6">│</text>
+<text x="200" y="220" textLength="27">600</text>
+<text x="272" y="220" textLength="45">12:12</text>
+<text x="326" y="220" textLength="36" fill="#00afaf">1253</text>
+<text x="371" y="220" textLength="9" opacity="0.6">│</text>
+<text x="407" y="220" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="220" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="220" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="220" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row10">
+<text x="20" y="240" textLength="9" opacity="0.6">│</text>
+<text x="65" y="240" textLength="9">5</text>
+<text x="83" y="240" textLength="36" fill="#d7af00">erin</text>
+<text x="155" y="240" textLength="9" opacity="0.6">│</text>
+<text x="200" y="240" textLength="27">600</text>
+<text x="272" y="240" textLength="45">15:15</text>
+<text x="326" y="240" textLength="36" fill="#00af00">1165</text>
+<text x="371" y="240" textLength="9" opacity="0.6">│</text>
+<text x="407" y="240" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="240" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="240" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="240" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row11">
+<text x="20" y="260" textLength="9" opacity="0.6">│</text>
+<text x="65" y="260" textLength="9">6</text>
+<text x="83" y="260" textLength="45" fill="#0087ff">frank</text>
+<text x="155" y="260" textLength="9" opacity="0.6">│</text>
+<text x="200" y="260" textLength="27">600</text>
+<text x="272" y="260" textLength="45">18:18</text>
+<text x="326" y="260" textLength="36" fill="#00af00">1091</text>
+<text x="371" y="260" textLength="9" opacity="0.6">│</text>
+<text x="407" y="260" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="260" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="260" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="260" textLength="9">┃</text>
+</g>
+<g class="loop" style="animation-name:row12">
+<text x="20" y="280" textLength="9" opacity="0.6">│</text>
+<text x="65" y="280" textLength="9">7</text>
+<text x="83" y="280" textLength="45" fill="#0087ff">grace</text>
+<text x="155" y="280" textLength="9" opacity="0.6">│</text>
+<text x="200" y="280" textLength="27">600</text>
+<text x="254" y="280" textLength="45">21:21</text>
+<text x="299" y="280" textLength="18" fill="#e5c07b">+1</text>
+<text x="326" y="280" textLength="36" fill="#00af00">1026</text>
+<text x="371" y="280" textLength="9" opacity="0.6">│</text>
+<text x="407" y="280" textLength="9" fill="#8ae234">✓</text>
+<text x="434" y="280" textLength="18" fill="#e5c07b">+1</text>
+<text x="479" y="280" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="280" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row13">
+<text x="20" y="300" textLength="9" opacity="0.6">│</text>
+<text x="65" y="300" textLength="9">8</text>
+<text x="83" y="300" textLength="45" fill="#00afaf">heidi</text>
+<text x="155" y="300" textLength="9" opacity="0.6">│</text>
+<text x="200" y="300" textLength="27">600</text>
+<text x="272" y="300" textLength="45">24:24</text>
+<text x="335" y="300" textLength="27" fill="#00af00">967</text>
+<text x="371" y="300" textLength="9" opacity="0.6">│</text>
+<text x="407" y="300" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="300" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="300" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="300" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row14">
+<text x="20" y="320" textLength="9" opacity="0.6">│</text>
+<text x="65" y="320" textLength="9">9</text>
+<text x="83" y="320" textLength="36" fill="#00afaf">ivan</text>
+<text x="155" y="320" textLength="9" opacity="0.6">│</text>
+<text x="200" y="320" textLength="27">600</text>
+<text x="272" y="320" textLength="45">27:27</text>
+<text x="335" y="320" textLength="27" fill="#00af00">911</text>
+<text x="371" y="320" textLength="9" opacity="0.6">│</text>
+<text x="407" y="320" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="320" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="320" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="320" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row15">
+<text x="20" y="340" textLength="9" opacity="0.6">│</text>
+<text x="56" y="340" textLength="18">10</text>
+<text x="83" y="340" textLength="36" fill="#00af00">judy</text>
+<text x="155" y="340" textLength="9" opacity="0.6">│</text>
+<text x="200" y="340" textLength="27">600</text>
+<text x="272" y="340" textLength="45">30:30</text>
+<text x="335" y="340" textLength="27" fill="#00af00">858</text>
+<text x="371" y="340" textLength="9" opacity="0.6">│</text>
+<text x="407" y="340" textLength="9" fill="#8ae234">✓</text>
+<text x="443" y="340" textLength="9" fill="#8ae234">✓</text>
+<text x="479" y="340" textLength="9" fill="#8ae234">✓</text>
+<text x="497" y="340" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row16">
+<text x="20" y="360" textLength="9" opacity="0.6">│</text>
+<text x="29" y="360" textLength="9" fill="#6cb6ff" font-weight="bold">❯</text>
+<text x="56" y="360" textLength="18" font-weight="bold">11</text>
+<text x="83" y="360" textLength="18" fill="#00af00" font-weight="bold">me</text>
+<text x="155" y="360" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="200" y="360" textLength="27" font-weight="bold">600</text>
+<text x="254" y="360" textLength="45" font-weight="bold">33:33</text>
+<text x="299" y="360" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="335" y="360" textLength="27" fill="#00af00" font-weight="bold">806</text>
+<text x="371" y="360" textLength="9" font-weight="bold" opacity="0.6">│</text>
+<text x="407" y="360" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="434" y="360" textLength="18" fill="#e5c07b" font-weight="bold">+1</text>
+<text x="479" y="360" textLength="9" fill="#8ae234" font-weight="bold">✓</text>
+<text x="497" y="360" textLength="9" opacity="0.6">│</text>
+</g>
+<g class="loop" style="animation-name:row17">
+<text x="20" y="380" textLength="18" opacity="0.6">╰─</text>
+<text x="47" y="380" textLength="36">1-11</text>
+<text x="92" y="380" textLength="18">of</text>
+<text x="119" y="380" textLength="18">20</text>
+<text x="155" y="380" textLength="27" font-weight="bold">j/k</text>
+<text x="191" y="380" textLength="36" opacity="0.6">page</text>
+<text x="245" y="380" textLength="9" font-weight="bold">m</text>
+<text x="263" y="380" textLength="18" opacity="0.6">me</text>
+<text x="299" y="380" textLength="9" font-weight="bold">f</text>
+<text x="317" y="380" textLength="81" opacity="0.6">favorites</text>
+<text x="416" y="380" textLength="9" font-weight="bold">q</text>
+<text x="434" y="380" textLength="36" opacity="0.6">quit</text>
+<text x="479" y="380" textLength="27" opacity="0.6">──╯</text>
+</g>
+</g>
+</g>
+</svg>

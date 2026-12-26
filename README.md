@@ -1,6 +1,44 @@
-# tj
+<h1 align="center">
+  <img src="website/icon.svg" alt="tj" width="112" height="112">
+</h1>
 
-Command line tools for competitive programming in one binary. Targets the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli), [`aclogin`](https://github.com/key-moon/aclogin) and [`acac-cli`](https://github.com/RyosukeDTomita/acac-cli). Also supports contests of Codeforces.
+<div align="center">
+
+Competitive programming tools in one binary
+
+[![CI](https://github.com/toyboot4e/tj/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/toyboot4e/tj/actions/workflows/ci.yml)
+[![License: CC0-1.0](https://img.shields.io/badge/license-CC0--1.0-blue)](LICENSE)
+
+</div>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><img src="demo/test.svg" alt="tj test showing which words of a wrong answer differ" width="100%"></picture><br>
+      🧪 <b><a href="#running-test-cases"><code>tj test</code></a></b><br>
+      Runs a solution on test cases in parallel, and shows diffs.
+    </td>
+    <td width="50%" valign="top">
+      <picture><img src="demo/submit.svg" alt="tj submit copying the code, and tj watch showing that it is accepted" width="100%"></picture><br>
+      🚀 <b><a href="#solving-problems"><code>tj submit</code></a></b><br>
+      Copies the code and opens the submission page, or submits by itself on yukicoder.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><img src="demo/verify.svg" alt="tj verify testing the files of a library, and skipping an unchanged one" width="100%"></picture><br>
+      📚 <b><a href="#verifying-a-library"><code>tj verify</code></a></b><br>
+      Tests a library on problems of online judges, and skips the files that didn't change.
+    </td>
+    <td width="50%" valign="top">
+      <picture><img src="demo/standings.svg" alt="tj standings following a contest of AtCoder" width="100%"></picture><br>
+      🏆 <b><a href="#atcoder"><code>tj standings</code></a></b><br>
+      Follows a contest of AtCoder, and predicts performances.
+    </td>
+  </tr>
+</table>
+
+Targets the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli), [`aclogin`](https://github.com/key-moon/aclogin) and [`acac-cli`](https://github.com/RyosukeDTomita/acac-cli). Also supports contests of Codeforces.
 
 > [!WARNING]
 > Not mature yet: anything may change without notice, and some features have never been tested against the real judges.
@@ -106,6 +144,7 @@ tj history                    # show what you solved in the last 4 weeks, or `--
 
 - `doctor` checks your setup, and fails if any of it is broken.
 - `login` asks for a session cookie, and you paste the code yourself after `submit`, as AtCoder accepts both only from browsers.
+- `tj submit a/main.cpp` finds the task from the path, so it works in the contest directory too.
 - `standings` colors users by rating, and predicts performances like [ac-predictor](https://greasyfork.org/scripts/369954). It sends only the contest ID to `data.ac-predictor.com`, an unofficial server.
 - `history` sends the user name to [AtCoder Problems](https://kenkoooo.com/atcoder/), an unofficial service that can lag behind. Please don't run it in a loop. It needs no login if you name a user.
 

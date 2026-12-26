@@ -131,7 +131,7 @@ check-main:
 demo *commands:
     cargo run -q -- demo {{ commands }}
 
-# Run the commands in `demo/*.ansi` again, and update the recordings and the page with them
+# Run the commands in `demo/*.ansi` again, and update the recordings, and the page and the pictures with them
 demo-update:
     cargo build --examples
     UPDATE_DEMO=1 cargo test --test it demo::recordings_are_current
