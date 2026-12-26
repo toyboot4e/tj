@@ -394,11 +394,12 @@ fn library(project: &Project) {
     // Every system has this name for its compiler.
     let config = "[[languages.cpp.environments]]\nCXX = \"c++\"\nCXXFLAGS = [\"-fwrapv\"]\n";
     write(project, "home/.verify-helper/config.toml", config);
+    // GCC in Nix warns about the ignored result of `scanf`, which would be in the recording.
     for (name, number) in [("double", "long long"), ("double_int", "int")] {
         let code = format!(
-            "// verification-helper: PROBLEM {url}\n#include <cstdio>\n#include \"double.hpp\"\n\
-             int main() {{\n    long long n;\n    std::scanf(\"%lld\", &n);\n    \
-             std::printf(\"%lld\\n\", (long long)twice(({number})n));\n}}\n"
+            "// verification-helper: PROBLEM {url}\n#include <iostream>\n#include \"double.hpp\"\n\
+             int main() {{\n    long long n;\n    std::cin >> n;\n    \
+             std::cout << twice(({number})n) << '\\n';\n}}\n"
         );
         write(project, &format!("home/{name}.test.cpp"), &code);
     }
