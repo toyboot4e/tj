@@ -75,12 +75,12 @@ Options:
 
 | Judge             | Samples  | System cases        | Submit              | Check result |
 |-------------------|----------|---------------------|---------------------|--------------|
-| AtCoder           | yes      | no longer published | through the browser | `watch`      |
-| yukicoder         | yes      | with an API key     | yes                 | no           |
-| Aizu Online Judge | yes      | yes                 | through the browser | no           |
-| Library Checker   | yes      | generated locally   | through the browser | no           |
+| AtCoder           | ✅       | no longer published | through the browser | `watch`      |
+| yukicoder         | ✅       | with an API key     | ✅                  | –            |
+| Aizu Online Judge | ✅       | ✅                  | through the browser | –            |
+| Library Checker   | ✅       | generated locally   | through the browser | –            |
 | Codeforces        | `listen` | not published       | through the browser | `watch`      |
-| Others            | `listen` | no                  | no                  | no           |
+| Others            | `listen` | –                   | –                   | –            |
 
 >Used only on macOS. Not tested against the real thing:
 >
