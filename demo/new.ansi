@@ -1,0 +1,16 @@
+$ tj new abc300 --choice next
+created /home/me/abc300
+created /home/me/abc300/a
+$ cd abc300
+$ tj add --choice all
+created /home/me/abc300/b
+created /home/me/abc300/c
+$ tj contest
+abc300	AtCoder Beginner Contest 300	https://atcoder.jp/contests/abc300
+$ tj tasks
+abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
+abc300_b	B	Same Map in the RPG World	https://atcoder.jp/contests/abc300/tasks/abc300_b
+abc300_c	C	Cross	https://atcoder.jp/contests/abc300/tasks/abc300_c
+$ cd a
+$ tj task
+abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a

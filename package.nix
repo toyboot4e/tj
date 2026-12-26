@@ -19,6 +19,7 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ./Cargo.lock
       ./Cargo.toml
+      ./demo
       ./src
       ./tests
       (lib.fileset.fileFilter (file: file.hasExt "rs") ./tools)

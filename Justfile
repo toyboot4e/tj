@@ -38,6 +38,16 @@ test-unit:
 test-doc:
     cargo test --doc
 
+# Show the recorded output of `tj` in this terminal, all or that of the given commands
+demo *commands:
+    cargo run -q -- demo {{ commands }}
+
+# Run the commands in `demo/*.ansi` again, and update the recordings and the page with them
+demo-update:
+    cargo build --examples
+    UPDATE_DEMO=1 cargo test --test it demo::recordings_are_current
+    git diff --stat -- demo
+
 # Run the tests that access the judges
 test-live:
     cargo test live:: -- --ignored

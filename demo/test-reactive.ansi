@@ -1,0 +1,3 @@
+$ tj test-reactive ./judge
+solution: exit status: 0
+judge: exit status: 0

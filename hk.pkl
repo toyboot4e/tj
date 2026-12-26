@@ -4,7 +4,10 @@ import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtin
 local rustFiles = List("**/*.rs", "Cargo.toml", "Cargo.lock", "clippy.toml")
 
 local linters = new Mapping<String, Step> {
-  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  // The output of commands can have spaces at the ends of lines.
+  ["trailing-whitespace"] = (Builtins.trailing_whitespace) {
+    exclude = List("demo/*")
+  }
   ["newlines"] = Builtins.newlines
   ["cargo-fmt"] = Builtins.cargo_fmt
   ["cargo-clippy"] = (Builtins.cargo_clippy) {

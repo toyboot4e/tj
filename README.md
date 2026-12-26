@@ -52,6 +52,7 @@ Commands:
   config-dir       Show the directory with config.toml and templates
   templates        List the templates
   verify           Verify a library with its `*.test.*` files [aliases: run, all]
+  demo             Show what other commands look like, without running them
   help             Print this message or the help of the given subcommand(s)
 
 Options:
@@ -60,6 +61,8 @@ Options:
 ```
 
 `tj <command> --help` shows the options of each command.
+
+`tj demo` shows what the commands look like, or `tj demo test history` for chosen ones. [The same is in `demo`](demo/README.md), without colors.
 
 ## Supported online judges
 
@@ -322,6 +325,17 @@ just mutants      # look for untested code
 Some behavior shows only while a contest is running. Take part in one and run `just test-contest atcoder` or `just test-contest codeforces`, which leads you through creating the contest directory, submitting your own solution to A and watching the verdict.
 
 On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just check` come from Nix, so run them in WSL.
+
+### Output
+
+`demo/*.ansi` has the output of real runs with example data. `tj demo` shows it, and `just test` runs the commands again and fails if anything differs, apart from the time and the memory. After changing the output on purpose, update the recordings and review the diff:
+
+```sh
+just demo          # show the recordings in color, or `just demo test` for one
+just demo-update   # run the commands again and update `demo`
+```
+
+To record another command, add a line such as `$ tj history --days 7` to a recording. `tests/it/demo.rs` creates the files and pages that the commands see. This needs Unix.
 
 ## License
 

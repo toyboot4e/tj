@@ -83,8 +83,9 @@ impl Client {
 
     /// Creates a client that never accesses the network. `respond` returns the page at a URL, or
     /// `None` for an error status.
-    #[cfg(test)]
-    pub(crate) fn fake(
+    ///
+    /// Tests and the recordings of `tj demo` use it.
+    pub fn fake(
         session: Session,
         respond: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
     ) -> Self {

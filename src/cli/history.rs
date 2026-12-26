@@ -34,14 +34,12 @@ pub(super) struct History {
 type Solved = BTreeMap<i64, BTreeSet<String>>;
 
 impl History {
-    pub(super) fn run(self, client: &Client) -> Result<(), Error> {
+    pub(super) fn run(self, client: &Client, now: SystemTime) -> Result<(), Error> {
         let user = match self.user {
             Some(user) => user,
             None => atcoder::account(client).map_err(judge::Error::from)?.user,
         };
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
+        let now = now.duration_since(UNIX_EPOCH).unwrap_or_default();
         let today = day(now.as_secs().try_into().unwrap_or_default());
         let since = (today - i64::from(self.days) + 1) * DAY - JST;
         let cache = paths::resolve(paths::ATCODER_SUBMISSIONS)?;

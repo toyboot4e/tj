@@ -5,7 +5,7 @@
 
 use std::{
     env::{self, consts::EXE_SUFFIX},
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
@@ -50,9 +50,15 @@ impl Project {
     }
 
     pub(super) fn command_in(&self, dir: &Path, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_tj"));
+        let mut command = self.program_in(dir, env!("CARGO_BIN_EXE_tj").as_ref());
+        command.args(args);
         command
-            .args(args)
+    }
+
+    /// Runs a program with the home directory of the project.
+    pub(super) fn program_in(&self, dir: &Path, program: &OsStr) -> Command {
+        let mut command = Command::new(program);
+        command
             .current_dir(dir)
             .env("PATH", path_with(&self.programs()))
             .env("HOME", self.path("home"))
@@ -113,12 +119,16 @@ impl Project {
 
 /// Finds the program of `src/testing/stub.rs`, which stands in for solutions and other programs.
 fn stub() -> PathBuf {
+    example("stub")
+}
+
+pub(super) fn example(name: &str) -> PathBuf {
     let tj = Path::new(env!("CARGO_BIN_EXE_tj"));
-    let stub = tj
+    let example = tj
         .with_file_name("examples")
-        .join(format!("stub{EXE_SUFFIX}"));
-    assert!(stub.is_file(), "run `cargo build --examples` first");
-    stub
+        .join(format!("{name}{EXE_SUFFIX}"));
+    assert!(example.is_file(), "run `cargo build --examples` first");
+    example
 }
 
 fn path_with(dirs: &[PathBuf]) -> OsString {

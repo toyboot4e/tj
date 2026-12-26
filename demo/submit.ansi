@@ -1,0 +1,6 @@
+$ cd abc300/a
+$ tj submit
+copied /home/me/abc300/a/main.cpp to the clipboard
+https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
+$ tj watch
+A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)

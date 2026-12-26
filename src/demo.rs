@@ -1,0 +1,43 @@
+//! Recordings of real runs of `tj`, for `tj demo`.
+//!
+//! `tests/it/demo.rs` runs the commands of [`command`] again, and fails if the output differs.
+//! To change a recording, edit these commands and run `just demo-update`.
+
+/// The recordings with their names, in the order to show them.
+pub const RECORDINGS: [(&str, &str); 10] = [
+    ("new", include_str!("../demo/new.ansi")),
+    ("download", include_str!("../demo/download.ansi")),
+    ("test", include_str!("../demo/test.ansi")),
+    ("test-reactive", include_str!("../demo/test-reactive.ansi")),
+    (
+        "generate-input",
+        include_str!("../demo/generate-input.ansi"),
+    ),
+    ("submit", include_str!("../demo/submit.ansi")),
+    ("standings", include_str!("../demo/standings.ansi")),
+    ("history", include_str!("../demo/history.ansi")),
+    ("session", include_str!("../demo/session.ansi")),
+    ("verify", include_str!("../demo/verify.ansi")),
+];
+
+/// Returns the command in a line of a recording, or `None` if the line is output.
+///
+/// The output of `tj verify` has lines with `$` too.
+#[must_use]
+pub fn command(line: &str) -> Option<&str> {
+    line.strip_prefix("$ ")
+        .filter(|command| command.starts_with("tj ") || command.starts_with("cd "))
+}
+
+/// Makes the commands of a recording stand out from their output.
+#[must_use]
+pub fn highlight(recording: &str) -> String {
+    let lines = recording.split_inclusive('\n').map(|line| {
+        if command(line).is_some() {
+            format!("\x1b[1;36m{}\x1b[0m\n", line.trim_end())
+        } else {
+            line.to_owned()
+        }
+    });
+    lines.collect()
+}

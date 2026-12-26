@@ -5,6 +5,8 @@
 
 mod cases;
 mod contest;
+#[cfg(unix)]
+mod demo;
 mod live;
 mod manual;
 mod person;

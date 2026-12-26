@@ -36,10 +36,18 @@ win32job = "2"
 [dev-dependencies]
 proptest = "1"
 
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", features = ["pty", "termios"] }
+
 # Tests run it. As an example, it is built for them but not installed.
 [[example]]
 name = "stub"
 path = "src/testing/stub.rs"
+
+# This is `tj` without the network, to record `tj demo`.
+[[example]]
+name = "offline"
+path = "src/testing/offline.rs"
 
 # Tools for development are examples for the same reason.
 [[example]]

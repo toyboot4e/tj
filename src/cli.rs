@@ -2,15 +2,17 @@ use std::{
     env, io,
     num::ParseFloatError,
     path::PathBuf,
-    process::ExitStatus,
-    time::{Duration, TryFromFloatSecsError},
+    process::{ExitCode, ExitStatus},
+    time::{Duration, SystemTime, TryFromFloatSecsError},
 };
 
 use clap::{Args, Parser, Subcommand};
 use thiserror::Error;
 
 use crate::{
-    case, companion, config, files,
+    case, companion, config,
+    error::Chain,
+    files,
     http::{self, Client},
     judge,
     paths::UnknownHome,
@@ -22,6 +24,7 @@ use crate::{
 mod account;
 mod cases;
 mod contest;
+mod demo;
 mod history;
 mod standings;
 mod submit;
@@ -179,6 +182,9 @@ enum Command {
     /// Verify a library with its `*.test.*` files
     #[command(visible_aliases = ["run", "all"])]
     Verify(verify::Verify),
+
+    /// Show what other commands look like, without running them
+    Demo(demo::Demo),
 }
 
 /// Where test cases are.
@@ -200,9 +206,21 @@ impl Cli {
     ///
     /// Fails if the command cannot finish. A wrong answer is `false` instead.
     pub fn run(self) -> Result<bool, Error> {
+        self.run_with(|| Ok(Client::new(Session::load()?)), SystemTime::now())
+    }
+
+    /// Does the same as [`Cli::run`] with another client and time.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Cli::run`], or if the client is needed but cannot be created.
+    pub fn run_with(
+        self,
+        client: impl Fn() -> Result<Client, Error>,
+        now: SystemTime,
+    ) -> Result<bool, Error> {
         raise_stack_limit();
         kill_children_on_interrupt()?;
-        let client = || Ok::<_, Error>(Client::new(Session::load()?));
         match self.command {
             Command::Download(args) => args.run(&client()?).map(|()| true),
             Command::Listen(args) => args.run().map(|()| true),
@@ -213,7 +231,7 @@ impl Cli {
             Command::Submit(args) => args.run(&client()?),
             Command::Watch(args) => args.run(&client()?),
             Command::Standings(args) => args.run(&client()?).map(|()| true),
-            Command::History(args) => args.run(&client()?).map(|()| true),
+            Command::History(args) => args.run(&client()?, now).map(|()| true),
             Command::Login(args) => args.run(),
             Command::Logout(args) => args.run().map(|()| true),
             Command::Session => account::show_session(&client()?),
@@ -227,6 +245,22 @@ impl Cli {
             Command::ConfigDir => Ok(contest::show_config_dir().map(|()| true)?),
             Command::Templates => contest::show_templates().map(|()| true),
             Command::Verify(args) => args.run(&client()?),
+            Command::Demo(args) => {
+                args.run();
+                Ok(true)
+            }
+        }
+    }
+}
+
+/// Shows the error if there is one, and returns the exit status.
+pub fn finish(result: &Result<bool, Error>) -> ExitCode {
+    match result {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("error: {}", Chain(e));
+            ExitCode::FAILURE
         }
     }
 }
