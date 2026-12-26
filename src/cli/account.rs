@@ -7,6 +7,7 @@ use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
+    style::bold,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -31,17 +32,24 @@ pub(super) struct Logout {
 
 impl Login {
     pub(super) fn run(&self, client: Client) -> Result<bool, Error> {
+        // Without credentials, the answer needs no request.
+        let is_logged_in =
+            self.service.has_credential(client.session()) && self.service.is_logged_in(&client)?;
+        eprintln!("{}: {}\n", self.service.name(), status(is_logged_in));
+
         let prompt = match self.service {
             Service::AtCoder => {
+                eprintln!("{}\n", bold("Log in to AtCoder (set REVEL_SESSION)"));
                 eprintln!(
-                    "AtCoder doesn't allow tools to log in. Log in with your browser, open the \
-                     developer tools (F12),\nand copy the value of the REVEL_SESSION cookie of \
-                     https://atcoder.jp from Application or Storage."
+                    "Log in with your browser first. Open the developer tools (F12), and copy the \
+                     value of the\n`REVEL_SESSION` cookie of `https://atcoder.jp` from \
+                     `Application` (Chrome) or `Storage` (Firefox).\n"
                 );
                 "REVEL_SESSION"
             }
             Service::Yukicoder => {
-                eprintln!("Copy your API key from https://yukicoder.me/auth/profile/edit");
+                eprintln!("{}\n", bold("Log in to yukicoder (set an API key)"));
+                eprintln!("Copy your API key from https://yukicoder.me/auth/profile/edit\n");
                 "API key"
             }
         };
@@ -74,6 +82,20 @@ impl Logout {
 }
 
 impl Service {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::AtCoder => "atcoder",
+            Self::Yukicoder => "yukicoder",
+        }
+    }
+
+    const fn has_credential(self, session: &Session) -> bool {
+        match self {
+            Self::AtCoder => session.atcoder.is_some(),
+            Self::Yukicoder => session.yukicoder.is_some(),
+        }
+    }
+
     const fn credential(self, session: &mut Session) -> &mut Option<String> {
         match self {
             Self::AtCoder => &mut session.atcoder,
@@ -92,22 +114,20 @@ impl Service {
 /// Shows the status of each service, and returns whether any of them has working credentials.
 pub(super) fn show_session(client: &Client) -> Result<bool, Error> {
     let mut any = false;
-    for (name, service) in [
-        ("atcoder", Service::AtCoder),
-        ("yukicoder", Service::Yukicoder),
-    ] {
+    for &service in Service::value_variants() {
         let is_logged_in = service.is_logged_in(client)?;
-        println!(
-            "{name}: {}",
-            if is_logged_in {
-                "logged in"
-            } else {
-                "not logged in"
-            }
-        );
+        println!("{}: {}", service.name(), status(is_logged_in));
         any |= is_logged_in;
     }
     Ok(any)
+}
+
+const fn status(is_logged_in: bool) -> &'static str {
+    if is_logged_in {
+        "logged in"
+    } else {
+        "not logged in"
+    }
 }
 
 fn read_secret(prompt: &str) -> Result<String, Error> {

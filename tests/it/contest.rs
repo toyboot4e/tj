@@ -136,8 +136,12 @@ fn saves_only_working_credentials() {
     assert!(stderr(&output).contains("rejected"), "{}", stderr(&output));
     assert!(!session.exists());
 
-    let output = login(&[("https://yukicoder.me/api/v1/authUser", "")]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    let page = [("https://yukicoder.me/api/v1/authUser", "")];
+    for status in ["yukicoder: not logged in\n", "yukicoder: logged in\n"] {
+        let output = login(&page);
+        assert!(output.status.success(), "{}", stderr(&output));
+        assert!(stderr(&output).starts_with(status), "{}", stderr(&output));
+    }
     let session = std::fs::read_to_string(session).unwrap();
     assert!(session.contains("secret"), "{session}");
 }
