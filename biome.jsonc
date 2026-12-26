@@ -1,0 +1,27 @@
+{
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**/*.ts"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "javascript": { "globals": ["Bun"] },
+  "linter": {
+    "rules": {
+      "preset": "all",
+      "correctness": {
+        // Scripts run in Bun, not in browsers or Qwik.
+        "noNodejsModules": "off",
+        "useQwikValidLexicalScope": "off"
+      },
+      "style": {
+        "noContinue": "off",
+        "noIncrementDecrement": "off",
+        "noMagicNumbers": "off",
+        "noProcessEnv": "off",
+        "noTernary": "off"
+      },
+      "suspicious": {
+        // Scripts print.
+        "noConsole": "off"
+      }
+    }
+  }
+}

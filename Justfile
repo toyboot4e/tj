@@ -61,7 +61,7 @@ docs-fix-comments *paths:
 
 # Print the size and speed of the release build as JSON
 metrics:
-    @python3 .github/metrics.py measure
+    @bun .github/metrics.ts measure
 
 # Build the Nix package and run its checks
 nix:
