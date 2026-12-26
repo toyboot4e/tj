@@ -30,8 +30,10 @@ impl Group {
         drop(self.0.lock().unwrap_or_else(PoisonError::into_inner).take());
     }
 
-    /// Does nothing, as Windows closes the jobs when we exit.
-    pub(super) const fn kill_all() {}
+    /// Only exits, as Windows closes the jobs then.
+    pub(super) fn kill_all_and_exit(code: i32) -> ! {
+        std::process::exit(code)
+    }
 }
 
 /// Does nothing, as the size is a property of each executable here.

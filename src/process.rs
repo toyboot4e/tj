@@ -217,11 +217,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
 ///
 /// Fails if there is a handler already.
 pub fn kill_children_on_interrupt() -> Result<()> {
-    ctrlc::set_handler(|| {
-        Group::kill_all();
-        std::process::exit(130);
-    })
-    .context("failed to handle interrupts")
+    ctrlc::set_handler(|| Group::kill_all_and_exit(130)).context("failed to handle interrupts")
 }
 
 fn command(argv: &[String]) -> Result<Command> {

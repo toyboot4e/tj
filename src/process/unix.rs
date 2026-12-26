@@ -16,12 +16,12 @@ pub(super) struct Group(Pid);
 
 impl Group {
     pub(super) fn spawn(command: &mut Command) -> io::Result<(Child, Self)> {
+        // Lock before spawning, so that an interrupt doesn't miss the new group.
+        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
         let child = command.process_group(0).spawn()?;
         let pid = Pid::from_child(&child);
-        RUNNING
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(pid);
+        running.push(pid);
+        drop(running);
         Ok((child, Self(pid)))
     }
 
@@ -30,10 +30,16 @@ impl Group {
         let _ = kill_process_group(self.0, Signal::KILL);
     }
 
-    pub(super) fn kill_all() {
-        for &group in &*RUNNING.lock().unwrap_or_else(PoisonError::into_inner) {
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "no thread may start another program before we exit"
+    )]
+    pub(super) fn kill_all_and_exit(code: i32) -> ! {
+        let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        for &group in &*running {
             let _ = kill_process_group(group, Signal::KILL);
         }
+        std::process::exit(code)
     }
 }
 
