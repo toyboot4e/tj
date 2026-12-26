@@ -22,7 +22,14 @@
 
       checks = forAllSystems (pkgs: {
         inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) default;
-        tests = self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { doCheck = true; };
+        # Release builds are slow, and optimize all the crates again for the tests.
+        tests =
+          (self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { doCheck = true; })
+          .overrideAttrs
+            {
+              cargoBuildType = "debug";
+              cargoCheckType = "debug";
+            };
       });
 
       devShells = forAllSystems (
