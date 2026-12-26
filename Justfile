@@ -87,6 +87,15 @@ docs-fix-comments *paths:
 metrics:
     @bun .github/metrics.ts measure
 
+# Report outdated crates, Nix inputs, GitHub Actions and so on, without changing anything
+outdated:
+    @bun tools/update.ts report
+
+# Update them in the working tree, and report what is left to do by hand
+update:
+    @bun tools/update.ts update
+    git diff --stat
+
 # Build the Nix package and run its checks
 nix:
     nix flake check
