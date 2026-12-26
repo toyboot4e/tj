@@ -277,7 +277,7 @@ On Windows, `just test` needs only Rust and a C++ compiler. The linters of `just
 
 ## License
 
-[CC0 1.0](LICENSE): do anything with the code, without asking or giving credit. It covers only this repository. Dependencies, test cases and problem statements have their own licenses.
+[CC0 1.0](LICENSE): do anything with the code, without asking or giving credit. It covers only this repository. Dependencies have their own licenses.
 
 This is a rewrite in Rust, not a translation or a copy, but the behavior and file formats follow these tools, whose source code was read as a reference:
 
