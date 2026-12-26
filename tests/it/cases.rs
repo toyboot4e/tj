@@ -1,4 +1,5 @@
 use std::{
+    env::consts::EXE_SUFFIX,
     io::{BufRead as _, BufReader, Read as _, Write as _},
     net::TcpStream,
     process::Stdio,
@@ -6,60 +7,55 @@ use std::{
 
 use crate::project::Project;
 
-const DOUBLE: &str = "read -r x\necho $((x * 2))\n";
-
 fn project() -> Project {
     Project::new(&[
         ("test/a.in", "1\n"),
         ("test/a.out", "2\n"),
         ("test/b.in", "2\n"),
         ("test/b.out", "4\n"),
-        ("double.sh", DOUBLE),
-        ("square.sh", "read -r x\necho $((x * x))\n"),
     ])
 }
 
 #[test]
 fn tests_solutions() {
     let project = project();
-    project.succeed(&["test", "-c", "sh double.sh"]);
-    let stderr = project.fail(&["t", "-c", "sh square.sh", "-j", "2"]);
+    project.succeed(&["test", "-c", "stub multiply 2"]);
+    let stderr = project.fail(&["t", "-c", "stub square", "-j", "2"]);
     assert!(stderr.contains("1/2 accepted"), "{stderr}");
-    project.succeed(&["test", "-c", "sh square.sh", "b"]);
-    let stderr = project.fail(&["test", "-c", "sh square.sh", "c"]);
+    project.succeed(&["test", "-c", "stub square", "b"]);
+    let stderr = project.fail(&["test", "-c", "stub square", "c"]);
     assert!(stderr.contains("test case c not found"), "{stderr}");
-    let stderr = project.fail(&["test", "-c", "sh square.sh", "--diff", "a"]);
+    let stderr = project.fail(&["test", "-c", "stub square", "--diff", "a"]);
     assert!(stderr.contains("-2\n+1"), "{stderr}");
 }
 
 #[test]
 fn falls_back_to_tests_directory() {
     let project = Project::new(&[("tests/a.in", "1\n"), ("tests/a.out", "1\n")]);
-    project.succeed(&["test", "-c", "cat"]);
+    project.succeed(&["test", "-c", "stub cat"]);
     project.write("test/a.in", "1\n");
     project.write("test/a.out", "2\n");
-    project.fail(&["test", "-c", "cat"]);
+    project.fail(&["test", "-c", "stub cat"]);
 }
 
 #[test]
 fn compares_loosely() {
     let project = project();
-    project.write("spaces.sh", "read -r x\necho \" $((x * 2)) \"\n");
-    let args = ["test", "-c", "sh spaces.sh"];
+    let args = ["test", "-c", "stub write ' ' multiply 2"];
     project.fail(&args);
     project.succeed(&[&args[..], &["-S"]].concat());
     project.succeed(&[&args[..], &["-N"]].concat());
     project.succeed(&[&args[..], &["-e", "0.1"]].concat());
-    project.succeed(&[&args[..], &["--judge-command", "true"]].concat());
-    project.write("test/checker", "");
-    project.fail(&[&args[..], &["--judge-command", "false"]].concat());
+    project.succeed(&[&args[..], &["--judge-command", "stub exit 0"]].concat());
+    project.write(&format!("test/checker{EXE_SUFFIX}"), "");
+    project.fail(&[&args[..], &["--judge-command", "stub exit 1"]].concat());
 }
 
 #[test]
 fn generates_cases() {
     let project = project();
-    let generator = ["generate-input", "echo {seed}", "-j", "2"];
-    let reference = ["-c", "sh double.sh"];
+    let generator = ["generate-input", "stub print {seed}", "-j", "2"];
+    let reference = ["-c", "stub multiply 2"];
     project.succeed(&[&generator[..], &["-n", "3"]].concat());
     for name in ["000", "001", "002"] {
         project.read(&format!("test/random-{name}.in"));
@@ -78,14 +74,14 @@ fn generates_cases() {
         };
         assert_eq!(number("out"), number("in") * 2);
     }
-    project.succeed(&["test", "-c", "sh double.sh"]);
+    project.succeed(&["test", "-c", "stub multiply 2"]);
 
     // 0 * 2 == 0 * 0 and 2 * 2 == 2 + 2, but not for 1.
-    let hack = [&generator[..], &reference, &["--hack", "sh square.sh"]].concat();
+    let hack = [&generator[..], &reference, &["--hack", "stub square"]].concat();
     project.succeed(&hack);
     let input: u32 = project.read("test/hack-000.in").trim().parse().unwrap();
     assert!(![0, 2].contains(&input));
-    let correct = ["--hack", "sh double.sh", "--attempts", "5"];
+    let correct = ["--hack", "stub multiply 2", "--attempts", "5"];
     let stderr = project.fail(&[&generator[..], &reference, &correct].concat());
     assert!(stderr.contains("0 of 1 cases in 5 attempts"), "{stderr}");
 }
@@ -93,9 +89,13 @@ fn generates_cases() {
 #[test]
 fn interactive_judge() {
     let project = project();
-    project.write("judge.sh", "echo 21\nread -r x\n[ \"$x\" = 42 ]\n");
-    project.succeed(&["test-reactive", "sh judge.sh", "-c", "sh double.sh"]);
-    project.fail(&["t/i", "sh judge.sh", "-c", "sh square.sh"]);
+    project.succeed(&[
+        "test-reactive",
+        "stub print 21 expect 42",
+        "-c",
+        "stub multiply 2",
+    ]);
+    project.fail(&["t/i", "stub print 21 expect 42", "-c", "stub square"]);
 }
 
 /// Runs `listen` and sends problems like Competitive Companion does.

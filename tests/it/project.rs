@@ -1,4 +1,6 @@
 use std::{
+    env::{self, consts::EXE_SUFFIX},
+    ffi::OsString,
     fs,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
@@ -47,7 +49,12 @@ impl Project {
         command
             .args(args)
             .current_dir(dir)
+            .env(
+                "PATH",
+                path_with(&[self.path("bin"), stub().parent().unwrap().into()]),
+            )
             .env("HOME", self.path("home"))
+            .env("USERPROFILE", self.path("home"))
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("XDG_DATA_HOME")
             .env_remove("XDG_CACHE_HOME")
@@ -73,6 +80,24 @@ impl Project {
         assert!(!output.status.success(), "{}", stderr(&output));
         stderr(&output)
     }
+}
+
+/// Finds the program of `src/testing/stub.rs`, which stands in for solutions and other programs.
+pub(super) fn stub() -> PathBuf {
+    let tj = Path::new(env!("CARGO_BIN_EXE_tj"));
+    let stub = tj
+        .with_file_name("examples")
+        .join(format!("stub{EXE_SUFFIX}"));
+    assert!(
+        stub.is_file(),
+        "run `cargo test` without choosing targets, to build examples"
+    );
+    stub
+}
+
+fn path_with(dirs: &[PathBuf]) -> OsString {
+    let path = env::var_os("PATH").unwrap();
+    env::join_paths(dirs.iter().cloned().chain(env::split_paths(&path))).unwrap()
 }
 
 pub(super) fn stderr(output: &Output) -> String {

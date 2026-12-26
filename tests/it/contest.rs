@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use crate::project::Project;
 
 const PROJECT: &str = r#"{"contest": {"id": "abc300", "title": "ABC 300", "url": "u"}, "tasks": [
@@ -76,8 +78,9 @@ fn config_dir_follows_absolute_xdg_paths() {
             .env("XDG_CONFIG_HOME", value)
             .output()
             .unwrap();
-        String::from_utf8(output.stdout).unwrap()
+        PathBuf::from(String::from_utf8(output.stdout).unwrap().trim_end())
     };
-    assert_eq!(config_dir("/xdg"), "/xdg/tj\n");
-    assert!(config_dir("relative").ends_with("home/.config/tj\n"));
+    let xdg = project.path("xdg");
+    assert_eq!(config_dir(xdg.to_str().unwrap()), xdg.join("tj"));
+    assert!(config_dir("relative").ends_with("home/.config/tj"));
 }

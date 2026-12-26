@@ -1,6 +1,6 @@
-use std::{fs, os::unix::fs::PermissionsExt as _, process::Output};
+use std::{env::consts::EXE_SUFFIX, fs, process::Output};
 
-use crate::project::{Project, stderr};
+use crate::project::{Project, stderr, stub};
 
 const PROJECT: &str = r#"{"contest": {"id": "abc300", "title": "ABC 300", "url": "u"}, "tasks": [
     {"id": "abc300_a", "label": "A", "title": "Choice",
@@ -12,23 +12,19 @@ fn project() -> Project {
         ("contest.acc.json", PROJECT),
         ("a/main.cpp", "int main() {}\n"),
         ("a/empty.cpp", ""),
-        ("bin/pbcopy", "#!/bin/sh\ncat > \"$HOME/clipboard\"\n"),
-        ("bin/browser", "#!/bin/sh\necho \"$1\" > \"$HOME/opened\"\n"),
     ]);
-    for name in ["bin/pbcopy", "bin/browser"] {
-        fs::set_permissions(project.work().join(name), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir(project.path("bin")).unwrap();
+    for name in ["pbcopy", "browser"] {
+        fs::copy(stub(), project.path(&format!("bin/{name}{EXE_SUFFIX}"))).unwrap();
     }
     project
 }
 
 /// Submits from the task directory with a fake clipboard and a fake browser.
 fn submit(project: &Project, args: &[&str]) -> Output {
-    let bin = project.work().join("bin");
-    let path = std::env::var("PATH").unwrap();
     project
         .command_in(&project.work().join("a"), &[&["submit"], args].concat())
-        .env("PATH", format!("{}:{path}", bin.display()))
-        .env("BROWSER", bin.join("browser"))
+        .env("BROWSER", "browser")
         .output()
         .unwrap()
 }
@@ -43,19 +39,19 @@ fn hands_code_over_to_browser() {
     assert_eq!(read("clipboard"), "int main() {}\n");
     assert_eq!(
         read("opened"),
-        "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a\n"
+        "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a"
     );
 
     let url = "https://codeforces.com/problemset/problem/1900/A";
     assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
     assert_eq!(
         read("opened"),
-        "https://codeforces.com/contest/1900/submit?submittedProblemIndex=A\n"
+        "https://codeforces.com/contest/1900/submit?submittedProblemIndex=A"
     );
 
     let url = "https://judge.yosupo.jp/problem/aplusb";
     assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
-    assert_eq!(read("opened"), format!("{url}\n"));
+    assert_eq!(read("opened"), url);
 }
 
 #[test]

@@ -1,0 +1,117 @@
+//! Stands in for solutions, judges and other programs in tests, as Windows has no `sh`.
+//!
+//! The arguments are steps to take in order, such as `print 1 exit 2`.
+
+use std::{
+    collections::VecDeque,
+    env, fs,
+    io::{self, Read as _, Write as _},
+    path::{Path, PathBuf},
+    process::{Command, ExitCode, Stdio},
+    thread,
+    time::Duration,
+};
+
+use anyhow::{Context, Result, bail};
+
+fn main() -> Result<ExitCode> {
+    let executable = env::current_exe()?;
+    let mut steps: VecDeque<_> = env::args().skip(1).collect();
+    // Copies of this program under these names replace the clipboard and the browser.
+    match executable.file_stem().and_then(|name| name.to_str()) {
+        Some("pbcopy") => steps.push_front("save-stdin".into()),
+        Some("browser") => steps.push_front("save-url".into()),
+        _ => {}
+    }
+
+    while let Some(step) = steps.pop_front() {
+        let mut argument = || {
+            steps
+                .pop_front()
+                .with_context(|| format!("{step} needs an argument"))
+        };
+        match step.as_str() {
+            "print" => println!("{}", argument()?),
+            "write" => print!("{}", argument()?),
+            "cat" => print!("{}", read_stdin()?),
+            "multiply" => println!("{}", read_number()? * argument()?.parse::<i64>()?),
+            "square" => println!("{}", read_number()?.pow(2)),
+            "cube" => println!("{}", read_number()?.pow(3)),
+            "add" => {
+                let numbers = read_stdin()?;
+                let numbers = numbers.split_whitespace().map(str::parse::<i64>);
+                println!("{}", numbers.sum::<Result<i64, _>>()?);
+            }
+            "expect" => {
+                if read_line()? != argument()? {
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
+            "expect-end" => {
+                if !read_stdin()?.is_empty() {
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
+            "sleep" => {
+                io::stdout().flush()?;
+                thread::sleep(Duration::from_secs(argument()?.parse()?));
+            }
+            // Leaves a child behind that keeps the output open.
+            "spawn-sleep" => {
+                Command::new(&executable)
+                    .args(["sleep", &argument()?])
+                    .stdin(Stdio::null())
+                    .spawn()?;
+            }
+            "exit" => return Ok(ExitCode::from(argument()?.parse::<u8>()?)),
+            // Checks that the files given by the remaining arguments have these words.
+            "check" => {
+                println!("judged");
+                let expected = argument()?;
+                let mut actual = String::new();
+                for file in steps {
+                    actual.extend(fs::read_to_string(file)?.split_whitespace());
+                }
+                return Ok(ExitCode::from(u8::from(actual != expected)));
+            }
+            "copy" => {
+                let source = argument()?;
+                fs::copy(source, argument()?)?;
+            }
+            // Takes steps from a file with `#` comments.
+            "run" => {
+                let script = fs::read_to_string(argument()?)?;
+                let words = script
+                    .lines()
+                    .filter(|line| !line.starts_with('#'))
+                    .flat_map(str::split_whitespace);
+                steps = words.map(str::to_owned).chain(steps).collect();
+            }
+            "save-stdin" => fs::write(home()?.join("clipboard"), read_stdin()?)?,
+            "save-url" => fs::write(home()?.join("opened"), argument()?)?,
+            _ => bail!("unknown step: {step}"),
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn home() -> Result<PathBuf> {
+    let home = env::var_os("HOME").context("$HOME is not set")?;
+    Ok(Path::new(&home).to_owned())
+}
+
+fn read_line() -> Result<String> {
+    let mut line = String::new();
+    io::stdin().read_line(&mut line)?;
+    Ok(line.trim_end().to_owned())
+}
+
+fn read_number() -> Result<i64> {
+    Ok(read_line()?.parse()?)
+}
+
+fn read_stdin() -> Result<String> {
+    let mut text = String::new();
+    io::stdin().read_to_string(&mut text)?;
+    Ok(text)
+}

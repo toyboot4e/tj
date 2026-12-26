@@ -1,5 +1,7 @@
 //! Tests that access the judges. Run them with `just test-live`.
 
+use std::env::consts::EXE_SUFFIX;
+
 use crate::project::Project;
 
 #[test]
@@ -32,20 +34,24 @@ fn downloads_samples() {
 #[test]
 #[ignore = "accesses judges"]
 fn downloads_system_cases() {
-    let project = Project::new(&[("cube.sh", "read -r x\necho $((x * x * x))\n")]);
+    let project = Project::new(&[]);
     let url = "http://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=ITP1_1_B";
     project.succeed(&["download", "--system", url]);
-    project.succeed(&["test", "-c", "sh cube.sh"]);
+    project.succeed(&["test", "-c", "stub cube"]);
 }
 
 #[test]
 #[ignore = "accesses judges"]
 fn generates_library_checker_cases() {
-    let project = Project::new(&[("add.sh", "read -r a b\necho $((a + b))\n")]);
+    let project = Project::new(&[]);
     let url = "https://judge.yosupo.jp/problem/aplusb";
     project.succeed(&["download", "--system", url]);
-    assert!(project.work().join("test/checker").exists());
-    project.succeed(&["test", "-c", "sh add.sh"]);
+    assert!(
+        project
+            .path(&format!("work/test/checker{EXE_SUFFIX}"))
+            .exists()
+    );
+    project.succeed(&["test", "-c", "stub add"]);
 }
 
 #[test]

@@ -1,11 +1,10 @@
 use regex::Regex;
 
 use super::*;
-use crate::case::{Case, DEFAULT_FORMAT};
-
-fn sh(script: &str) -> Vec<String> {
-    ["sh", "-c", script].map(str::to_owned).to_vec()
-}
+use crate::{
+    case::{Case, DEFAULT_FORMAT},
+    testing::stub,
+};
 
 fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -29,43 +28,42 @@ fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, Stri
 
 #[test]
 fn verdicts() {
-    let runner = |script| Runner {
-        command: sh(script),
+    let runner = |steps| Runner {
+        command: stub(steps),
         ..Runner::default()
     };
     let check = |runner: &Runner| verdict(runner, "21\n", Some("42\n")).0;
 
-    assert_eq!(check(&runner("read x; echo $((x * 2))")), Verdict::Accepted);
-    assert_eq!(check(&runner("echo 41")), Verdict::WrongAnswer);
-    assert_eq!(check(&runner("echo 42; exit 1")), Verdict::RuntimeError);
+    assert_eq!(check(&runner("multiply 2")), Verdict::Accepted);
+    assert_eq!(check(&runner("print 41")), Verdict::WrongAnswer);
+    assert_eq!(check(&runner("print 42 exit 1")), Verdict::RuntimeError);
     let slow = Runner {
         time_limit: Some(Duration::from_millis(100)),
-        ..runner("echo 42; sleep 30")
+        ..runner("print 42 sleep 30")
     };
     assert_eq!(check(&slow), Verdict::TimeLimitExceeded);
     let heavy = Runner {
         memory_limit: Some(0),
-        ..runner("echo 42")
+        ..runner("print 42")
     };
     assert_eq!(check(&heavy), Verdict::MemoryLimitExceeded);
     let light = Runner {
         memory_limit: Some(1000),
-        ..runner("echo 42")
+        ..runner("print 42")
     };
     assert_eq!(check(&light), Verdict::Accepted);
 }
 
 #[test]
 fn checker_decides() {
-    let runner = |script| Runner {
-        command: sh("echo 1"),
-        checker: Some([sh(script), vec!["checker".into()]].concat()),
+    let runner = Runner {
+        command: stub("print 1"),
+        checker: Some(stub("check 312")),
         ..Runner::default()
     };
-    let script = r#"echo judged; [ "$(cat "$1" "$2" "$3" | tr -d '\n')" = 312 ]"#;
-    let (accepted, _) = verdict(&runner(script), "3\n", Some("2\n"));
+    let (accepted, _) = verdict(&runner, "3\n", Some("2\n"));
     assert_eq!(accepted, Verdict::Accepted);
-    let (wrong, report) = verdict(&runner(script), "4\n", Some("2\n"));
+    let (wrong, report) = verdict(&runner, "4\n", Some("2\n"));
     assert_eq!(wrong, Verdict::WrongAnswer);
     assert!(report.contains("judged"), "{report}");
 }
@@ -73,7 +71,7 @@ fn checker_decides() {
 #[test]
 fn reports() {
     let mut runner = Runner {
-        command: sh("echo wrong"),
+        command: stub("print wrong"),
         ..Runner::default()
     };
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));

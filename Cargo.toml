@@ -28,6 +28,11 @@ zip = { version = "6", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 proptest = "1"
 
+# Tests run it. As an example, it is built for them but not installed.
+[[example]]
+name = "stub"
+path = "src/testing/stub.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 unused = { level = "warn", priority = -1 }

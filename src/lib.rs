@@ -18,4 +18,6 @@ pub mod record;
 pub mod runner;
 pub mod session;
 pub mod style;
+#[cfg(test)]
+mod testing;
 pub mod verify;

@@ -20,7 +20,7 @@ test-doc:
 
 # Run the tests that access the judges
 test-live:
-    cargo test --test it -- --ignored
+    cargo test -- --ignored
 
 # Look for code that no test checks
 mutants *args:
