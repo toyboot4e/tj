@@ -3,21 +3,25 @@ use std::{
     path::{Path, PathBuf},
     process::{ExitStatus, Stdio},
     str::FromStr,
-    sync::{Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
     time::{Duration, Instant, TryFromFloatSecsError},
 };
 
 use thiserror::Error;
 
 use crate::{
-    attributes::Attributes,
+    attributes::{self, Attributes},
     case::{self, DEFAULT_FORMAT, Format},
     compare::Comparator,
     config::Config,
     error::Chain,
     files,
     http::Client,
-    judge::{self, Cache, Problem},
+    judge::{self, Cache, Downloads, Judge, Problem},
     language::{self, Language, Target},
     parallel::{self, Slots},
     paths, process,
@@ -38,7 +42,7 @@ pub enum Error {
     #[error("failed to prepare {url}")]
     Problem {
         url: String,
-        source: Box<judge::Error>,
+        source: Arc<judge::Error>,
     },
     #[error("the time limit is exceeded")]
     TimedOut,
@@ -77,10 +81,9 @@ type Log<'a> = &'a (dyn Fn(&str) + Sync);
 /// What the threads that verify files share.
 struct Verifier<'a> {
     config: &'a Config,
-    client: &'a Client,
     basedir: &'a Path,
     options: Options,
-    downloading: Mutex<()>,
+    downloads: Downloads<'a>,
     slots: Slots,
     records: Records,
 }
@@ -142,14 +145,13 @@ pub fn run(
     let start = Instant::now();
     let verifier = Verifier {
         config,
-        client,
         basedir: &basedir,
         options,
-        downloading: Mutex::default(),
+        downloads: Downloads::new(client),
         slots: Slots::new(options.jobs),
         records: Records::new(judge::records_dir()),
     };
-    let outcomes = parallel::map(&paths, options.jobs, |path| {
+    let verify = |path: &PathBuf| {
         if !options.force && verifier.is_unchanged(path) {
             return Outcome::Unchanged;
         }
@@ -172,6 +174,18 @@ pub fn run(
             buffer.into_inner().unwrap_or_else(PoisonError::into_inner)
         );
         outcome
+    };
+    let finished = AtomicBool::new(false);
+    let outcomes = thread::scope(|scope| {
+        scope.spawn(|| {
+            verifier.download_ahead(&paths, || {
+                finished.load(Ordering::Relaxed)
+                    || options.timeout.is_some_and(|t| start.elapsed() >= t)
+            });
+        });
+        let outcomes = parallel::map(&paths, options.jobs, verify);
+        finished.store(true, Ordering::Relaxed);
+        outcomes
     });
 
     let mut summary = Summary::default();
@@ -253,21 +267,39 @@ impl Verifier<'_> {
         Ok(record)
     }
 
-    /// Returns the directory of a problem. Only one thread downloads at a time.
+    /// Downloads the test cases that files will need, until `stop` returns `true`.
+    ///
+    /// Library Checker is left out, as generating its test cases would slow down the programs whose
+    /// time is limited.
+    fn download_ahead(&self, paths: &[PathBuf], stop: impl Fn() -> bool + Sync) {
+        let urls: Vec<_> = paths
+            .iter()
+            .filter_map(|path| Some((path, guess_problem(path)?)))
+            .collect();
+        parallel::map(&Judge::ALL, Judge::ALL.len(), |&judge| {
+            for (path, url) in &urls {
+                if stop() {
+                    break;
+                }
+                let is_needed = Problem::from_url(url).is_ok_and(|p| Judge::of(&p) == Some(judge))
+                    && Cache::find(url).is_none()
+                    && (self.options.force || !self.is_unchanged(path));
+                if is_needed {
+                    // The file that needs the problem reports the error.
+                    drop(self.downloads.get(url));
+                }
+            }
+        });
+    }
+
+    /// Returns the directory of a problem, downloading its test cases if needed.
     fn problem(&self, url: &str, log: Log<'_>) -> Result<PathBuf, Error> {
         if matches!(Problem::from_url(url), Ok(Problem::AtCoder(_))) {
             log("warning: AtCoder doesn't publish system test cases, so only samples are used\n");
         }
-        if let Some(dir) = Cache::find(url) {
-            return Ok(dir);
-        }
-        let _guard = self
-            .downloading
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        Cache::problem(self.client, url).map_err(|e| Error::Problem {
+        self.downloads.get(url).map_err(|source| Error::Problem {
             url: url.to_owned(),
-            source: e.into(),
+            source,
         })
     }
 
@@ -327,6 +359,20 @@ impl Verifier<'_> {
             Err(Error::NotAccepted)
         }
     }
+}
+
+/// Finds the problem of a file without running a compiler, which can miss it or be wrong.
+fn guess_problem(path: &Path) -> Option<String> {
+    let source = files::read(path).ok()?;
+    let source = String::from_utf8_lossy(&source);
+    let mut attributes = attributes::from_comments(&source);
+    if attributes.is_empty() {
+        attributes = attributes::from_macros(&source);
+    }
+    if attributes.contains_key("IGNORE") {
+        return None;
+    }
+    attributes.remove("PROBLEM")
 }
 
 fn number<T: FromStr>(attributes: &Attributes, key: &'static str) -> Result<Option<T>, Error> {

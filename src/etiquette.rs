@@ -7,6 +7,7 @@
 //! |---|---|
 //! | Spacing | [`HOSTS`], or [`DEFAULT_INTERVAL`] for other hosts, within each process |
 //! | Concurrency | up to [`AOJ_CONNECTIONS`] requests at the same time for the test cases of Aizu Online Judge, otherwise one for each judge |
+//! | Downloading ahead | `tj verify` downloads the test cases of later files while it runs earlier ones |
 //! | Polling | only for verdicts: [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
 //! | Retries | none |
 //! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |

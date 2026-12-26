@@ -19,8 +19,11 @@ use crate::{
 pub mod aoj;
 pub mod atcoder;
 pub mod codeforces;
+mod downloads;
 pub mod library_checker;
 pub mod yukicoder;
+
+pub use downloads::{Downloads, Judge};
 
 #[derive(Debug, Error)]
 pub enum Error {

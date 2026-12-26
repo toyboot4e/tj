@@ -16,6 +16,7 @@ fn main() {
         "- Up to {AOJ_CONNECTIONS} requests for the test cases of Aizu Online Judge can overlap. \
          Other downloads from a judge go one by one."
     );
+    println!("- `tj verify` downloads the test cases of later files while it runs earlier ones.");
     println!(
         "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
          every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
