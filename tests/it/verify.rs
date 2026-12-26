@@ -344,20 +344,21 @@ fn local_cases() {
     let project = project(&[
         ("lib/file.test.steps", &source("LOCALCASE ./cases")),
         ("lib/root.test.steps", &source("LOCALCASE //lib/cases")),
+        ("test/parent.test.steps", &source("LOCALCASE ../lib/cases")),
         ("lib/bare.test.steps", &source("LOCALCASE cases")),
         ("lib/cases/sub/a.in", "1\n"),
         ("lib/cases/sub/a.out", "2\n"),
     ]);
     let stderr = crate::project::stderr(&project.run(&["verify"]));
-    assert!(stderr.contains("3 verified, 0 failed"), "{stderr}");
+    assert!(stderr.contains("4 verified, 0 failed"), "{stderr}");
     assert!(stderr.contains("sub/a"), "{stderr}");
     let stderr = crate::project::stderr(&project.run(&["verify"]));
-    assert!(stderr.contains("3 unchanged"), "{stderr}");
+    assert!(stderr.contains("4 unchanged"), "{stderr}");
 
     project.write("lib/cases/b.in", "2\n");
     project.write("lib/cases/b.out", "5\n");
     let stderr = project.fail(&["verify"]);
-    assert!(stderr.contains("0 verified, 3 failed"), "{stderr}");
+    assert!(stderr.contains("0 verified, 4 failed"), "{stderr}");
     project.write("lib/cases/b.out", "4\n");
     project.succeed(&["verify"]);
     project.write("lib/cases/b.out", "5\n");
@@ -516,4 +517,55 @@ fn library_checker_changes_test_cases() {
     write_library_checker(&project, 2);
     let stderr = verify();
     assert!(stderr.contains("1 verified"), "{stderr}");
+}
+
+#[test]
+fn annotations_in_macros() {
+    let double = "#include <cstdio>\n\
+        int main() { int x; std::scanf(\"%d\", &x); std::printf(\"%d\\n\", x * 2); }\n";
+    let project = Project::new(&[
+        (
+            "a.test.cpp",
+            &format!("#define LOCALCASE \"./cases\"\n{double}"),
+        ),
+        // This is not a program.
+        ("b.test.cpp", "#define UNITTEST \"UNIT_TEST_RESULT\"\n"),
+        ("cases/a.in", "1\n"),
+        ("cases/a.out", "2\n"),
+        (
+            ".verify-helper/config.toml",
+            "[[languages.cpp.environments]]\nCXX = 'c++'\n",
+        ),
+    ]);
+    let verify = |result: &str| {
+        let mut command = project.command_in(&project.work(), &["verify"]);
+        let output = command.env("UNIT_TEST_RESULT", result).output().unwrap();
+        crate::project::stderr(&output)
+    };
+    let stderr = verify("true");
+    assert!(stderr.contains("2 verified, 0 failed"), "{stderr}");
+    let stderr = verify("false");
+    assert!(stderr.contains("1 failed"), "{stderr}");
+    assert!(stderr.contains("1 unchanged"), "{stderr}");
+    project.write("cases/a.out", "3\n");
+    let stderr = verify("true");
+    assert!(stderr.contains("1 verified, 1 failed"), "{stderr}");
+}
+
+#[test]
+fn local_cases_of_cargo_binaries() {
+    let project = Project::new(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = 'solutions'\nedition = '2024'\n",
+        ),
+        (
+            "src/bin/a.rs",
+            "// competitive-verifier: LOCALCASE //cases\nfn main() { println!(\"2\"); }\n",
+        ),
+        ("cases/a.in", "1\n"),
+        ("cases/a.out", "2\n"),
+    ]);
+    let stderr = crate::project::stderr(&project.run(&["verify"]));
+    assert!(stderr.contains("1 verified, 0 failed"), "{stderr}");
 }
