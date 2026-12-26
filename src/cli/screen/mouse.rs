@@ -58,7 +58,11 @@ mod modes {
         Ok(())
     }
 
-    pub(super) const fn disable() {}
+    #[expect(
+        clippy::missing_const_for_fn,
+        reason = "it cannot be const on other systems"
+    )]
+    pub(super) fn disable() {}
 }
 
 /// Makes the terminal report the mouse until this is dropped.
