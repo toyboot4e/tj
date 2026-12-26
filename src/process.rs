@@ -297,16 +297,24 @@ pub fn orphans() -> Option<Vec<Orphan>> {
     if cfg!(windows) {
         return None;
     }
-    let output = Command::new("ps")
-        .args(["x", "-o", "pid=,ppid=,tty=,etime=,command="])
-        .stdin(Stdio::null())
-        .output()
-        .ok()?;
-    let list = String::from_utf8_lossy(&output.stdout);
-    output
-        .status
-        .success()
-        .then(|| find_orphans(&list, std::process::id()))
+    // BusyBox takes only the second form.
+    [
+        &["x", "-o", "pid=,ppid=,tty=,etime=,command="][..],
+        &["-o", "pid,ppid,tty,etime,args"],
+    ]
+    .iter()
+    .find_map(|args| {
+        let output = Command::new("ps")
+            .args(*args)
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
+        let list = String::from_utf8_lossy(&output.stdout);
+        output
+            .status
+            .success()
+            .then(|| find_orphans(&list, std::process::id()))
+    })
 }
 
 /// Finds the orphans other than `own_pid` in what `ps` prints.

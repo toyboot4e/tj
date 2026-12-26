@@ -243,10 +243,11 @@ fn check_programs() {
 }
 
 fn check_processes(report: &mut Report) {
+    section("Processes");
     let Some(orphans) = orphans() else {
+        note("can't look for orphaned `tj` on this system");
         return;
     };
-    section("Processes");
     if orphans.is_empty() {
         good("no orphaned `tj`");
     }

@@ -130,6 +130,7 @@ fn failures_are_errors() {
 fn orphans_have_neither_terminal_nor_parent() {
     let list = "
     1     0 ??       34-05:36:35 /sbin/launchd
+  PID  PPID TT           ELAPSED COMMAND
   700     1 ?              10:00 /usr/lib/systemd/systemd --user
    10     1 ??          02:10:26 tj standings --contest abc300
    11   700 ?              00:03 /usr/bin/tj test -i
