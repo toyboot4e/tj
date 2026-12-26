@@ -1,0 +1,38 @@
+[package]
+name = "toy-verify"
+version = "0.1.0"
+edition = "2024"
+description = "Verify competitive programming libraries against online judges"
+license = "CC0-1.0"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+rlimit = "0.10"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+shlex = "1"
+toml = "0.9"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused = { level = "warn", priority = -1 }
+rust_2018_idioms = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unwrap_used = "warn"
+missing_errors_doc = "allow"
+option_if_let_else = "allow"
