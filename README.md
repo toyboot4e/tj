@@ -320,6 +320,8 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 
 The tools come from Nix: run `direnv allow` once with [nix-direnv](https://github.com/nix-community/nix-direnv).
 
+`cargo` goes through [mbx](https://github.com/jdx/mr-boxington) there, which shares builds between worktrees. It moves `target` to its cache and links to it, unless `MBX_TARGET_VIEWS=0`.
+
 ```sh
 just setup        # install the Git hooks, once
 just              # lint and test

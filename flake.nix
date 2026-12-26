@@ -25,30 +25,44 @@
         tests = self.packages.${pkgs.stdenv.hostPlatform.system}.default.override { doCheck = true; };
       });
 
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = with pkgs; [
-            actionlint
-            ast-grep
-            biome
-            bun
-            cargo
-            cargo-deny
-            cargo-mutants
-            clippy
-            gh-actions-lock
-            hk
-            mdsh
-            nixfmt
-            ruff
-            rust-analyzer
-            rustc
-            rustfmt
-            ty
-            zizmor
-          ];
-        };
-      });
+      devShells = forAllSystems (
+        pkgs:
+        let
+          mbx = pkgs.callPackage ./mbx.nix { };
+          hasMbx = lib.meta.availableOn pkgs.stdenv.hostPlatform mbx;
+        in
+        {
+          default = pkgs.mkShell {
+            packages =
+              with pkgs;
+              [
+                actionlint
+                ast-grep
+                biome
+                bun
+                cargo
+                cargo-deny
+                cargo-mutants
+                clippy
+                gh-actions-lock
+                hk
+                mdsh
+                nixfmt
+                ruff
+                rust-analyzer
+                rustc
+                rustfmt
+                ty
+                zizmor
+              ]
+              ++ lib.optional hasMbx mbx;
+            # Plain `cargo` goes through mbx, to share builds between worktrees.
+            shellHook = lib.optionalString hasMbx ''
+              export PATH="${mbx}/libexec/mbx:$PATH"
+            '';
+          };
+        }
+      );
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
     };
