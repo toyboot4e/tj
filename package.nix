@@ -2,8 +2,6 @@
   lib,
   rustPlatform,
   makeWrapper,
-  pkg-config,
-  aws-lc,
   git,
   doCheck ? false,
 }:
@@ -29,12 +27,7 @@ rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = ./Cargo.lock;
 
-  nativeBuildInputs = [
-    makeWrapper
-    pkg-config
-  ];
-
-  buildInputs = [ aws-lc ];
+  nativeBuildInputs = [ makeWrapper ];
 
   # Users build this too, so only the checks of the flake run the tests.
   inherit doCheck;

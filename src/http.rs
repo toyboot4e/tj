@@ -1,10 +1,12 @@
-use std::{string::FromUtf8Error, time::Duration};
+use std::{string::FromUtf8Error, sync::Arc, time::Duration};
 
+use rustls::crypto::{CryptoProvider, ring};
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 use ureq::{
     AsSendBody,
     http::{Request, request},
+    tls::TlsConfig,
 };
 use url::Url;
 
@@ -64,6 +66,9 @@ impl Client {
     }
 
     fn with_limiter(session: Session, limiter: Limiter) -> Self {
+        let tls = TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(Arc::new(crypto_provider()))
+            .build();
         // `get` follows redirects itself, so that each request waits for its host and has only the
         // credentials for it.
         let agent = ureq::Agent::config_builder()
@@ -72,6 +77,7 @@ impl Client {
             .max_idle_connections_per_host(AOJ_CONNECTIONS)
             .timeout_global(Some(TIMEOUT))
             .user_agent(USER_AGENT)
+            .tls_config(tls)
             .build()
             .into();
         Self {
@@ -286,6 +292,11 @@ pub fn validate_credential(value: &str) -> Result<(), Error> {
     } else {
         Err(Error::InvalidCredential)
     }
+}
+
+#[expect(deprecated, reason = "`Cargo.toml` has why this is `ring`")]
+fn crypto_provider() -> CryptoProvider {
+    ring::default_provider()
 }
 
 #[cfg(test)]
