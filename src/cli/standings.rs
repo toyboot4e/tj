@@ -316,9 +316,10 @@ impl View {
         let page = page_size(height);
         let top = self.top.min(rows.len().saturating_sub(page));
         let end = (top + page).min(rows.len());
-        // The scroll bar takes the last column, after a space.
-        let table_width = width.saturating_sub(2);
-        let is_compact = header(standings, false).chars().count() > table_width;
+        // The scroll bar follows the table, after a space.
+        let max_width = width.saturating_sub(2);
+        let is_compact = header(standings, false).chars().count() > max_width;
+        let table_width = max_width.min(header(standings, is_compact).chars().count());
         let paint = |row: &Row| {
             let text = fit(&line(standings, row, is_compact), table_width);
             if is_mine(row, account) {

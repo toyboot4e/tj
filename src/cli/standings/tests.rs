@@ -118,6 +118,11 @@ fn fits_window() {
     }
     assert!(draw(&view, &standings, (6, 60))[2].contains(" o "));
     assert!(draw(&view, &standings, (6, 80))[2].contains(" 1:23 "));
+    // The scroll bar is next to the table, even in a wide window.
+    let screen = draw(&view, &standings, (6, 200));
+    assert!(screen[4].ends_with(" █"), "{screen:?}");
+    let table = screen[1].trim_end().chars().count();
+    assert_eq!(screen[4].chars().count(), table + 2);
     standings.rows.clear();
     let screen = draw(&view, &standings, (5, 80));
     assert!(screen[2].contains("not in the standings"));
