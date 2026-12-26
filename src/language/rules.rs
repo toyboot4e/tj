@@ -152,10 +152,7 @@ pub(super) fn is_same_language(a: &str, b: &str) -> bool {
 
 impl Pattern {
     pub(super) fn matches(&self, path: &Path) -> bool {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
         match self {
             Self::NameContains(part) => name.contains(part),
             Self::NameEndsWith(end) => name.ends_with(end),
