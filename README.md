@@ -59,6 +59,7 @@ Commands:
   config-dir       Show the directory with config.toml and templates
   templates        List the templates
   verify           Verify a library with its `*.test.*` files [aliases: run, all]
+  languages        Show how `tj verify` runs each language, and which changes make it run files again
   help             Print this message or the help of the given subcommand(s)
 
 Options:
@@ -185,7 +186,7 @@ AtCoder problems are tested only with samples.
 ### Skipping unchanged files
 
 - Files that passed are skipped until they, their dependencies, their `LOCALCASE` files, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
-- Dependencies are exact for C++. Elsewhere, every file of the same language counts, unless you configure `list_dependencies`.
+- Dependencies are exact for C++. In other languages, every file of the language under the current directory counts, so changes outside of it go unnoticed. `tj verify --list-dependencies <file>` shows the files that count. If some are missing, run `tj` in a directory above them, or configure `list_dependencies`.
 - They also run again when Library Checker changes the test cases, which `tj` looks for once a day.
 - On CI, keep `.verify-helper/cache` between runs, and `~/.cache/tj` too if you use Library Checker.
 
@@ -237,10 +238,146 @@ With `LOCALCASE`, `./cases` is relative to the file and `//cases` to the current
 
 ### Languages
 
-C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box, with two rules:
+C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. `tj languages` shows the commands, the dependencies and what to watch out for, such as with Cabal. `tj languages haskell` shows one of them.
 
-- Rust files must be binaries or examples of a Cargo package.
-- The package of a Java class must match its directory, except in `.test.java` files.
+<details>
+<summary>All languages</summary>
+
+<!-- `$ cargo run -q -- languages` as text -->
+
+```text
+C++
+  Extensions:
+    `.cpp`, `.hpp`, `.cc`, `.h`
+  Verification files:
+    `*.test.*`, files with `UNITTEST`
+  Commands:
+    every one of `g++` and `clang++` in `$PATH`
+  Settings:
+    `[[languages.cpp.environments]]`
+  Verified again after changes in:
+    exactly the files that the compiler reads, except system headers
+
+Go
+  Extensions:
+    `.go`
+  Verification files:
+    `*.test.*`, files with `UNITTEST`
+  Commands:
+    `go run {path}`
+  Settings:
+    `[languages.go]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+
+Haskell
+  Extensions:
+    `.hs`
+  Verification files:
+    `*.test.*`, files with `UNITTEST`
+  Commands:
+    `runghc {path}`
+  Settings:
+    `[languages.haskell]`
+    `[languages.hs]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+  Notes:
+    Cabal configures the project again whenever `$PATH` changes, and `tj` from Nix adds its own `git` to `$PATH`. So `cabal run` or `cabal list-bin` inside `tj` slows down both itself and the next `cabal build` outside
+    In `tj test`, run the program itself: `cabal build a && tj test -c "$(cabal list-bin a)"`
+    In `execute`, give Cabal another directory: `cabal run -v0 --builddir=dist-tj a`
+    Stack is not affected
+
+Java
+  Extensions:
+    `.java`
+  Verification files:
+    `*.test.*`, `*_test.java`, files with `UNITTEST`
+  Commands:
+    `java {path}` for `.test.java` files
+    `javac` and `java` for others
+  Settings:
+    `[languages.java]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+  Notes:
+    The package of a class must match its directory, except in `.test.java` files
+
+Nim
+  Extensions:
+    `.nim`
+  Verification files:
+    `*.test.*`, `*_test.nim`, files with `UNITTEST`
+  Commands:
+    `nim cpp -p:. -o:{tempdir}/a.out --nimcache:{tempdir}/nimcache -d:release --hints:off {path}`
+    `{tempdir}/a.out`
+  Settings:
+    `[[languages.nim.environments]]`
+    `[languages.nim]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+
+Python
+  Extensions:
+    `.py`
+  Verification files:
+    `*.test.py*`, files with `UNITTEST`
+  Commands:
+    `env PYTHONPATH={basedir} python3 {path}`
+  Settings:
+    `[languages.py]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+
+Ruby
+  Extensions:
+    `.rb`, `.ruby`
+  Verification files:
+    `*.test.*`, files with `UNITTEST`
+  Commands:
+    `ruby {path}`
+  Settings:
+    `[languages.rb]`
+    `[languages.ruby]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+
+Rust
+  Extensions:
+    `.rs`
+  Verification files:
+    `*.test.*`, files with `PROBLEM`, files with `LOCALCASE`, files with `UNITTEST`
+  Commands:
+    `cargo build --release`
+  Settings:
+    `[languages.rs]`
+  Verified again after changes in:
+    every `.rs` file, `Cargo.toml` and `Cargo.lock` under the directory where `tj` runs
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files
+  Notes:
+    Files must be binaries or examples of a Cargo package
+    Commands in `[languages.rs]` replace Cargo, and then the files are handled like those of other languages
+    Build scripts with `rerun-if-env-changed=PATH` run again whenever `$PATH` changes, and `tj` from Nix adds its own `git` to it. Other packages are not affected
+
+Others
+  Verification files:
+    `*.test.*`, files with `UNITTEST`
+  Commands:
+    `compile`, which is optional, and `execute` in the settings
+  Settings:
+    `[languages.<extension>]`
+  Verified again after changes in:
+    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
+    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+```
+
+</details>
 
 Change how to run them or add languages in `.verify-helper/config.toml`:
 

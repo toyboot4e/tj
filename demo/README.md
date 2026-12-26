@@ -390,3 +390,27 @@ $ # Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
 0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged
 ```
+
+## languages
+
+```console
+$ tj languages haskell
+Haskell
+  Extensions:
+    .hs
+  Verification files:
+    *.test.*, files with UNITTEST
+  Commands:
+    runghc {path}
+  Settings:
+    [languages.haskell]
+    [languages.hs]
+  Verified again after changes in:
+    every file of the language under the directory where tj runs, as it can't tell what a file imports
+    Changes elsewhere, such as in ../src, go unnoticed. Run tj in a directory above all of the files, or set list_dependencies
+  Notes:
+    Cabal configures the project again whenever $PATH changes, and tj from Nix adds its own git to $PATH. So cabal run or cabal list-bin inside tj slows down both itself and the next cabal build outside
+    In tj test, run the program itself: cabal build a && tj test -c "$(cabal list-bin a)"
+    In execute, give Cabal another directory: cabal run -v0 --builddir=dist-tj a
+    Stack is not affected
+```

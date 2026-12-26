@@ -20,29 +20,3 @@ fn cargo_targets() {
     );
     assert!(find("/p/src/lib.rs").is_err());
 }
-
-#[test]
-fn cargo_dependencies() {
-    let dir = tempfile::tempdir().unwrap();
-    for name in [
-        "Cargo.toml",
-        "Cargo.lock",
-        "README.md",
-        "src/main.rs",
-        "src/a.txt",
-    ] {
-        files::write(&dir.path().join(name), "").unwrap();
-    }
-    let target = CargoTarget {
-        manifest: String::new(),
-        option: "--bin",
-        name: String::new(),
-        executable: String::new(),
-    };
-    let mut found = target
-        .dependencies(Path::new("src/main.rs"), dir.path())
-        .unwrap();
-    found.sort();
-    let expected = ["Cargo.lock", "Cargo.toml", "src/main.rs"];
-    assert_eq!(found, expected.map(|name| dir.path().join(name)));
-}

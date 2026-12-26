@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::{Builder, Error, Toolchain, commands::Commands, display, extension, list_files};
+use super::{Builder, Error, Toolchain, commands::Commands, display};
 use crate::{
     attributes::{self, Attributes},
     files, process,
@@ -61,14 +61,6 @@ impl Builder for CargoTarget {
 
     fn execute_command(&self, _: &Path, _: &Path, _: &Path) -> Result<Vec<String>, Error> {
         Ok(vec![self.executable.clone()])
-    }
-
-    fn dependencies(&self, _: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
-        list_files(basedir, |file| {
-            extension(file) == Some("rs")
-                || file.ends_with("Cargo.toml")
-                || file.ends_with("Cargo.lock")
-        })
     }
 }
 

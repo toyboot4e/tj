@@ -210,6 +210,59 @@ pub fn run(
     Ok(summary)
 }
 
+/// Lists the files that make any of the given ones run again when they change, including themselves.
+/// Those under the current directory are relative to it.
+///
+/// # Errors
+///
+/// Fails if a file is not supported or cannot be read, or if its dependencies are unknown.
+pub fn dependencies(config: &Config, paths: &[PathBuf]) -> Result<BTreeSet<PathBuf>, Error> {
+    let basedir = env::current_dir().map_err(Error::CurrentDir)?;
+    let mut found = BTreeSet::new();
+    for path in paths {
+        let targets = Language::detect(config, path)?.targets(path, &basedir)?;
+        found.insert(path.clone());
+        found.extend(target_dependencies(&targets, path, &basedir)?);
+    }
+    let relative = |path: PathBuf| {
+        let short = path.strip_prefix(&basedir).unwrap_or(&path);
+        short.strip_prefix(".").unwrap_or(short).to_owned()
+    };
+    Ok(found.into_iter().map(relative).collect())
+}
+
+fn add_dependencies(
+    mut record: Record,
+    targets: &[Target],
+    path: &Path,
+    basedir: &Path,
+) -> Result<Record, Error> {
+    record.add(target_dependencies(targets, path, basedir)?)?;
+    Ok(record)
+}
+
+fn target_dependencies(
+    targets: &[Target],
+    path: &Path,
+    basedir: &Path,
+) -> Result<Vec<PathBuf>, Error> {
+    let mut files = vec![];
+    for target in targets {
+        files.extend(target.dependencies(path, basedir)?);
+        if let Some(dir) = local_cases(&target.attributes, path)? {
+            let cases = Format::new(DEFAULT_FORMAT)?.find(&dir)?;
+            files.extend(
+                cases
+                    .into_iter()
+                    .flat_map(|c| [Some(c.input), c.output])
+                    .flatten(),
+            );
+            files.push(dir);
+        }
+    }
+    Ok(files)
+}
+
 impl Verifier<'_> {
     fn is_unchanged(&self, path: &Path) -> bool {
         Language::detect(self.config, path)
@@ -257,7 +310,7 @@ impl Verifier<'_> {
             .any(|target| target.attributes.contains_key("UNITTEST"));
         let record = (!has_unit_tests).then(|| {
             self.slots
-                .run(|| self.add_dependencies(record, &targets, path))
+                .run(|| add_dependencies(record, &targets, path, self.basedir))
         });
         for target in &targets {
             let title = match target.environment() {
@@ -282,28 +335,6 @@ impl Verifier<'_> {
             )),
         }
         Ok(true)
-    }
-
-    fn add_dependencies(
-        &self,
-        mut record: Record,
-        targets: &[Target],
-        path: &Path,
-    ) -> Result<Record, Error> {
-        for target in targets {
-            record.add(target.dependencies(path, self.basedir)?)?;
-            if let Some(dir) = local_cases(&target.attributes, path)? {
-                let cases = Format::new(DEFAULT_FORMAT)?.find(&dir)?;
-                record.add(
-                    cases
-                        .into_iter()
-                        .flat_map(|c| [Some(c.input), c.output])
-                        .flatten(),
-                )?;
-                record.add([dir])?;
-            }
-        }
-        Ok(record)
     }
 
     /// Downloads the test cases that files will need, until `stop` returns `true`.

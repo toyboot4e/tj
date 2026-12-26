@@ -28,6 +28,7 @@ mod contest;
 mod demo;
 mod doctor;
 mod history;
+mod languages;
 mod results;
 mod screen;
 mod standings;
@@ -194,6 +195,8 @@ enum Command {
     /// Verify a library with its `*.test.*` files
     #[command(visible_aliases = ["run", "all"])]
     Verify(verify::Verify),
+    /// Show how `tj verify` runs each language, and which changes make it run files again
+    Languages(languages::Languages),
 }
 
 /// Where test cases are.
@@ -254,6 +257,10 @@ impl Cli {
             Command::ConfigDir => Ok(contest::show_config_dir().map(|()| true)?),
             Command::Templates => contest::show_templates().map(|()| true),
             Command::Verify(args) => args.run(&client()?),
+            Command::Languages(args) => {
+                args.run();
+                Ok(true)
+            }
             Command::Doctor => Ok(doctor::run(client)),
             Command::Demo(args) => {
                 args.run();

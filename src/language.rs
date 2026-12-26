@@ -14,6 +14,7 @@ use crate::{
 mod cargo;
 mod commands;
 mod cpp;
+mod dependencies;
 mod java;
 mod nim;
 mod rules;
@@ -21,11 +22,13 @@ mod rules;
 use cargo::Cargo;
 use commands::Commands;
 use cpp::Cpp;
+use dependencies::Dependencies;
 use java::JavaClass;
 use nim::Nim;
 use rules::{Backend, Rule};
 
 pub use cpp::stack_options;
+pub use rules::{Description, descriptions};
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -78,6 +81,7 @@ pub enum TemplateError {
 /// How to build and run the files of a language, with the settings of the user.
 pub struct Language {
     toolchain: Box<dyn Toolchain>,
+    dependencies: Dependencies,
     list_dependencies: Option<String>,
 }
 
@@ -85,6 +89,7 @@ pub struct Language {
 pub struct Target {
     pub attributes: Attributes,
     builder: Box<dyn Builder>,
+    dependencies: Dependencies,
     list_dependencies: Option<String>,
 }
 
@@ -133,13 +138,9 @@ trait Builder {
         tempdir: &Path,
     ) -> Result<Vec<String>, Error>;
 
-    fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
-        // We don't know what the file imports, so any file of the language may matter.
-        list_files(basedir, |file| {
-            extension(file)
-                .zip(extension(path))
-                .is_some_and(|(a, b)| rules::is_same_language(a, b))
-        })
+    /// Asks the compiler which files it reads. Only for [`Dependencies::Compiler`].
+    fn compiler_dependencies(&self, _path: &Path, _basedir: &Path) -> Result<Vec<PathBuf>, Error> {
+        Err(Error::NoDependencies)
     }
 }
 
@@ -169,6 +170,7 @@ impl Language {
             Backend::Cpp => {
                 return Ok(Self {
                     toolchain: Box::new(Cpp::new(config.languages.get("cpp"))?),
+                    dependencies: rule.dependencies,
                     list_dependencies: None,
                 });
             }
@@ -192,6 +194,7 @@ impl Language {
         };
         Ok(Self {
             toolchain,
+            dependencies: rule.dependencies,
             list_dependencies: settings.list_dependencies,
         })
     }
@@ -216,6 +219,7 @@ impl Language {
             let target = Target {
                 attributes: builder.attributes(&comments, path, basedir)?,
                 builder,
+                dependencies: self.dependencies,
                 list_dependencies: self.list_dependencies.clone(),
             };
             if !target.is_ignored() {
@@ -274,7 +278,7 @@ impl Target {
             let output = process::output(&argv)?;
             return Ok(output.lines().map(PathBuf::from).collect());
         }
-        self.builder.dependencies(path, basedir)
+        self.dependencies.find(&*self.builder, path, basedir)
     }
 
     fn is_ignored(&self) -> bool {

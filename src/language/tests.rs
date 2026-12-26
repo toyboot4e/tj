@@ -56,6 +56,25 @@ fn default_commands() {
 }
 
 #[test]
+fn configured_rust_is_not_cargo() {
+    let dependencies = |config: &str| detect(config, "a.test.rs").unwrap().dependencies;
+    assert_eq!(dependencies(""), Dependencies::Cargo);
+    let config = "[languages.rs]\nexecute = 'x'";
+    assert_eq!(dependencies(config), Dependencies::SameLanguage);
+}
+
+#[test]
+fn names_of_languages_are_unique() {
+    let descriptions = descriptions();
+    for description in &descriptions {
+        for name in description.aliases.iter().chain([&description.name]) {
+            let found = descriptions.iter().filter(|d| d.has_name(name));
+            assert_eq!(found.count(), 1, "{name}");
+        }
+    }
+}
+
+#[test]
 fn settings_tell_languages_apart() {
     let settings = |config: &str, path: &str| detect(config, path).unwrap().settings();
     let cpp = |flag: &str| {

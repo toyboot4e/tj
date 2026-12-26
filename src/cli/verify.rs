@@ -34,6 +34,10 @@ pub(super) struct Verify {
     #[arg(short, long)]
     force: bool,
 
+    /// Show which files make the verification files run again when they change, without running any
+    #[arg(long)]
+    list_dependencies: bool,
+
     /// Time limit per test case in seconds
     #[arg(long, value_parser = parse_seconds, default_value = "60")]
     tle: Duration,
@@ -50,7 +54,6 @@ pub(super) struct Verify {
 impl Verify {
     pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
         let config = Config::load(self.config_file.as_deref())?;
-        write_gitignore()?;
         let mut paths = if self.paths.is_empty() {
             verify::find_files(&config, Path::new("."))?
         } else {
@@ -63,6 +66,13 @@ impl Verify {
             let split = Split { size, index };
             paths.retain(|path| split.contains(path));
         }
+        if self.list_dependencies {
+            for path in verify::dependencies(&config, &paths)? {
+                println!("{}", path.display());
+            }
+            return Ok(true);
+        }
+        write_gitignore()?;
         let options = verify::Options {
             tle: self.tle,
             jobs: self.jobs,

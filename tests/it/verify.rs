@@ -249,6 +249,59 @@ fn skips_unchanged_files() {
 }
 
 #[test]
+fn lists_dependencies() {
+    let project = project(&[
+        ("a.test.steps", &solution(2)),
+        (
+            "b.test.steps",
+            "# verification-helper: LOCALCASE ./cases\nmultiply 2\n",
+        ),
+        ("cases/x.in", "1\n"),
+        ("lib/library.steps", ""),
+        ("README", ""),
+    ]);
+    let list = |args: &[&str]| {
+        let stdout = project.succeed(&[&["verify", "--list-dependencies"], args].concat());
+        stdout.replace('\\', "/")
+    };
+    let steps = "a.test.steps\nb.test.steps\n";
+    let library = "lib/library.steps\n";
+    assert_eq!(list(&["./a.test.steps"]), format!("{steps}{library}"));
+    assert_eq!(list(&[]), format!("{steps}cases\ncases/x.in\n{library}"));
+
+    let config = format!("{CONFIG}list_dependencies = 'stub print README'\n");
+    project.write(".verify-helper/config.toml", &config);
+    assert_eq!(list(&["a.test.steps"]), "README\na.test.steps\n");
+    assert!(
+        !project
+            .work()
+            .join(".verify-helper/cache/verified")
+            .exists()
+    );
+    project.fail(&["verify", "--list-dependencies", "README"]);
+}
+
+#[test]
+fn describes_languages() {
+    let project = Project::new(&[]);
+    let all = project.succeed(&["languages"]);
+    for name in ["C++\n", "\nHaskell\n", "\nOthers\n"] {
+        assert!(all.contains(name), "{all}");
+    }
+    let haskell = project.succeed(&["languages", "HS"]);
+    assert!(haskell.starts_with("Haskell\n"), "{haskell}");
+    assert!(haskell.contains("`runghc {path}`"), "{haskell}");
+    assert!(all.contains(&haskell), "{haskell}");
+    assert_eq!(project.succeed(&["languages", "haskell"]), haskell);
+    let two = project.succeed(&["languages", "c++", "rust"]);
+    assert!(
+        two.starts_with("C++\n") && two.contains("\n\nRust\n"),
+        "{two}"
+    );
+    assert!(project.fail(&["languages", "x"]).contains("Haskell"));
+}
+
+#[test]
 fn edits_while_verifying_are_not_skipped() {
     let project = project(&[
         ("a.test.steps", &solution(2)),

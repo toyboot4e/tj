@@ -1,4 +1,4 @@
-use super::*;
+use super::{super::dependencies::Dependencies, *};
 use crate::language::Target;
 
 fn compiler(cxx: &str) -> Compiler {
@@ -14,6 +14,7 @@ fn ignore_by_compiler() {
         Target {
             attributes: Attributes::from([(key.into(), String::new())]),
             builder: Box::new(compiler(cxx)),
+            dependencies: Dependencies::Compiler,
             list_dependencies: None,
         }
         .is_ignored()

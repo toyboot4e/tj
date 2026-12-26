@@ -5,7 +5,7 @@
 //! `$ # `, and run `just demo-update`.
 
 /// The recordings with their names, in the order to show them.
-pub const RECORDINGS: [(&str, &str); 11] = [
+pub const RECORDINGS: [(&str, &str); 12] = [
     ("new", include_str!("../demo/new.ansi")),
     ("download", include_str!("../demo/download.ansi")),
     ("test", include_str!("../demo/test.ansi")),
@@ -20,6 +20,7 @@ pub const RECORDINGS: [(&str, &str); 11] = [
     ("session", include_str!("../demo/session.ansi")),
     ("doctor", include_str!("../demo/doctor.ansi")),
     ("verify", include_str!("../demo/verify.ansi")),
+    ("languages", include_str!("../demo/languages.ansi")),
 ];
 
 /// Returns the command in a line of a recording, or `None` if the line is output.

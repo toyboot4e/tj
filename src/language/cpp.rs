@@ -87,7 +87,7 @@ impl Builder for Compiler {
         Ok(vec![executable(tempdir)])
     }
 
-    fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
+    fn compiler_dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
         let mut argv = self.base_command(basedir);
         argv.extend(["-MM".into(), display(path)]);
         let mut files = parse_make_rule(&process::output(&argv)?)?;
