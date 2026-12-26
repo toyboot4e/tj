@@ -36,6 +36,12 @@ pub enum Error {
     CurrentDir(#[source] io::Error),
     #[error("PROBLEM is not specified")]
     NoProblem,
+    #[error("{0} needs a value")]
+    NoValue(&'static str),
+    #[error("the environment variable {0} with the result of the unit tests is not set")]
+    NoUnitTestResult(String),
+    #[error("the unit tests failed: {name}={value}")]
+    UnitTestsFailed { name: String, value: String },
     #[error("invalid {key}: {value}")]
     InvalidNumber { key: &'static str, value: String },
     #[error("invalid TLE")]
@@ -233,9 +239,14 @@ impl Verifier<'_> {
         let record = Record::new(self.settings(&language), [path.to_owned()])?;
         let targets = self.slots.run(|| language.targets(path, self.basedir))?;
         self.records.remove(path)?;
-        let record = self
-            .slots
-            .run(|| self.add_dependencies(record, &targets, path));
+        // The files don't tell whether unit tests pass, so their result is never remembered.
+        let has_unit_tests = targets
+            .iter()
+            .any(|target| target.attributes.contains_key("UNITTEST"));
+        let record = (!has_unit_tests).then(|| {
+            self.slots
+                .run(|| self.add_dependencies(record, &targets, path))
+        });
         for target in &targets {
             self.verify_target(target, path, log)?;
         }
@@ -243,8 +254,9 @@ impl Verifier<'_> {
             return Ok(false);
         }
         match record {
-            Ok(record) => self.records.save(path, &record)?,
-            Err(e) => log(&format!(
+            None => {}
+            Some(Ok(record)) => self.records.save(path, &record)?,
+            Some(Err(e)) => log(&format!(
                 "warning: this file will be verified again, as its dependencies are unknown: {}\n",
                 style::code_stderr(&Chain(&e).to_string())
             )),
@@ -260,6 +272,16 @@ impl Verifier<'_> {
     ) -> Result<Record, Error> {
         for target in targets {
             record.add(target.dependencies(path, self.basedir)?)?;
+            if let Some(dir) = local_cases(&target.attributes, path)? {
+                let cases = Format::new(DEFAULT_FORMAT)?.find(&dir)?;
+                record.add(
+                    cases
+                        .into_iter()
+                        .flat_map(|c| [Some(c.input), c.output])
+                        .flatten(),
+                )?;
+                record.add([dir])?;
+            }
         }
         Ok(record)
     }
@@ -303,11 +325,17 @@ impl Verifier<'_> {
     fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<(), Error> {
         let options = self.options;
         let attributes = &target.attributes;
-        let problem = if attributes.contains_key("STANDALONE") {
-            None
-        } else {
-            let url = attributes.get("PROBLEM").ok_or(Error::NoProblem)?;
-            Some(self.problem(url, log)?)
+        check_unit_tests(attributes)?;
+        if attributes::has_only_unit_tests(attributes) {
+            return Ok(());
+        }
+        let is_standalone = attributes.contains_key("STANDALONE");
+        let local_cases = local_cases(attributes, path)?;
+        let problem = match attributes.get("PROBLEM") {
+            _ if is_standalone => None,
+            Some(url) => Some(self.problem(url, log)?),
+            None if local_cases.is_some() => None,
+            None => return Err(Error::NoProblem),
         };
 
         let mut runner = Runner {
@@ -335,7 +363,7 @@ impl Verifier<'_> {
         }
         runner.command = target.execute_command(path, self.basedir, build.path())?;
 
-        let Some(dir) = problem else {
+        if is_standalone {
             let execution = self
                 .slots
                 .run(|| process::execute(&runner.command, Stdio::null(), runner.time_limit))?;
@@ -346,16 +374,21 @@ impl Verifier<'_> {
             if !execution.succeeded() {
                 return Err(Error::Failed(execution.status));
             }
-            return Ok(());
-        };
-        let (cases, checker) =
-            runner::load(&dir.join(paths::TEST_DIR), &Format::new(DEFAULT_FORMAT)?)?;
-        runner.checker = checker.map(|path| vec![path.display().to_string()]);
-        if runner.run_in(&cases, &self.slots, log)? {
-            Ok(())
-        } else {
-            Err(Error::NotAccepted)
         }
+        let format = Format::new(DEFAULT_FORMAT)?;
+        if let Some(dir) = local_cases
+            && !runner.run_in(&format.find(&dir)?, &self.slots, log)?
+        {
+            return Err(Error::NotAccepted);
+        }
+        if let Some(dir) = problem {
+            let (cases, checker) = runner::load(&dir.join(paths::TEST_DIR), &format)?;
+            runner.checker = checker.map(|path| vec![path.display().to_string()]);
+            if !runner.run_in(&cases, &self.slots, log)? {
+                return Err(Error::NotAccepted);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -371,6 +404,50 @@ fn guess_problem(path: &Path) -> Option<String> {
         return None;
     }
     attributes.remove("PROBLEM")
+}
+
+/// Checks the environment variable that says whether the unit tests of a file passed, if any.
+fn check_unit_tests(attributes: &Attributes) -> Result<(), Error> {
+    let Some(name) = value(attributes, "UNITTEST")? else {
+        return Ok(());
+    };
+    let result = env::var_os(name).ok_or_else(|| Error::NoUnitTestResult(name.to_owned()))?;
+    if result == "0" || result.eq_ignore_ascii_case("false") {
+        return Err(Error::UnitTestsFailed {
+            name: name.to_owned(),
+            value: result.display().to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Returns the directory with the test cases that come with a file, if any.
+///
+/// Paths are relative to the root with `//`, and to the file with `./` or `../`. For others, the
+/// root comes first. If nothing exists there, the other one counts, as in `competitive-verifier`.
+fn local_cases(attributes: &Attributes, path: &Path) -> Result<Option<PathBuf>, Error> {
+    let Some(value) = value(attributes, "LOCALCASE")? else {
+        return Ok(None);
+    };
+    if let Some(from_root) = value.strip_prefix("//") {
+        return Ok(Some(from_root.into()));
+    }
+    let from_root = PathBuf::from(value);
+    let from_file = path.with_file_name("").join(value);
+    let (first, second) = if value.starts_with("./") || value.starts_with("../") {
+        (from_file, from_root)
+    } else {
+        (from_root, from_file)
+    };
+    let is_second = !first.exists() && second.exists();
+    Ok(Some(if is_second { second } else { first }))
+}
+
+fn value<'a>(attributes: &'a Attributes, key: &'static str) -> Result<Option<&'a str>, Error> {
+    match attributes.get(key).map(String::as_str) {
+        Some("") => Err(Error::NoValue(key)),
+        value => Ok(value),
+    }
 }
 
 fn number<T: FromStr>(attributes: &Attributes, key: &'static str) -> Result<Option<T>, Error> {

@@ -50,6 +50,13 @@ pub fn from_macros(preprocessed: &str) -> Attributes {
         .collect()
 }
 
+/// Tells whether another tool runs the tests of the file, so that there is no program to run.
+#[must_use]
+pub fn has_only_unit_tests(attributes: &Attributes) -> bool {
+    let has = |key| attributes.contains_key(key);
+    has("UNITTEST") && !["PROBLEM", "LOCALCASE", "STANDALONE"].into_iter().any(has)
+}
+
 fn unquote(s: &str) -> &str {
     ['"', '\'']
         .into_iter()

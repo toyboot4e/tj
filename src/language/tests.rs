@@ -222,7 +222,14 @@ fn verification_files() {
         "a.rs",
         "// verification-helper: PROBLEM x"
     ));
+    assert!(is_verification_file(
+        "a.rs",
+        "// competitive-verifier: LOCALCASE x"
+    ));
     assert!(!is_verification_file("a.rs", "fn main() {}"));
+    let unit_test = "// competitive-verifier: UNITTEST X";
+    assert!(is_verification_file("a_test.go", unit_test));
+    assert!(!is_verification_file("a_test.go", ""));
 }
 
 #[test]

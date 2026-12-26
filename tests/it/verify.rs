@@ -337,3 +337,111 @@ fn downloads_ahead() {
     let download = stderr.find("download:\n").unwrap();
     assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");
 }
+
+#[test]
+fn local_cases() {
+    let source = |attributes: &str| format!("# competitive-verifier: {attributes}\nmultiply 2\n");
+    let project = project(&[
+        ("lib/file.test.steps", &source("LOCALCASE ./cases")),
+        ("lib/root.test.steps", &source("LOCALCASE //lib/cases")),
+        ("lib/bare.test.steps", &source("LOCALCASE cases")),
+        ("lib/cases/sub/a.in", "1\n"),
+        ("lib/cases/sub/a.out", "2\n"),
+    ]);
+    let stderr = crate::project::stderr(&project.run(&["verify"]));
+    assert!(stderr.contains("3 verified, 0 failed"), "{stderr}");
+    assert!(stderr.contains("sub/a"), "{stderr}");
+    let stderr = crate::project::stderr(&project.run(&["verify"]));
+    assert!(stderr.contains("3 unchanged"), "{stderr}");
+
+    project.write("lib/cases/b.in", "2\n");
+    project.write("lib/cases/b.out", "5\n");
+    let stderr = project.fail(&["verify"]);
+    assert!(stderr.contains("0 verified, 3 failed"), "{stderr}");
+    project.write("lib/cases/b.out", "4\n");
+    project.succeed(&["verify"]);
+    project.write("lib/cases/b.out", "5\n");
+    project.fail(&["verify"]);
+
+    // The root comes first without `./`.
+    project.write("cases/c.in", "3\n");
+    project.write("cases/c.out", "6\n");
+    project.succeed(&["verify", "lib/bare.test.steps"]);
+    project.fail(&["verify", "lib/file.test.steps"]);
+}
+
+#[test]
+fn local_cases_add_to_other_checks() {
+    let with_cases = |source: &str| format!("# competitive-verifier: LOCALCASE ./cases\n{source}");
+    let project = project(&[
+        ("a.test.steps", &with_cases(&solution(2))),
+        ("wrong.test.steps", &with_cases(&solution(3))),
+        (
+            "standalone.test.steps",
+            &with_cases("# competitive-verifier: STANDALONE\nexit 1\n"),
+        ),
+        ("empty.test.steps", "# competitive-verifier: LOCALCASE\n"),
+        (
+            "none.test.steps",
+            "# competitive-verifier: LOCALCASE ./none\n",
+        ),
+        ("cases/zero.in", "0\n"),
+        ("cases/zero.out", "0\n"),
+    ]);
+    project.succeed(&["verify", "a.test.steps"]);
+    let stderr = project.fail(&["verify", "wrong.test.steps"]);
+    assert!(
+        stderr.contains("AC zero") && stderr.contains("WA a"),
+        "{stderr}"
+    );
+    project.fail(&["verify", "standalone.test.steps"]);
+    let stderr = project.fail(&["verify", "empty.test.steps"]);
+    assert!(stderr.contains("LOCALCASE needs a value"), "{stderr}");
+    let stderr = project.fail(&["verify", "none.test.steps"]);
+    assert!(stderr.contains("failed to read"), "{stderr}");
+    project.write("cases/zero.out", "1\n");
+    project.fail(&["verify", "a.test.steps"]);
+}
+
+#[test]
+fn unit_tests() {
+    let unit_test = "competitive-verifier: UNITTEST UNIT_TEST_RESULT";
+    let project = project(&[
+        // Neither of them is a program.
+        ("a_test.steps", &format!("# {unit_test}\nexit 1\n")),
+        ("src/lib.rs", &format!("// {unit_test}\n")),
+    ]);
+    let verify = |result: Option<&str>| {
+        let mut command = project.command_in(&project.work(), &["verify"]);
+        command.env_remove("UNIT_TEST_RESULT");
+        if let Some(result) = result {
+            command.env("UNIT_TEST_RESULT", result);
+        }
+        crate::project::stderr(&command.output().unwrap())
+    };
+    for result in ["true", "true", "1", ""] {
+        let stderr = verify(Some(result));
+        assert!(stderr.contains("2 verified, 0 failed"), "{stderr}");
+    }
+    for result in ["false", "False", "0"] {
+        let stderr = verify(Some(result));
+        assert!(stderr.contains("0 verified, 2 failed"), "{stderr}");
+        assert!(stderr.contains("the unit tests failed"), "{stderr}");
+    }
+    let stderr = verify(None);
+    assert!(stderr.contains("UNIT_TEST_RESULT"), "{stderr}");
+    assert!(stderr.contains("0 verified, 2 failed"), "{stderr}");
+}
+
+#[test]
+fn unit_tests_add_to_other_checks() {
+    let source = format!(
+        "# competitive-verifier: UNITTEST UNIT_TEST_RESULT\n{}",
+        solution(3)
+    );
+    let project = project(&[("a.test.steps", &source)]);
+    let mut command = project.command_in(&project.work(), &["verify"]);
+    let output = command.env("UNIT_TEST_RESULT", "true").output().unwrap();
+    let stderr = crate::project::stderr(&output);
+    assert!(stderr.contains("WA a"), "{stderr}");
+}

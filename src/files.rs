@@ -189,6 +189,27 @@ pub fn entries(dir: &Path) -> Result<Vec<fs::DirEntry>, Error> {
         .map_err(Error::read(dir))
 }
 
+/// Lists all files under a directory in no particular order, with the directory in their paths.
+///
+/// # Errors
+///
+/// Fails if a directory cannot be read.
+pub fn walk(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let mut found = vec![];
+    let mut pending = vec![dir.to_owned()];
+    while let Some(dir) = pending.pop() {
+        for entry in entries(&dir)? {
+            let path = entry.path();
+            if entry.file_type().map_err(Error::read(&path))?.is_dir() {
+                pending.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// Lists the files under a directory that pass the filter, sorted and relative to the directory.
 /// Skips hidden files and directories, and build products of Cargo.
 ///

@@ -184,7 +184,7 @@ AtCoder problems are tested only with samples.
 
 ### Skipping unchanged files
 
-- Files that passed are skipped until they, their dependencies, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
+- Files that passed are skipped until they, their dependencies, their `LOCALCASE` files, the compiler options or `--tle` change. Use `--force` after changing data files or updating compilers.
 - Dependencies are exact for C++. Elsewhere, every file of the same language counts, unless you configure `list_dependencies`.
 - On CI, keep `.verify-helper/cache` between runs.
 
@@ -193,7 +193,9 @@ AtCoder problems are tested only with samples.
 | Attribute                          | Meaning                                                             |
 |------------------------------------|---------------------------------------------------------------------|
 | `PROBLEM <url>`                    | The problem to test against                                         |
+| `LOCALCASE <directory>`            | Test against your own `*.in` and `*.out` files                      |
 | `STANDALONE`                       | Only run the program and check its exit status                      |
+| `UNITTEST <variable>`              | Check the result of unit tests in an environment variable           |
 | `ERROR <tolerance>`                | Compare floating point numbers with this absolute or relative error |
 | `TLE <seconds>`                    | Time limit                                                          |
 | `MLE <megabytes>`                  | Memory limit                                                        |
@@ -201,6 +203,19 @@ AtCoder problems are tested only with samples.
 | `IGNORE_IF_GCC`, `IGNORE_IF_CLANG` | Skip the file for that compiler                                     |
 
 Write them after `verification-helper:` or `competitive-verifier:`, or in C++ as `#define PROBLEM "<url>"` if there are no such comments.
+
+With `LOCALCASE`, `./cases` is relative to the file and `//cases` to the current directory.
+
+`UNITTEST` is for tests that another tool runs, such as `go test`. The file passes if the variable is set, unless it is `false` or `0`. Any file name works, and the result is never remembered. For `UNITTEST GOTEST_RESULT` on GitHub Actions:
+
+```yaml
+- id: unittest
+  run: go test ./...
+  continue-on-error: true
+- run: tj verify
+  env:
+    GOTEST_RESULT: ${{ steps.unittest.outcome == 'success' }}
+```
 
 ### Languages
 

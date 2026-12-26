@@ -219,8 +219,16 @@ impl Language {
 
         let targets = match self {
             Self::Cargo => vec![Target {
+                // Unit tests are often in libraries, which are not programs.
+                builder: if attributes::has_only_unit_tests(&comments) {
+                    Builder::Templates {
+                        compile: None,
+                        execute: "",
+                    }
+                } else {
+                    Builder::Cargo(CargoTarget::find(path)?)
+                },
                 attributes: comments,
-                builder: Builder::Cargo(CargoTarget::find(path)?),
                 list_dependencies: None,
             }],
             Self::Nim {

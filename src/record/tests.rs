@@ -47,3 +47,14 @@ fn leading_dot_does_not_matter() {
         records.location(Path::new("a/b"))
     );
 }
+
+#[test]
+fn directories_change_with_their_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let cases = dir.path().join("cases");
+    fs::create_dir_all(cases.join("sub")).unwrap();
+    let record = Record::new("x".into(), [cases.clone()]).unwrap();
+    assert!(record.is_current("x"));
+    fs::write(cases.join("sub/a.in"), "").unwrap();
+    assert!(!record.is_current("x"));
+}

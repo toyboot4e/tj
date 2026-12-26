@@ -25,7 +25,7 @@ pub enum Error {
 pub struct Record {
     /// Everything other than files, such as compilers and their options.
     settings: String,
-    /// Hashes of the file and its dependencies.
+    /// Hashes of the file and its dependencies, which can be directories.
     files: BTreeMap<PathBuf, String>,
 }
 
@@ -47,7 +47,8 @@ impl Record {
         Ok(record)
     }
 
-    /// Hashes the current content of more files, keeping the hashes of those already added.
+    /// Hashes the current content of more files, keeping the hashes of those already added. Of a
+    /// directory, only the names of the files under it count.
     ///
     /// # Errors
     ///
@@ -128,7 +129,14 @@ impl Records {
 }
 
 fn hash(path: &Path) -> Result<String, files::Error> {
-    Ok(format!("{:x}", Sha256::digest(files::read(path)?)))
+    let content = if path.is_dir() {
+        let mut names = files::walk(path)?;
+        names.sort();
+        format!("{names:?}").into_bytes()
+    } else {
+        files::read(path)?
+    };
+    Ok(format!("{:x}", Sha256::digest(content)))
 }
 
 #[cfg(test)]

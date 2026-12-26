@@ -12,7 +12,7 @@ pub(super) struct Rule {
     /// Extensions, each with the tables under `languages` in the config file that may have its
     /// settings. Only the first one that exists counts.
     pub(super) extensions: &'static [(&'static str, &'static [&'static str])],
-    /// Any of these makes a file a verification file.
+    /// Any of these makes a file a verification file, as does `UNITTEST`.
     pub(super) tests: &'static [Pattern],
     pub(super) backend: Backend,
     /// Default command to compile.
@@ -100,7 +100,11 @@ const RULES: &[Rule] = &[
     },
     Rule {
         extensions: &[("rs", &["rs"])],
-        tests: &[DOT_TEST, Pattern::HasAttribute("PROBLEM")],
+        tests: &[
+            DOT_TEST,
+            Pattern::HasAttribute("PROBLEM"),
+            Pattern::HasAttribute("LOCALCASE"),
+        ],
         backend: Backend::Cargo,
         ..CUSTOM
     },
@@ -140,7 +144,11 @@ impl Rule {
     }
 
     pub(super) fn is_verification_file(&self, path: &Path) -> bool {
-        self.tests.iter().any(|pattern| pattern.matches(path))
+        // Test frameworks have their own rules for names, such as `_test.go`.
+        self.tests
+            .iter()
+            .chain([&Pattern::HasAttribute("UNITTEST")])
+            .any(|pattern| pattern.matches(path))
     }
 }
 

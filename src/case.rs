@@ -111,7 +111,7 @@ impl Format {
     pub fn find(&self, dir: &Path) -> Result<Vec<CaseFiles>, Error> {
         let mut inputs = BTreeMap::new();
         let mut outputs = BTreeMap::new();
-        for path in walk(dir)? {
+        for path in files::walk(dir)? {
             let Some(relative) = path.strip_prefix(dir).ok().and_then(Path::to_str) else {
                 continue;
             };
@@ -207,23 +207,6 @@ fn is_backup_or_hidden(path: &Path) -> bool {
     path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
         n.starts_with('.') || n.ends_with('~') || (n.starts_with('#') && n.ends_with('#'))
     })
-}
-
-fn walk(dir: &Path) -> Result<Vec<PathBuf>, files::Error> {
-    let mut found = vec![];
-    let mut pending = vec![dir.to_owned()];
-    while let Some(dir) = pending.pop() {
-        for entry in files::entries(&dir)? {
-            let path = entry.path();
-            let file_type = entry.file_type().map_err(files::Error::read(&path))?;
-            if file_type.is_dir() {
-                pending.push(path);
-            } else {
-                found.push(path);
-            }
-        }
-    }
-    Ok(found)
 }
 
 #[cfg(test)]
