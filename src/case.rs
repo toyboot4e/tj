@@ -39,6 +39,11 @@ pub struct Format {
 }
 
 impl Format {
+    /// Parses a format.
+    ///
+    /// # Errors
+    ///
+    /// Fails unless the format has exactly one `%s` and one `%e`.
     pub fn new(format: &str) -> Result<Self> {
         ensure!(
             format.matches("%s").count() == 1 && format.matches("%e").count() == 1,
@@ -80,6 +85,10 @@ impl Format {
     }
 
     /// Finds test cases in a directory, sorted by name. Other files are left alone.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the directory cannot be read, or if an output has no input.
     pub fn find(&self, dir: &Path) -> Result<Vec<CaseFiles>> {
         let mut inputs = BTreeMap::new();
         let mut outputs = BTreeMap::new();
@@ -111,6 +120,11 @@ impl Format {
         Ok(cases)
     }
 
+    /// Writes the files of a test case, creating directories as needed.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the name would leave the directory, or if a file cannot be written.
     pub fn write(&self, dir: &Path, case: &Case) -> Result<()> {
         ensure!(
             is_safe_name(&case.name),
@@ -130,6 +144,10 @@ impl Format {
 }
 
 /// Pairs up sample inputs and outputs that a problem statement lists in turns.
+///
+/// # Errors
+///
+/// Fails if the blocks don't alternate between inputs and outputs, judging by their titles.
 pub fn pair_samples(blocks: impl IntoIterator<Item = (String, String)>) -> Result<Vec<Case>> {
     let mut blocks = blocks.into_iter();
     let mut cases = vec![];

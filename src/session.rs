@@ -16,6 +16,10 @@ pub struct Session {
 
 impl Session {
     /// Loads the saved session. `$YUKICODER_TOKEN` takes precedence over the saved token.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the session file cannot be read or is malformed.
     pub fn load() -> Result<Self> {
         let mut session = Self::load_saved()?;
         if let Some(token) = std::env::var("YUKICODER_TOKEN")
@@ -27,10 +31,20 @@ impl Session {
         Ok(session)
     }
 
+    /// Loads the saved session without looking at the environment.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the session file cannot be read or is malformed.
     pub fn load_saved() -> Result<Self> {
         Self::read(&paths::resolve(paths::SESSION)?)
     }
 
+    /// Saves the session so that only the user can read it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be written.
     pub fn save(&self) -> Result<()> {
         self.write(&paths::resolve(paths::SESSION)?)
     }

@@ -1,3 +1,8 @@
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "`unreachable_pub` refuses a plain `pub` here"
+)]
+
 use std::{
     env::{self, consts::EXE_SUFFIX},
     ffi::OsString,

@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use crate::{
     attributes::{self, Attributes},
-    config::{Config, LanguageConfig},
+    config::{Config, CppEnvironmentConfig, LanguageConfig},
     files, process,
 };
 
@@ -113,6 +113,12 @@ impl Language {
         Self::is_supported(config, path) && (is_named || is_cargo())
     }
 
+    /// Chooses how to build and run a file by its extension.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the language is not supported or its settings are incomplete, or if there is no C++
+    /// compiler.
     pub fn detect(config: &Config, path: &Path) -> Result<Self> {
         let ext = extension(path).context("the file has no extension")?;
         let language = config.languages.get(ext);
@@ -171,6 +177,10 @@ impl Language {
     }
 
     /// Lists the targets of the file except for ignored ones.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be read or preprocessed, or if no Cargo target has it as its source.
     pub fn targets(&self, path: &Path, basedir: &Path) -> Result<Vec<Target<'_>>> {
         let source =
             fs::read(path).with_context(|| format!("failed to read {}", path.display()))?;
@@ -214,6 +224,10 @@ impl Language {
 
 impl Target<'_> {
     /// Returns the command to build the file, or `None` if there is nothing to build.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the command template is malformed or has unknown placeholders.
     pub fn compile_command(
         &self,
         path: &Path,
@@ -233,6 +247,11 @@ impl Target<'_> {
         }
     }
 
+    /// Returns the command to run the program that [`Target::compile_command`] builds.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the command template is malformed or has unknown placeholders.
     pub fn execute_command(
         &self,
         path: &Path,
@@ -247,6 +266,10 @@ impl Target<'_> {
     }
 
     /// Lists files that affect the result, other than the file itself.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the command that lists the files fails, or if a directory cannot be read.
     pub fn dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>> {
         let list = |filter: &dyn Fn(&Path) -> bool| {
             let files = files::list(basedir, filter)?;
@@ -453,16 +476,7 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
             .collect::<Vec<_>>()
     };
 
-    let compilers: Vec<_> = if let Some(environments) = config.and_then(|c| c.environments.as_ref())
-    {
-        environments
-            .iter()
-            .map(|e| Compiler {
-                cxx: e.cxx.clone(),
-                flags: e.cxxflags.clone().unwrap_or_else(default_flags),
-            })
-            .collect()
-    } else {
+    let installed = || {
         ["g++", "clang++"]
             .into_iter()
             .filter_map(process::which)
@@ -472,6 +486,18 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
             })
             .collect()
     };
+    let configured = |environments: &Vec<CppEnvironmentConfig>| {
+        environments
+            .iter()
+            .map(|e| Compiler {
+                cxx: e.cxx.clone(),
+                flags: e.cxxflags.clone().unwrap_or_else(default_flags),
+            })
+            .collect()
+    };
+    let compilers: Vec<_> = config
+        .and_then(|c| c.environments.as_ref())
+        .map_or_else(installed, configured);
     ensure!(!compilers.is_empty(), "no C++ compilers found");
     Ok(compilers)
 }

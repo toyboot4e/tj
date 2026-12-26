@@ -1,5 +1,10 @@
 //! What unit tests share.
 
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "`unreachable_pub` refuses a plain `pub` here"
+)]
+
 use std::env::{self, consts::EXE_SUFFIX};
 
 /// Returns a command that takes steps separated by spaces with `testing/stub.rs`.

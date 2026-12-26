@@ -74,6 +74,10 @@ impl Problem {
     }
 
     /// Submits a solution and returns the response of the judge.
+    ///
+    /// # Errors
+    ///
+    /// Fails if yukicoder cannot be reached or refuses the submission, such as without an API key.
     pub fn submit(&self, client: &Client, language: &str, code: &[u8]) -> Result<String> {
         let info: Info = client.get_json(&format!("{ORIGIN}/api/v1/{}", self.path()))?;
         let url = format!("{ORIGIN}/api/v1/problems/{}/submit", info.problem_id);
@@ -87,10 +91,20 @@ impl Problem {
     }
 }
 
+/// Lists the languages for submission.
+///
+/// # Errors
+///
+/// Fails if yukicoder cannot be reached.
 pub fn languages(client: &Client) -> Result<Vec<Language>> {
     client.get_json(&format!("{ORIGIN}/api/v1/languages"))
 }
 
+/// Tells whether there is a saved API key that works.
+///
+/// # Errors
+///
+/// Fails if yukicoder cannot be reached.
 pub fn is_logged_in(client: &Client) -> Result<bool> {
     let url = Url::parse(&format!("{ORIGIN}/api/v1/authUser"))?;
     Ok(client.session().yukicoder.is_some() && client.get_once(&url)?.status == 200)

@@ -97,6 +97,10 @@ struct CaseArgs {
 
 impl Cli {
     /// Runs the command and returns whether it succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the command cannot finish. A wrong answer is `false` instead.
     pub fn run(self) -> Result<bool> {
         raise_stack_limit();
         kill_children_on_interrupt()?;

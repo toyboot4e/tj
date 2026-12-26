@@ -40,6 +40,10 @@ impl Execution {
 }
 
 /// Runs a command to completion, failing on a non-zero exit status.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run(argv: &[String]) -> Result<()> {
     eprintln!("$ {}", join(argv)?);
     let status = command(argv)?
@@ -51,6 +55,10 @@ pub fn run(argv: &[String]) -> Result<()> {
 }
 
 /// Does the same as [`run`], but passes the command and what it prints to `log`.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<()> {
     log(&format!("$ {}\n", join(argv)?));
     let output = command(argv)?
@@ -68,6 +76,11 @@ pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<()> {
     Ok(())
 }
 
+/// Runs a command and returns what it prints to stdout.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started or exits with a non-zero status.
 pub fn output(argv: &[String]) -> Result<String> {
     let output = command(argv)?
         .stdin(Stdio::null())
@@ -84,6 +97,10 @@ pub fn output(argv: &[String]) -> Result<String> {
 }
 
 /// Runs a command with its output captured, killing it and its children after the time limit.
+///
+/// # Errors
+///
+/// Fails if the command cannot be started. The exit status and the time limit are in the result.
 pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution> {
     let start = Instant::now();
     let mut command = command(argv)?;
@@ -134,6 +151,10 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
 }
 
 /// Connects two programs to each other and returns their exit statuses.
+///
+/// # Errors
+///
+/// Fails if one of the programs cannot be started.
 pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, ExitStatus)> {
     let (solution_stdin, judge_stdout) = std::io::pipe()?;
     let (judge_stdin, solution_stdout) = std::io::pipe()?;
@@ -159,6 +180,10 @@ pub fn interact(solution: &[String], judge: &[String]) -> Result<(ExitStatus, Ex
 }
 
 /// Splits a command like a shell does, except that `\` separates paths on Windows.
+///
+/// # Errors
+///
+/// Fails if the command is empty or a quote is not closed.
 pub fn split(command: &str) -> Result<Vec<String>> {
     let escaped = if cfg!(windows) {
         Cow::Owned(escape_backslashes(command))
@@ -170,6 +195,11 @@ pub fn split(command: &str) -> Result<Vec<String>> {
     Ok(argv)
 }
 
+/// Quotes words as one shell command, to show it.
+///
+/// # Errors
+///
+/// Fails if a word contains a NUL character.
 pub fn join(argv: &[String]) -> Result<String> {
     Ok(shlex::try_join(argv.iter().map(String::as_str))?)
 }
@@ -182,6 +212,10 @@ pub fn which(name: &str) -> Option<PathBuf> {
 }
 
 /// Makes Ctrl-C stop the programs under test too.
+///
+/// # Errors
+///
+/// Fails if there is a handler already.
 pub fn kill_children_on_interrupt() -> Result<()> {
     ctrlc::set_handler(|| {
         Group::kill_all();

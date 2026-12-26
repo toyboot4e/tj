@@ -203,6 +203,10 @@ fn words(verdict: &str) -> String {
 }
 
 /// Lists the latest submissions of a user, the newest first.
+///
+/// # Errors
+///
+/// Fails if the API cannot be reached or refuses the request, such as for an unknown user.
 pub fn submissions(client: &Client, handle: &str) -> Result<Vec<Submission>> {
     call(
         client,
@@ -214,6 +218,10 @@ pub fn submissions(client: &Client, handle: &str) -> Result<Vec<Submission>> {
 /// Waits for the verdict on the latest submission of a user.
 ///
 /// With a problem and an ID, it waits for a submission to the problem that is newer than the ID.
+///
+/// # Errors
+///
+/// Fails if the API does, if there is nothing to wait for, or if `timeout` passes first.
 pub fn wait_for_verdict(
     client: &Client,
     handle: &str,

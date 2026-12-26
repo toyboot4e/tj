@@ -355,6 +355,10 @@ impl GenerateInput {
 type Generated = (Vec<u8>, Option<Vec<u8>>);
 
 /// Generates a case, or returns `None` if the solution to break handles it.
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "placeholders of command templates"
+)]
 fn generate(
     generator: &[String],
     reference: Option<&[String]>,

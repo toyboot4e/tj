@@ -94,6 +94,10 @@ impl Summary {
 }
 
 /// Verifies files, up to `options.jobs` at the same time, and collects the results.
+///
+/// # Errors
+///
+/// Fails if the current directory is unknown. Problems with a file only make that file fail.
 pub fn run(
     config: &Config,
     client: &Client,
@@ -293,6 +297,10 @@ where
 }
 
 /// Finds verification files, except for hidden ones and build products of Cargo.
+///
+/// # Errors
+///
+/// Fails if a directory cannot be read.
 pub fn find_files(config: &Config, root: &Path) -> io::Result<Vec<PathBuf>> {
     files::list(root, |path| Language::is_verification_file(config, path))
 }

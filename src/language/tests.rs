@@ -49,6 +49,10 @@ fn detect(config: &str, path: &str) -> Result<Language> {
 }
 
 #[test]
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "placeholders of command templates"
+)]
 fn detects_languages() {
     assert!(matches!(detect("", "a.test.rs"), Ok(Language::Cargo)));
     assert!(matches!(

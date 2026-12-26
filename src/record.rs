@@ -21,6 +21,10 @@ pub struct Record {
 
 impl Record {
     /// Hashes the current content of the files.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be read.
     pub fn new(settings: String, files: impl IntoIterator<Item = PathBuf>) -> Result<Self> {
         let files = files.into_iter().map(|path| {
             let hash = hash(&path).with_context(|| format!("failed to read {}", path.display()))?;
@@ -62,6 +66,11 @@ impl Records {
             .is_some_and(|record| record.is_current(settings))
     }
 
+    /// Remembers that a file passed.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the record cannot be written.
     pub fn save(&self, path: &Path, record: &Record) -> Result<()> {
         fs::create_dir_all(&self.dir)?;
         let mut file = tempfile::NamedTempFile::new_in(&self.dir)?;
@@ -70,6 +79,11 @@ impl Records {
         Ok(())
     }
 
+    /// Forgets that a file passed, if it did.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the record exists but cannot be deleted.
     pub fn remove(&self, path: &Path) -> Result<()> {
         match fs::remove_file(self.location(path)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),

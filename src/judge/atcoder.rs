@@ -77,6 +77,11 @@ pub fn contest_url(id: &str) -> String {
     format!("{ORIGIN}/contests/{id}")
 }
 
+/// Gets a contest without its tasks.
+///
+/// # Errors
+///
+/// Fails if the ID is invalid or the page is not available.
 pub fn contest(client: &Client, id: &str) -> Result<Contest> {
     ensure!(is_id(id), "invalid contest ID: {id}");
     let url = contest_url(id);
@@ -90,6 +95,12 @@ pub fn contest(client: &Client, id: &str) -> Result<Contest> {
     })
 }
 
+/// Lists the tasks of a contest.
+///
+/// # Errors
+///
+/// Fails if the ID is invalid, or if the tasks are not visible, such as without a login during a
+/// contest.
 pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>> {
     ensure!(is_id(contest), "invalid contest ID: {contest}");
     let html = client
@@ -100,6 +111,11 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>> {
     Ok(tasks)
 }
 
+/// Tells whether the saved session works.
+///
+/// # Errors
+///
+/// Fails if AtCoder cannot be reached.
 pub fn is_logged_in(client: &Client) -> Result<bool> {
     // This page redirects to the login page without a session.
     let url = Url::parse(&format!("{}/submit", contest_url("abc001")))?;

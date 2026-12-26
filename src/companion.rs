@@ -86,6 +86,10 @@ impl Problem {
 }
 
 /// Listens on localhost until every problem of a batch arrives.
+///
+/// # Errors
+///
+/// Fails if the port is not available or `save` fails. Malformed requests are only reported.
 pub fn receive(port: u16, mut save: impl FnMut(&Problem) -> Result<()>) -> Result<()> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .with_context(|| format!("failed to listen on port {port}"))?;

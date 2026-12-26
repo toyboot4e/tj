@@ -31,6 +31,10 @@ pub struct CppEnvironmentConfig {
 
 impl Config {
     /// Loads the config file. Without an explicit path, a missing default file means an empty config.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be read or is malformed.
     pub fn load(explicit: Option<&Path>) -> Result<Self> {
         let path = explicit.unwrap_or_else(|| Path::new(paths::VERIFY_CONFIG));
         let text = match fs::read_to_string(path) {

@@ -77,11 +77,19 @@ pub struct Runner {
 
 impl Runner {
     /// Returns whether every test case is accepted.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there are no test cases, or if a program cannot be started.
     pub fn run(&self, cases: &[CaseFiles]) -> Result<bool> {
         self.run_in(cases, &Slots::new(self.jobs), &|report| eprint!("{report}"))
     }
 
     /// Does the same as [`Runner::run`], but shares `slots` with others and passes reports to `log`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there are no test cases, or if a program cannot be started.
     pub fn run_in(
         &self,
         cases: &[CaseFiles],
@@ -223,6 +231,10 @@ impl Runner {
 }
 
 /// Finds the cases in a directory and the checker that belongs to them.
+///
+/// # Errors
+///
+/// Fails if the directory cannot be read, or if an output has no input.
 pub fn load(dir: &Path, format: &Format) -> Result<(Vec<CaseFiles>, Option<PathBuf>)> {
     let checker = dir.join(CHECKER);
     Ok((format.find(dir)?, checker.is_file().then_some(checker)))

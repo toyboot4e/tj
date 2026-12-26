@@ -57,6 +57,10 @@ impl ContestId {
     /// assert!(ContestId::parse("https://example.com/contest/1900").is_err());
     /// # anyhow::Ok(())
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is neither an ID nor the URL of a contest on AtCoder or Codeforces.
     pub fn parse(name: &str) -> Result<Self> {
         if let Ok(id) = name.parse() {
             return Ok(Self::Codeforces(codeforces::ContestId {
@@ -90,6 +94,10 @@ impl ContestId {
     }
 
     /// Gets a contest without its tasks, which may be hidden before it starts.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the contest doesn't exist or the judge cannot be reached.
     pub fn info(&self, client: &Client) -> Result<atcoder::Contest> {
         match self {
             Self::AtCoder(id) => atcoder::contest(client, id),
@@ -97,6 +105,11 @@ impl ContestId {
         }
     }
 
+    /// Gets a contest with its tasks.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the contest or its tasks are not available, such as before it starts.
     pub fn fetch(&self, client: &Client) -> Result<(atcoder::Contest, Vec<atcoder::Task>)> {
         match self {
             Self::AtCoder(id) => Ok((atcoder::contest(client, id)?, atcoder::tasks(client, id)?)),
@@ -122,6 +135,10 @@ impl Problem {
     /// assert!(Problem::from_url("https://example.com/").is_err());
     /// # anyhow::Ok(())
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails if the URL is not of a problem on a supported judge.
     pub fn from_url(url: &str) -> Result<Self> {
         let parsed = Url::parse(url)?;
         ensure!(
@@ -156,6 +173,10 @@ impl Problem {
     }
 
     /// Saves the test cases, and the checker if there is one.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the judge doesn't provide this kind of cases, or if they cannot be downloaded or saved.
     pub fn download(&self, client: &Client, kind: Kind, dir: &Path, format: &Format) -> Result<()> {
         let cases = match (self, kind) {
             (Self::AtCoder(problem), Kind::Sample) => problem.samples(client)?,
@@ -202,6 +223,10 @@ impl Cache {
     }
 
     /// Returns a directory with the cases in `test`, downloading them unless they are cached.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the URL is not supported or the download fails.
     pub fn problem(&mut self, client: &Client, url: &str) -> Result<PathBuf> {
         let problem = Problem::from_url(url)?;
         let kind = if matches!(problem, Problem::AtCoder(_)) {
@@ -232,6 +257,10 @@ pub fn records_dir() -> PathBuf {
 }
 
 /// Creates a directory to build a solution in. It is deleted when the value is dropped.
+///
+/// # Errors
+///
+/// Fails if the directory cannot be created.
 pub fn build_dir() -> Result<TempDir> {
     fs::create_dir_all(VERIFY_CACHE)?;
     Ok(tempfile::Builder::new()

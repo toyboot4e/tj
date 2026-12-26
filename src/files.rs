@@ -4,6 +4,10 @@ use std::{
 };
 
 /// Lists files in order, except for hidden ones and build products of Cargo.
+///
+/// # Errors
+///
+/// Fails if a directory cannot be read.
 pub fn list(root: &Path, filter: impl Fn(&Path) -> bool) -> io::Result<Vec<PathBuf>> {
     let mut found = vec![];
     let mut pending = vec![root.to_owned()];

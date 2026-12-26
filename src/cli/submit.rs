@@ -155,10 +155,10 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<()> {
         eprintln!("warning: no clipboard command found, so copy the code yourself");
     }
     println!("{url}");
-    let opener = match env::var("BROWSER") {
-        Ok(browser) => Some(vec![browser]).filter(|argv| !argv[0].is_empty()),
-        Err(_) => find_command(OPENERS),
-    };
+    let opener = env::var("BROWSER").map_or_else(
+        |_| find_command(OPENERS),
+        |browser| (!browser.is_empty()).then(|| vec![browser]),
+    );
     if let Some([program, args @ ..]) = opener.as_deref() {
         let status = Command::new(program)
             .args(args)

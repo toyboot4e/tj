@@ -43,6 +43,10 @@ impl Client {
     }
 
     /// Fetches a page, following redirects.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the server cannot be reached, redirects too often or returns an error status.
     pub fn get(&self, url: &str) -> Result<Vec<u8>> {
         let mut url = Url::parse(url)?;
         for _ in 0..=MAX_REDIRECTS {
@@ -56,15 +60,30 @@ impl Client {
         bail!("too many redirects: {url}")
     }
 
+    /// Does the same as [`Client::get`] for text.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Client::get`], or if the page is not UTF-8.
     pub fn get_text(&self, url: &str) -> Result<String> {
         String::from_utf8(self.get(url)?).with_context(|| format!("{url} is not UTF-8"))
     }
 
+    /// Does the same as [`Client::get`] for JSON.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Client::get`], or if the response doesn't have the expected form.
     pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
         serde_json::from_slice(&self.get(url)?)
             .with_context(|| format!("unexpected response from {url}"))
     }
 
+    /// Sends a GET request without following redirects.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the server cannot be reached. An error status is not a failure.
     pub fn get_once(&self, url: &Url) -> Result<Response> {
         let mut request = self.agent.get(url.as_str());
         if let Some((name, value)) = credentials(&self.session, url) {
@@ -73,6 +92,11 @@ impl Client {
         into_response(request.call(), url)
     }
 
+    /// Sends a POST request without following redirects.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the server cannot be reached. An error status is not a failure.
     pub fn post(&self, url: &Url, content_type: &str, body: &[u8]) -> Result<Response> {
         let mut request = self.agent.post(url.as_str()).content_type(content_type);
         if let Some((name, value)) = credentials(&self.session, url) {
@@ -122,6 +146,10 @@ fn credentials(session: &Session, url: &Url) -> Option<(&'static str, String)> {
 }
 
 /// Checks that a credential can be sent as a header.
+///
+/// # Errors
+///
+/// Fails if the value is empty or has characters that don't belong in a cookie or a token.
 pub fn validate_credential(value: &str) -> Result<()> {
     ensure!(
         !value.is_empty() && value.bytes().all(|b| b.is_ascii_graphic() && b != b';'),

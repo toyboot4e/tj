@@ -60,6 +60,10 @@ impl From<atcoder::Task> for Task {
 
 impl Project {
     /// Finds the project that contains the directory.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no parent directory has a project, or if its file is malformed.
     pub fn find(dir: &Path) -> Result<(PathBuf, Self)> {
         let root = dir
             .ancestors()
@@ -71,6 +75,11 @@ impl Project {
         Ok((root.to_owned(), project))
     }
 
+    /// Writes `contest.acc.json` to the directory.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be written.
     pub fn save(&self, root: &Path) -> Result<()> {
         let json = serde_json::to_string_pretty(self)?;
         fs::write(root.join(PROJECT_FILE), json + "\n")
@@ -110,6 +119,10 @@ impl Project {
 /// assert_eq!(format_name("{CONTESTID}/{TailNumberOfContestID}", &contest, None)?, "ABC300/300");
 /// # anyhow::Ok(())
 /// ```
+///
+/// # Errors
+///
+/// Fails if the format has unknown placeholders, or ones for a task without a task.
 pub fn format_name(
     format: &str,
     contest: &Contest,
@@ -210,6 +223,11 @@ enum FileSpec {
 }
 
 impl Template {
+    /// Loads a template by its name.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such template or its `template.json` is malformed.
     pub fn load(templates: &Path, name: &str) -> Result<Self> {
         let dir = templates.join(name);
         let path = dir.join(TEMPLATE_FILE);
@@ -221,6 +239,10 @@ impl Template {
     }
 
     /// Lists the names of the templates.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the directory cannot be read. Without the directory, there are no templates.
     pub fn list(templates: &Path) -> Result<Vec<String>> {
         let entries = match fs::read_dir(templates) {
             Ok(entries) => entries,
@@ -248,6 +270,11 @@ impl Template {
         self.spec.task.submit.as_deref()
     }
 
+    /// Copies files for a contest and runs the command of the template.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be copied or the command fails.
     pub fn install_contest(&self, contest: &Contest, root: &Path) -> Result<()> {
         let Some(spec) = &self.spec.contest else {
             return Ok(());
@@ -266,6 +293,10 @@ impl Template {
     }
 
     /// Copies files for a task. Programs never overwrite existing files, but static files do.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be copied or the command of the template fails.
     pub fn install_task(
         &self,
         contest: &Contest,
@@ -343,6 +374,10 @@ fn copy_all(source: &Path, target: &Path, overwrite: bool) -> io::Result<()> {
 }
 
 /// Finds the project and the task for the current directory.
+///
+/// # Errors
+///
+/// Fails if the current directory is not in the directory of a task.
 pub fn current_task() -> Result<(PathBuf, Project, Task)> {
     let dir = env::current_dir()?;
     let (root, project) = Project::find(&dir)?;
