@@ -80,7 +80,7 @@ struct Verifier<'a> {
     client: &'a Client,
     basedir: &'a Path,
     options: Options,
-    cache: Mutex<Cache>,
+    downloading: Mutex<()>,
     slots: Slots,
     records: Records,
 }
@@ -145,7 +145,7 @@ pub fn run(
         client,
         basedir: &basedir,
         options,
-        cache: Mutex::default(),
+        downloading: Mutex::default(),
         slots: Slots::new(options.jobs),
         records: Records::new(judge::records_dir()),
     };
@@ -261,14 +261,14 @@ impl Verifier<'_> {
         if let Some(dir) = Cache::find(url) {
             return Ok(dir);
         }
-        self.cache
+        let _guard = self
+            .downloading
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .problem(self.client, url)
-            .map_err(|e| Error::Problem {
-                url: url.to_owned(),
-                source: e.into(),
-            })
+            .unwrap_or_else(PoisonError::into_inner);
+        Cache::problem(self.client, url).map_err(|e| Error::Problem {
+            url: url.to_owned(),
+            source: e.into(),
+        })
     }
 
     fn verify_target(&self, target: &Target<'_>, path: &Path, log: Log<'_>) -> Result<(), Error> {

@@ -10,11 +10,11 @@ use thiserror::Error;
 use super::InvalidSelector;
 use crate::{
     case::{self, Case, pair_samples},
+    etiquette::ATCODER_POLL_INTERVAL,
     http::{self, Client, parse_url},
 };
 
 const ORIGIN: &str = "https://atcoder.jp";
-const POLL_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -222,7 +222,7 @@ pub fn wait_for_verdict(
         if start.elapsed() >= timeout {
             return Err(Error::TimedOut);
         }
-        thread::sleep(POLL_INTERVAL);
+        thread::sleep(ATCODER_POLL_INTERVAL);
     }
 }
 

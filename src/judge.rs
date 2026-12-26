@@ -1,8 +1,6 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    thread,
-    time::Duration,
 };
 
 use sha2::{Digest, Sha256};
@@ -23,8 +21,6 @@ pub mod atcoder;
 pub mod codeforces;
 pub mod library_checker;
 pub mod yukicoder;
-
-const DOWNLOAD_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -243,11 +239,9 @@ fn write_cases(dir: &Path, format: &Format, cases: &[Case]) -> Result<(), Error>
     Ok(())
 }
 
-/// Keeps test cases for verification in the current directory.
-#[derive(Debug, Default)]
-pub struct Cache {
-    has_downloaded: bool,
-}
+/// Test cases for verification, in the current directory.
+#[derive(Debug)]
+pub struct Cache;
 
 impl Cache {
     /// Returns the directory of a problem if it is already downloaded.
@@ -263,7 +257,7 @@ impl Cache {
     /// # Errors
     ///
     /// Fails if the URL is not supported or the download fails.
-    pub fn problem(&mut self, client: &Client, url: &str) -> Result<PathBuf, Error> {
+    pub fn problem(client: &Client, url: &str) -> Result<PathBuf, Error> {
         let problem = Problem::from_url(url)?;
         let kind = if matches!(problem, Problem::AtCoder(_)) {
             Kind::Sample
@@ -272,10 +266,6 @@ impl Cache {
         };
         let dir = cache_dir(Path::new(VERIFY_CACHE), url);
         if !is_cached(&dir, &problem) {
-            if self.has_downloaded {
-                thread::sleep(DOWNLOAD_INTERVAL);
-            }
-            self.has_downloaded = true;
             eprintln!("download: {url}");
             let format = Format::new(DEFAULT_FORMAT)?;
             fill(&dir, |dir| {

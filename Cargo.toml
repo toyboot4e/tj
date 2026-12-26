@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Command line tools for competitive programming"
 license = "CC0-1.0"
+repository = "https://github.com/toyboot4e/tj"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

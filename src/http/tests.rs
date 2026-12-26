@@ -2,6 +2,7 @@ use std::{
     io::{BufRead as _, BufReader, Write as _},
     net::TcpListener,
     thread,
+    time::{Duration, Instant},
 };
 
 use super::*;
@@ -65,7 +66,7 @@ const NOT_FOUND: &str = "404 Not Found\r\nContent-Length: 0\r\nConnection: close
 
 #[test]
 fn follows_redirects() {
-    let client = Client::new(Session::default());
+    let client = Client::with_limiter(Session::default(), Limiter::new(|_| Duration::ZERO));
     assert_eq!(client.get_text(&serve(vec![REDIRECT, OK])).unwrap(), "42");
     assert_eq!(client.get_json::<u32>(&serve(vec![OK])).unwrap(), 42);
 
@@ -73,4 +74,23 @@ fn follows_redirects() {
     assert!(error.to_string().ends_with("/a/c returned 404"), "{error}");
     let error = client.get(&serve(vec![REDIRECT; 6])).unwrap_err();
     assert!(error.to_string().contains("too many redirects"), "{error}");
+}
+
+#[test]
+fn spaces_every_request() {
+    let interval = Duration::from_millis(50);
+    let limiter = Limiter::new(|_| Duration::from_millis(50));
+    let client = Client::with_limiter(Session::default(), limiter);
+    let start = Instant::now();
+    client.get(&serve(vec![REDIRECT, OK])).unwrap();
+    let url = Url::parse(&serve(vec![OK])).unwrap();
+    client.post(&url, "text/plain", b"").unwrap();
+    assert!(start.elapsed() >= interval * 2);
+}
+
+#[test]
+fn user_agent_has_version_and_repository() {
+    let version = env!("CARGO_PKG_VERSION");
+    let expected = format!("tj/{version} (+https://github.com/toyboot4e/tj)");
+    assert_eq!(USER_AGENT, expected);
 }

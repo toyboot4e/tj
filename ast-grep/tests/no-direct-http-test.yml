@@ -1,0 +1,7 @@
+id: no-direct-http
+valid:
+  - client.get(url)
+invalid:
+  - ureq::get(url).call()
+  - use ureq::Agent;
+  - use ureq;

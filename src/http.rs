@@ -4,12 +4,14 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 use url::Url;
 
-use crate::session::Session;
+use self::limiter::Limiter;
+use crate::{etiquette::USER_AGENT, session::Session};
+
+mod limiter;
 
 const BODY_LIMIT: u64 = 1 << 30;
 const MAX_REDIRECTS: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(120);
-const USER_AGENT: &str = concat!("tj/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -35,10 +37,11 @@ pub enum Error {
     InvalidCredential,
 }
 
-/// An HTTP client that attaches the credentials for each judge.
+/// An HTTP client that attaches the credentials for each judge and follows [`crate::etiquette`].
 pub struct Client {
     agent: ureq::Agent,
     session: Session,
+    limiter: Limiter,
 }
 
 pub struct Response {
@@ -50,6 +53,10 @@ pub struct Response {
 impl Client {
     #[must_use]
     pub fn new(session: Session) -> Self {
+        Self::with_limiter(session, Limiter::new(limiter::interval))
+    }
+
+    fn with_limiter(session: Session, limiter: Limiter) -> Self {
         // Redirects are followed by hand, so that credentials never go to another host.
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
@@ -58,7 +65,11 @@ impl Client {
             .user_agent(USER_AGENT)
             .build()
             .into();
-        Self { agent, session }
+        Self {
+            agent,
+            session,
+            limiter,
+        }
     }
 
     #[must_use]
@@ -123,6 +134,7 @@ impl Client {
         if let Some((name, value)) = credentials(&self.session, url) {
             request = request.header(name, value);
         }
+        self.wait(url);
         into_response(request.call(), url)
     }
 
@@ -136,7 +148,12 @@ impl Client {
         if let Some((name, value)) = credentials(&self.session, url) {
             request = request.header(name, value);
         }
+        self.wait(url);
         into_response(request.send(body), url)
+    }
+
+    fn wait(&self, url: &Url) {
+        self.limiter.wait(url.host_str().unwrap_or_default());
     }
 }
 

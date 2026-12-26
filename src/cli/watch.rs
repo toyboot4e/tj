@@ -1,9 +1,8 @@
-use std::time::Duration;
-
 use clap::Args;
 
 use super::{Error, contest::Settings, current_dir};
 use crate::{
+    etiquette::POLL_TIMEOUT,
     http::Client,
     judge::{
         self, ContestId, atcoder,
@@ -11,8 +10,6 @@ use crate::{
     },
     project::{self, Project},
 };
-
-const TIMEOUT: Duration = Duration::from_mins(30);
 
 #[derive(Debug, Args)]
 pub(super) struct Watch {
@@ -37,8 +34,8 @@ impl Watch {
             (None, None) => current_contest()?,
         };
         if let Some(contest) = contest {
-            let submission =
-                atcoder::wait_for_verdict(client, &contest, TIMEOUT).map_err(judge::Error::from)?;
+            let submission = atcoder::wait_for_verdict(client, &contest, POLL_TIMEOUT)
+                .map_err(judge::Error::from)?;
             println!("{submission}");
             return Ok(submission.is_accepted());
         }
@@ -69,7 +66,7 @@ pub(super) fn watch(
     handle: &str,
     newer_than: Option<(&Problem, u64)>,
 ) -> Result<bool, Error> {
-    let submission = codeforces::wait_for_verdict(client, handle, newer_than, TIMEOUT)
+    let submission = codeforces::wait_for_verdict(client, handle, newer_than, POLL_TIMEOUT)
         .map_err(judge::Error::from)?;
     println!("{submission}");
     Ok(submission.is_accepted())

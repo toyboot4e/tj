@@ -1,0 +1,10 @@
+id: no-direct-http
+language: rust
+severity: error
+message: Only `src/http.rs` sends requests, as its client follows `src/etiquette.rs`.
+note: Use `crate::http::Client`.
+ignores:
+  - src/http.rs
+rule:
+  kind: identifier
+  regex: '^ureq$'

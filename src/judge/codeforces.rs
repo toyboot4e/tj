@@ -8,11 +8,12 @@ use thiserror::Error;
 use url::Url;
 
 use super::atcoder::{Contest, Task};
-use crate::http::{self, Client};
+use crate::{
+    etiquette::CODEFORCES_POLL_INTERVAL,
+    http::{self, Client},
+};
 
 const ORIGIN: &str = "https://codeforces.com";
-/// The time between requests. The API allows one per two seconds.
-const POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// The number of latest submissions to look at.
 const RECENT: usize = 20;
 
@@ -266,7 +267,7 @@ pub fn wait_for_verdict(
         if start.elapsed() >= timeout {
             return Err(Error::TimedOut);
         }
-        thread::sleep(POLL_INTERVAL);
+        thread::sleep(CODEFORCES_POLL_INTERVAL);
     }
 }
 
