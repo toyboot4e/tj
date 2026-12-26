@@ -211,17 +211,17 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
 ## Files
 
-`~` is the home directory. `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `$XDG_CACHE_HOME` replace `~/.config`, `~/.local/share` and `~/.cache` if they are absolute paths. Other paths are relative to the directory where `tj` runs, unless the table says otherwise.
+`$XDG_CONFIG_HOME` defaults to `~/.config`, `$XDG_DATA_HOME` to `~/.local/share` and `$XDG_CACHE_HOME` to `~/.cache`, where `~` is the home directory. The defaults also replace relative paths. Other paths are relative to the directory where `tj` runs, unless the table says otherwise.
 
 <!-- `> awk -F '"' 'BEGIN { print "| Path | Content |\n|---|---|" } /^\/\/\/ / { doc = substr($0, 5) } /^pub const / { printf "| \140%s\140 | %s |\n", $2, doc }' src/paths.rs` -->
 
 <!-- BEGIN mdsh -->
 | Path | Content |
 |---|---|
-| `~/.config/tj/config.toml` | Settings for contests and submission |
-| `~/.config/tj/templates` | Templates, each in a directory with its name |
-| `~/.local/share/tj/session.json` | Saved credentials |
-| `~/.cache/tj/library-checker-problems` | Clone of the Library Checker problems, to generate test cases |
+| `$XDG_CONFIG_HOME/tj/config.toml` | Settings for contests and submission |
+| `$XDG_CONFIG_HOME/tj/templates` | Templates, each in a directory with its name |
+| `$XDG_DATA_HOME/tj/session.json` | Saved credentials |
+| `$XDG_CACHE_HOME/tj/library-checker-problems` | Clone of the Library Checker problems, to generate test cases |
 | `.verify-helper/config.toml` | Settings of `tj verify` |
 | `.verify-helper/.gitignore` | Created by `tj verify` to ignore its cache |
 | `.verify-helper/cache` | Test cases and temporary builds of `tj verify` |

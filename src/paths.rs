@@ -7,13 +7,13 @@ use std::{env, path::PathBuf};
 use thiserror::Error;
 
 /// Settings for contests and submission
-pub const SETTINGS: &str = "~/.config/tj/config.toml";
+pub const SETTINGS: &str = "$XDG_CONFIG_HOME/tj/config.toml";
 /// Templates, each in a directory with its name
-pub const TEMPLATES: &str = "~/.config/tj/templates";
+pub const TEMPLATES: &str = "$XDG_CONFIG_HOME/tj/templates";
 /// Saved credentials
-pub const SESSION: &str = "~/.local/share/tj/session.json";
+pub const SESSION: &str = "$XDG_DATA_HOME/tj/session.json";
 /// Clone of the Library Checker problems, to generate test cases
-pub const LIBRARY_CHECKER: &str = "~/.cache/tj/library-checker-problems";
+pub const LIBRARY_CHECKER: &str = "$XDG_CACHE_HOME/tj/library-checker-problems";
 /// Settings of `tj verify`
 pub const VERIFY_CONFIG: &str = ".verify-helper/config.toml";
 /// Created by `tj verify` to ignore its cache
@@ -31,15 +31,16 @@ pub const TEST_DIR: &str = "test";
 /// Test cases in the task directories of a contest by default
 pub const CONTEST_TEST_DIR: &str = "tests";
 
-const CONFIG_DIR: &str = "~/.config/tj";
+const CONFIG_DIR: &str = "$XDG_CONFIG_HOME/tj";
 
-const XDG_BASES: [(&str, &str); 3] = [
-    ("~/.config/", "XDG_CONFIG_HOME"),
-    ("~/.local/share/", "XDG_DATA_HOME"),
-    ("~/.cache/", "XDG_CACHE_HOME"),
+/// Base directories and their defaults in the home directory.
+const XDG_DEFAULTS: [(&str, &str); 3] = [
+    ("$XDG_CONFIG_HOME/", ".config"),
+    ("$XDG_DATA_HOME/", ".local/share"),
+    ("$XDG_CACHE_HOME/", ".cache"),
 ];
 
-/// The home directory is not known, so `~` has no meaning.
+/// The home directory is not known, so the base directories have no default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("the home directory is unknown")]
 pub struct UnknownHome;
@@ -53,24 +54,26 @@ pub fn config_dir() -> Result<PathBuf, UnknownHome> {
     resolve(CONFIG_DIR)
 }
 
-/// Expands `~` in one of the constants, or replaces its base directory with the XDG variable for it.
+/// Expands the XDG variable at the start of one of the constants.
 ///
-/// Variables with relative paths are ignored.
+/// Variables that are unset or have relative paths get their default values.
 ///
 /// # Errors
 ///
-/// Fails if the home directory is unknown.
+/// Fails if the default is needed but the home directory is unknown.
 pub fn resolve(path: &str) -> Result<PathBuf, UnknownHome> {
-    for (base, variable) in XDG_BASES {
-        if let Some(rest) = path.strip_prefix(base)
-            && let Some(dir) = env::var_os(variable).map(PathBuf::from)
-            && dir.is_absolute()
-        {
-            return Ok(dir.join(rest));
+    for (prefix, default) in XDG_DEFAULTS {
+        if let Some(rest) = path.strip_prefix(prefix) {
+            let variable = prefix.trim_matches(['$', '/']);
+            let base = env::var_os(variable)
+                .map(PathBuf::from)
+                .filter(|dir| dir.is_absolute());
+            let base = match base {
+                Some(base) => base,
+                None => env::home_dir().ok_or(UnknownHome)?.join(default),
+            };
+            return Ok(base.join(rest));
         }
     }
-    match path.strip_prefix("~/") {
-        Some(rest) => Ok(env::home_dir().ok_or(UnknownHome)?.join(rest)),
-        None => Ok(path.into()),
-    }
+    Ok(path.into())
 }
