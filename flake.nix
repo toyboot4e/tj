@@ -22,14 +22,17 @@
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
+            actionlint
             cargo
             cargo-mutants
             clippy
+            gh-actions-lock
             hk
             nixfmt
             rust-analyzer
             rustc
             rustfmt
+            zizmor
           ];
         };
       });
