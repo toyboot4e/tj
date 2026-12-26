@@ -2,8 +2,30 @@
 
 use std::path::Path;
 
-use super::{Builder, Error, TemplateError, Toolchain, display};
-use crate::{attributes::Attributes, process};
+use thiserror::Error;
+
+use super::{Builder, Toolchain, display};
+use crate::{attributes::Attributes, language, process};
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("invalid command template `{template}`")]
+    Template {
+        template: String,
+        source: TemplateError,
+    },
+}
+
+/// What is wrong with a command template.
+#[derive(Debug, Error)]
+pub enum TemplateError {
+    #[error(transparent)]
+    Split(#[from] process::Error),
+    #[error("unmatched brace: write `{{{{` or `}}}}` for a literal one")]
+    UnmatchedBrace,
+    #[error("unknown `{{{0}}}`")]
+    UnknownPlaceholder(String),
+}
 
 #[derive(Clone, Default)]
 pub(super) struct Commands {
@@ -16,7 +38,7 @@ impl Toolchain for Commands {
         format!("{:?} {}", self.compile, self.execute)
     }
 
-    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, Error> {
+    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, language::Error> {
         Ok(vec![Box::new(self.clone())])
     }
 }
@@ -27,11 +49,12 @@ impl Builder for Commands {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Option<Vec<String>>, Error> {
+    ) -> Result<Option<Vec<String>>, language::Error> {
         self.compile
             .as_deref()
             .map(|template| expand(template, path, basedir, tempdir))
             .transpose()
+            .map_err(Into::into)
     }
 
     fn execute_command(
@@ -39,8 +62,8 @@ impl Builder for Commands {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Vec<String>, Error> {
-        expand(&self.execute, path, basedir, tempdir)
+    ) -> Result<Vec<String>, language::Error> {
+        Ok(expand(&self.execute, path, basedir, tempdir)?)
     }
 }
 

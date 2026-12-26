@@ -3,12 +3,23 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use thiserror::Error;
 
-use super::{Builder, Error, Toolchain, commands::Commands, display};
+use super::{Builder, Toolchain, commands::Commands, display};
 use crate::{
     attributes::{self, Attributes},
-    files, process,
+    files, language, process,
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("Cargo.toml not found")]
+    NoManifest,
+    #[error("unexpected output of `cargo metadata`")]
+    Metadata(#[from] serde_json::Error),
+    #[error("{} is not a binary or an example", .0.display())]
+    NotTarget(PathBuf),
+}
 
 pub(super) struct Cargo;
 
@@ -45,7 +56,11 @@ impl Toolchain for Cargo {
         "cargo".to_owned()
     }
 
-    fn builders(&self, path: &Path, comments: &Attributes) -> Result<Vec<Box<dyn Builder>>, Error> {
+    fn builders(
+        &self,
+        path: &Path,
+        comments: &Attributes,
+    ) -> Result<Vec<Box<dyn Builder>>, language::Error> {
         // Unit tests are often in libraries, which are not programs.
         if attributes::has_only_unit_tests(comments) {
             return Ok(vec![Box::new(Commands::default())]);
@@ -55,17 +70,27 @@ impl Toolchain for Cargo {
 }
 
 impl Builder for CargoTarget {
-    fn compile_command(&self, _: &Path, _: &Path, _: &Path) -> Result<Option<Vec<String>>, Error> {
+    fn compile_command(
+        &self,
+        _: &Path,
+        _: &Path,
+        _: &Path,
+    ) -> Result<Option<Vec<String>>, language::Error> {
         Ok(Some(self.build_command()))
     }
 
-    fn execute_command(&self, _: &Path, _: &Path, _: &Path) -> Result<Vec<String>, Error> {
+    fn execute_command(
+        &self,
+        _: &Path,
+        _: &Path,
+        _: &Path,
+    ) -> Result<Vec<String>, language::Error> {
         Ok(vec![self.executable.clone()])
     }
 }
 
 impl CargoTarget {
-    fn find(path: &Path) -> Result<Self, Error> {
+    fn find(path: &Path) -> Result<Self, language::Error> {
         // Cargo prints paths without the `\\?\` prefix of Windows.
         let path = dunce::canonicalize(path).map_err(files::Error::read(path))?;
         let manifest = path
@@ -81,7 +106,7 @@ impl CargoTarget {
             "--manifest-path".into(),
             display(&manifest),
         ])?;
-        Self::from_metadata(&metadata, &path)
+        Ok(Self::from_metadata(&metadata, &path)?)
     }
 
     fn from_metadata(metadata: &str, path: &Path) -> Result<Self, Error> {
@@ -105,7 +130,7 @@ impl CargoTarget {
                 }
             }
         }
-        Err(Error::NotCargoTarget(path.to_owned()))
+        Err(Error::NotTarget(path.to_owned()))
     }
 
     fn build_command(&self) -> Vec<String> {

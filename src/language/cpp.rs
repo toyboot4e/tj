@@ -2,12 +2,22 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{Builder, Error, Toolchain, display, executable};
+use thiserror::Error;
+
+use super::{Builder, Toolchain, display, executable};
 use crate::{
     attributes::{self, Attributes},
     config::{EnvironmentConfig, LanguageConfig},
-    process,
+    language, process,
 };
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("CXX is not specified in languages.cpp.environments")]
+    NoCxx,
+    #[error("no C++ compilers found")]
+    NoCompilers,
+}
 
 pub(super) struct Cpp {
     compilers: Vec<Compiler>,
@@ -40,7 +50,7 @@ impl Toolchain for Cpp {
             .join("; ")
     }
 
-    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, Error> {
+    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, language::Error> {
         Ok(self
             .compilers
             .iter()
@@ -59,7 +69,7 @@ impl Builder for Compiler {
         comments: &Attributes,
         path: &Path,
         basedir: &Path,
-    ) -> Result<Attributes, Error> {
+    ) -> Result<Attributes, language::Error> {
         if comments.is_empty() {
             Ok(self.macros(path, basedir)?)
         } else {
@@ -77,17 +87,26 @@ impl Builder for Compiler {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Option<Vec<String>>, Error> {
+    ) -> Result<Option<Vec<String>>, language::Error> {
         let mut argv = self.base_command(basedir);
         argv.extend(["-o".into(), executable(tempdir), display(path)]);
         Ok(Some(argv))
     }
 
-    fn execute_command(&self, _: &Path, _: &Path, tempdir: &Path) -> Result<Vec<String>, Error> {
+    fn execute_command(
+        &self,
+        _: &Path,
+        _: &Path,
+        tempdir: &Path,
+    ) -> Result<Vec<String>, language::Error> {
         Ok(vec![executable(tempdir)])
     }
 
-    fn compiler_dependencies(&self, path: &Path, basedir: &Path) -> Result<Vec<PathBuf>, Error> {
+    fn compiler_dependencies(
+        &self,
+        path: &Path,
+        basedir: &Path,
+    ) -> Result<Vec<PathBuf>, language::Error> {
         let mut argv = self.base_command(basedir);
         argv.extend(["-MM".into(), display(path)]);
         let mut files = parse_make_rule(&process::output(&argv)?)?;
@@ -188,8 +207,10 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
 }
 
 /// Lists the prerequisites of a rule that a compiler prints with `-MM`.
-fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>, Error> {
-    let (_, files) = rule.split_once(": ").ok_or(Error::NoDependencies)?;
+fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>, language::Error> {
+    let (_, files) = rule
+        .split_once(": ")
+        .ok_or(language::Error::NoDependencies)?;
     let mut found = vec![];
     let mut file = String::new();
     let mut chars = files.chars().peekable();

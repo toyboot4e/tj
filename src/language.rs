@@ -1,7 +1,4 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
@@ -42,40 +39,20 @@ pub enum Error {
     ListAttributes(String),
     #[error("languages.{0}.execute is not specified")]
     NoExecute(String),
-    #[error("CXX is not specified in languages.cpp.environments")]
-    NoCxx,
-    #[error("the class path is invalid")]
-    ClassPath(#[from] env::JoinPathsError),
-    #[error("no C++ compilers found")]
-    NoCompilers,
     #[error("the compiler printed no dependencies")]
     NoDependencies,
-    #[error("Cargo.toml not found")]
-    NoManifest,
-    #[error("unexpected output of `cargo metadata`")]
-    Metadata(#[from] serde_json::Error),
-    #[error("{} is not a binary or an example", .0.display())]
-    NotCargoTarget(PathBuf),
-    #[error("invalid command template `{template}`")]
-    Template {
-        template: String,
-        source: TemplateError,
-    },
+    #[error(transparent)]
+    Cargo(#[from] cargo::Error),
+    #[error(transparent)]
+    Commands(#[from] commands::Error),
+    #[error(transparent)]
+    Cpp(#[from] cpp::Error),
+    #[error(transparent)]
+    Java(#[from] java::Error),
     #[error(transparent)]
     File(#[from] files::Error),
     #[error(transparent)]
     Process(#[from] process::Error),
-}
-
-/// What is wrong with a command template.
-#[derive(Debug, Error)]
-pub enum TemplateError {
-    #[error(transparent)]
-    Split(#[from] process::Error),
-    #[error("unmatched brace: write `{{{{` or `}}}}` for a literal one")]
-    UnmatchedBrace,
-    #[error("unknown `{{{0}}}`")]
-    UnknownPlaceholder(String),
 }
 
 /// How to build and run the files of a language, with the settings of the user.

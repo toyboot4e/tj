@@ -5,8 +5,16 @@ use std::{
     path::{Component, Path},
 };
 
-use super::{Builder, Error, Toolchain, display};
-use crate::attributes::Attributes;
+use thiserror::Error;
+
+use super::{Builder, Toolchain, display};
+use crate::{attributes::Attributes, language};
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("the class path is invalid")]
+    ClassPath(#[from] env::JoinPathsError),
+}
 
 /// A class whose package matches its directory. No class can have the name of a `.test.java`
 /// file, so the source launcher runs those.
@@ -18,7 +26,7 @@ impl Toolchain for JavaClass {
         "javac".to_owned()
     }
 
-    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, Error> {
+    fn builders(&self, _: &Path, _: &Attributes) -> Result<Vec<Box<dyn Builder>>, language::Error> {
         Ok(vec![Box::new(*self)])
     }
 }
@@ -29,7 +37,7 @@ impl Builder for JavaClass {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Option<Vec<String>>, Error> {
+    ) -> Result<Option<Vec<String>>, language::Error> {
         Ok(Some(vec![
             "javac".into(),
             "-d".into(),
@@ -45,7 +53,7 @@ impl Builder for JavaClass {
         path: &Path,
         basedir: &Path,
         tempdir: &Path,
-    ) -> Result<Vec<String>, Error> {
+    ) -> Result<Vec<String>, language::Error> {
         Ok(vec![
             "java".into(),
             "-cp".into(),
@@ -56,7 +64,7 @@ impl Builder for JavaClass {
 }
 
 /// Puts compiled classes before what the user has in `$CLASSPATH`.
-fn class_path(classes: &Path) -> Result<String, env::JoinPathsError> {
+fn class_path(classes: &Path) -> Result<String, Error> {
     let inherited = env::var_os("CLASSPATH").unwrap_or_default();
     let inherited = env::split_paths(&inherited).filter(|path| !path.as_os_str().is_empty());
     let paths = std::iter::once(classes.to_owned()).chain(inherited);
