@@ -1,6 +1,11 @@
 {
   description = "Command line tools for competitive programming";
 
+  nixConfig = {
+    extra-substituters = [ "https://tj.cachix.org" ];
+    extra-trusted-public-keys = [ "tj.cachix.org-1:WOs8N8itsIfFxyuLB2cseHM0UqM0D2HtKDDpVgH0onY=" ];
+  };
+
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
