@@ -1,6 +1,6 @@
 {
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**/*.ts"] },
+  "files": { "includes": ["**/*.ts", "!!**/target"] },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "javascript": { "globals": ["Bun"] },
   "linter": {
