@@ -123,6 +123,26 @@ fn rejects_malformed_credentials() {
 }
 
 #[test]
+fn saves_only_working_credentials() {
+    let project = Project::new(&[("key", "secret\n")]);
+    let login = |pages: &[(&str, &str)]| {
+        let key = std::fs::File::open(project.work().join("key")).unwrap();
+        let mut command = project.offline(&["login", "yukicoder"], pages);
+        command.stdin(key).output().unwrap()
+    };
+    let session = project.path("home/.local/share/tj/session.json");
+    let output = login(&[]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("rejected"), "{}", stderr(&output));
+    assert!(!session.exists());
+
+    let output = login(&[("https://yukicoder.me/api/v1/authUser", "")]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let session = std::fs::read_to_string(session).unwrap();
+    assert!(session.contains("secret"), "{session}");
+}
+
+#[test]
 fn logs_out_of_each_service() {
     let project = Project::new(&[]);
     let path = project.path("home/.local/share/tj/session.json");

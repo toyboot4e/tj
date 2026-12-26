@@ -297,3 +297,43 @@ fn main() {{
     let stderr = project.fail(&["verify"]);
     assert!(stderr.contains("1 verified, 1 failed"), "{stderr}");
 }
+
+#[test]
+fn downloads_ahead() {
+    let next = solution(2).replace("TEST", "NEXT");
+    let library_checker = solution(2).replace(URL, "https://judge.yosupo.jp/problem/aplusb");
+    let project = project(&[
+        (
+            "slow.test.steps",
+            "# verification-helper: STANDALONE\nsleep 2\n",
+        ),
+        ("next.test.steps", &next),
+        ("generated.test.steps", &library_checker),
+    ]);
+    // Nothing may clone the repository of Library Checker.
+    project.copy_stub(&format!("bin/git{}", std::env::consts::EXE_SUFFIX));
+    let verify = |args: &[&str]| {
+        let args = [&["verify", "-j", "1", "slow.test.steps"], args].concat();
+        let data = "https://judgedat.u-aizu.ac.jp/testcases/NEXT";
+        let header = r#"{"headers": [{"serial": 1, "name": "a"}]}"#;
+        let pages = [
+            (&*format!("{data}/header"), header),
+            (&*format!("{data}/1/in"), "21\n"),
+            (&*format!("{data}/1/out"), "42\n"),
+        ];
+        let output = project.offline(&args, &pages).output().unwrap();
+        (output.status.success(), crate::project::stderr(&output))
+    };
+
+    // Generating test cases would slow down the running program.
+    let (_, stderr) = verify(&["generated.test.steps", "--timeout", "1"]);
+    assert!(stderr.contains("not run: generated.test.steps"), "{stderr}");
+    assert!(!stderr.contains("download: "), "{stderr}");
+
+    // The other time limit makes the slow file run again.
+    let args = ["next.test.steps", "--timeout", "60", "--tle", "50"];
+    let (is_success, stderr) = verify(&args);
+    assert!(is_success, "{stderr}");
+    let download = stderr.find("download: ").unwrap();
+    assert!(download < stderr.find("verify: next").unwrap(), "{stderr}");
+}

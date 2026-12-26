@@ -172,6 +172,40 @@ fn mouse_moves_scroll_bar() {
     assert!(is_top(&show(&format!("{hold}\x1b[<32;10;1M"))));
 }
 
+#[test]
+fn asks_before_submission() {
+    let project = Project::new(&[]);
+    prepare(&project, "submit");
+    page(
+        &project,
+        "https://yukicoder.me/api/v1/languages",
+        r#"[{"Id": "cpp", "Name": "C++", "Ver": "1"}]"#,
+    );
+    page(
+        &project,
+        "https://yukicoder.me/api/v1/problems/no/1",
+        r#"{"ProblemId": 5}"#,
+    );
+    page(
+        &project,
+        "https://yukicoder.me/api/v1/problems/5/submit",
+        "accepted by the server",
+    );
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home");
+    let command = "YUKICODER_TOKEN=x tj submit main.cpp -u https://yukicoder.me/problems/no/1; \
+                   echo status $?";
+    for (key, is_submitted) in [("y", true), ("n", false)] {
+        let output = run_in_terminal(&project, &root, &dir, 80, command, key, |output| {
+            output.contains("Submit?")
+        });
+        assert!(output.contains("Submit?"), "{output}");
+        let has_response = output.contains("accepted by the server");
+        assert_eq!(has_response, is_submitted, "{output}");
+        assert_eq!(output.contains("status 0"), is_submitted, "{output}");
+    }
+}
+
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
     let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
@@ -422,11 +456,13 @@ fn samples(project: &Project, dir: &str, prefix: &str) {
     }
 }
 
+fn page(project: &Project, url: &str, content: &str) {
+    let name = url.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+    write(project, &format!("pages/{name}"), content);
+}
+
 fn pages(project: &Project) {
-    let page = |url: &str, content: &str| {
-        let name = url.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-        write(project, &format!("pages/{name}"), content);
-    };
+    let page = |url: &str, content: &str| page(project, url, content);
     page(
         CONTEST,
         "<title>AtCoder Beginner Contest 300 - AtCoder</title>",

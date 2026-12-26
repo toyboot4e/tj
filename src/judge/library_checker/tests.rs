@@ -102,6 +102,12 @@ fn restores_saved_checkers() {
     checker.save(&program).unwrap();
     assert!(checker.restore(&target).unwrap());
     assert_eq!(fs::read(&target).unwrap(), b"x");
+
+    // Other runs may be using the saved program.
+    fs::write(&program, "y").unwrap();
+    checker.save(&program).unwrap();
+    checker.restore(&target).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"x");
 }
 
 #[test]

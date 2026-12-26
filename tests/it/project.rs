@@ -71,6 +71,20 @@ impl Project {
         command
     }
 
+    /// Does the same as [`Self::command_in`], but takes the given pages instead of the network.
+    pub(super) fn offline(&self, args: &[&str], pages: &[(&str, &str)]) -> Command {
+        for (url, content) in pages {
+            let name = url.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+            self.write(&format!("../pages/{name}"), content);
+        }
+        let mut command = self.program_in(&self.work(), example("offline").as_ref());
+        command
+            .args(args)
+            .env("TJ_PAGES", self.path("pages"))
+            .env("TJ_NOW", "0");
+        command
+    }
+
     /// Lists the directories of programs that commands can use.
     fn programs(&self) -> Vec<PathBuf> {
         let mut dirs = vec![self.path("bin"), stub().parent().unwrap().into()];

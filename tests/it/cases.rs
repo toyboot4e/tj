@@ -182,6 +182,16 @@ fn atcoder_has_no_system_cases() {
 }
 
 #[test]
+fn library_checker_needs_its_repository() {
+    let project = Project::new(&[]);
+    // The stub fails, as it doesn't know the arguments of Git.
+    project.copy_stub(&format!("bin/git{EXE_SUFFIX}"));
+    let url = "https://judge.yosupo.jp/problem/aplusb";
+    let stderr = project.fail(&["download", url]);
+    assert!(stderr.contains("git clone"), "{stderr}");
+}
+
+#[test]
 fn runs_what_compilers_create_by_default() {
     let project = project();
     project.copy_stub(if cfg!(windows) {
