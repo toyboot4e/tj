@@ -310,7 +310,8 @@ impl Cache {
         }
         let warn = |error: &Error| {
             eprintln!(
-                "warning: test cases of Library Checker may be outdated: {}",
+                "{} test cases of Library Checker may be outdated: {}",
+                style::warning(),
                 style::code_stderr(&Chain(error).to_string())
             );
         };

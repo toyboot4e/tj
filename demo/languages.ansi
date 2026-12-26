@@ -10,5 +10,4 @@ $ tj languages haskell
     [1;36m[languages.haskell][0m
     [1;36m[languages.hs][0m
   Verified again after changes in:
-    every file of the language under the directory where [1;36mtj[0m runs, as it can't tell what a file imports
-    Changes elsewhere, such as in [1;36m../src[0m, go unnoticed. Run [1;36mtj[0m in a directory above all of the files, or set [1;36mlist_dependencies[0m
+    every file of the language under the current directory, or those from [1;36mlist_dependencies[0m

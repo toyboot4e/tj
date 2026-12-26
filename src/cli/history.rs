@@ -16,6 +16,8 @@ use crate::{
     paths, style,
 };
 
+/// The longest bar for the total of a week.
+const MAX_BAR: usize = 40;
 const DAY: i64 = 24 * 60 * 60;
 /// The offset of Japan, where the days of AtCoder start.
 const JST: i64 = 9 * 60 * 60;
@@ -94,8 +96,8 @@ fn url(submission: &PastSubmission) -> Option<String> {
         .then(|| format!("{}/tasks/{problem_id}", atcoder::contest_url(contest_id)))
 }
 
-/// Draws a table with the total of each week, which starts on Sunday. The problems can be links.
-fn table(solved: &Solved, has_links: bool) -> String {
+/// Draws a table with the total of each week, which starts on Sunday. With colors, the problems are links.
+fn table(solved: &Solved, has_colors: bool) -> String {
     let mut weeks = BTreeMap::<i64, Vec<[String; 3]>>::new();
     let mut totals = BTreeMap::<i64, usize>::new();
     for (&day, problems) in solved {
@@ -103,7 +105,7 @@ fn table(solved: &Solved, has_links: bool) -> String {
         let names: Vec<_> = problems
             .iter()
             .map(|(label, url)| match url {
-                Some(url) if has_links => style::link(url, label),
+                Some(url) if has_colors => style::link(url, label),
                 _ => label.clone(),
             })
             .collect();
@@ -114,14 +116,22 @@ fn table(solved: &Solved, has_links: bool) -> String {
         ]);
         *totals.entry(week).or_default() += problems.len();
     }
-    let mut sections = vec![vec![["Date", "AC", "Problems"].map(str::to_owned)]];
-    for (rows, total) in weeks.into_values().zip(totals.into_values()) {
+    let paint = |code, text: &str| {
+        if has_colors {
+            style::paint(code, text)
+        } else {
+            text.to_owned()
+        }
+    };
+    let header = ["Date", "AC", "Problems"].map(|title| paint("1", title));
+    let mut sections = vec![vec![header]];
+    for (mut rows, total) in weeks.into_values().zip(totals.into_values()) {
+        rows.push([
+            paint("1", "week total"),
+            paint("1", &total.to_string()),
+            paint("32", &"▇".repeat(total.min(MAX_BAR))),
+        ]);
         sections.push(rows);
-        sections.push(vec![[
-            "week total".to_owned(),
-            total.to_string(),
-            String::new(),
-        ]]);
     }
 
     let width = |column: usize| {
@@ -134,24 +144,27 @@ fn table(solved: &Solved, has_links: bool) -> String {
     let widths = [width(0), width(1), width(2)];
     let border = |left, middle, right| {
         let lines = widths.map(|width| "─".repeat(width + 2));
-        format!("{left}{}{right}\n", lines.join(middle))
+        paint("2", &format!("{left}{}{right}", lines.join(middle))) + "\n"
     };
+    let line = paint("2", "│");
     let sections: Vec<String> = sections
         .iter()
         .map(|rows| {
             let lines = rows.iter().map(|[date, count, problems]| {
                 let [a, b, c] = widths;
+                let date = pad_str(date, a, Alignment::Left, None);
+                let count = pad_str(count, b, Alignment::Right, None);
                 let problems = pad_str(problems, c, Alignment::Left, None);
-                format!("│ {date:a$} │ {count:>b$} │ {problems} │\n")
+                format!("{line} {date} {line} {count} {line} {problems} {line}\n")
             });
             lines.collect()
         })
         .collect();
     format!(
         "{}{}{}",
-        border("┌", "┬", "┐"),
+        border("╭", "┬", "╮"),
         sections.join(&border("├", "┼", "┤")),
-        border("└", "┴", "┘")
+        border("╰", "┴", "╯")
     )
 }
 

@@ -23,6 +23,37 @@ pub fn bold(text: &str) -> String {
     paint("1", text)
 }
 
+#[must_use]
+pub fn dim(text: &str) -> String {
+    paint("2", text)
+}
+
+/// The start of a warning, for stderr.
+#[must_use]
+pub fn warning() -> String {
+    paint("1;33", "warning:")
+}
+
+/// The start of an error, for stderr.
+#[must_use]
+pub fn error() -> String {
+    paint("1;31", "error:")
+}
+
+/// Emoji that tell how something is, each with two columns.
+pub const GOOD: &str = "✅";
+pub const BAD: &str = "❌";
+pub const NOTE: &str = "💡";
+
+/// Shows keys with what they do, such as `[("q", "quit")]`.
+#[must_use]
+pub fn keys(keys: &[(&str, &str)]) -> String {
+    let keys = keys
+        .iter()
+        .map(|(key, action)| format!("{} {}", bold(key), dim(action)));
+    keys.collect::<Vec<_>>().join("  ")
+}
+
 /// Highlights what is in backticks and drops them, or keeps the text as it is without colors.
 ///
 /// ```

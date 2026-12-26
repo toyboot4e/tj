@@ -122,11 +122,11 @@ fn browses_recordings() {
     let dir = root.join("home");
     let run = |command: &str| {
         run_in_terminal(&project, &root, &dir, 120, command, "jjq", |output| {
-            output.contains("j/k: command")
+            console::strip_ansi_codes(output).contains("j/k command")
         })
     };
     let output = console::strip_ansi_codes(&run("tj demo")).into_owned();
-    assert!(output.contains("> new "), "{output}");
+    assert!(output.contains("❯ new "), "{output}");
     assert!(
         output.contains("│ Create a directory for a contest"),
         "{output}"
@@ -134,7 +134,7 @@ fn browses_recordings() {
     for command in ["tj demo history", "tj demo < /dev/null"] {
         let output = run(command);
         assert!(output.contains("tj history"), "{output}");
-        assert!(!output.contains("j/k: command"), "{output}");
+        assert!(!output.contains("j/k command"), "{output}");
     }
 }
 
@@ -195,15 +195,16 @@ fn mouse_moves_scroll_bar() {
             output.contains("━━")
         })
     };
-    let is_top = |output: &str| output.contains("input:");
+    let is_top = |output: &str| console::strip_ansi_codes(output).contains("── input");
+    let is_end = |output: &str| console::strip_ansi_codes(output).contains("│ wrong");
     assert!(is_top(&show("")));
     let click = "\x1b[<0;80;15M\x1b[<0;80;15m";
-    assert!(show(click).contains("│ wrong"));
+    assert!(is_end(&show(click)));
     // Nothing moves after the release.
-    assert!(show(&format!("{click}\x1b[<32;80;1M")).contains("│ wrong"));
+    assert!(is_end(&show(&format!("{click}\x1b[<32;80;1M"))));
     let hold = "\x1b[<0;80;3M\x1b[<32;80;9M";
     let output = show(hold);
-    assert!(!is_top(&output) && !output.contains("│ wrong"), "{output}");
+    assert!(!is_top(&output) && !is_end(&output), "{output}");
     assert!(is_top(&show(&format!("{hold}\x1b[<32;10;1M"))));
 }
 
@@ -228,7 +229,7 @@ fn browses_until_quit() {
         output.contains("━━")
     });
     let output = console::strip_ansi_codes(&output);
-    assert!(output.contains("> WA  b"), "{output}");
+    assert!(output.contains("❯ WA  b"), "{output}");
     assert!(output.contains("(the rest is not shown)"), "{output}");
 }
 
@@ -289,14 +290,14 @@ fn follows_standings_until_quit() {
     let output = run("tj standings -c abc300", "jq");
     let last = last_screen(&output).unwrap();
     let last = console::strip_ansi_codes(&last);
-    assert!(last.contains("9-20 of 20"), "{last}");
+    assert!(last.contains("10-20 of 20"), "{last}");
     for command in [
         "tj standings -c abc300 --once",
         "tj standings -c abc300 < /dev/null",
     ] {
         let output = run(command, "q");
         assert!(output.contains("victor"), "{output}");
-        assert!(!output.contains("j/k: "), "{output}");
+        assert!(!output.contains("^D/^U"), "{output}");
     }
 
     // Neither final standings are followed, nor do users without a rating break the colors.
@@ -380,7 +381,7 @@ fn hides_secrets() {
 
 /// Hides what differs in each run: measurements, temporary names and the clock.
 fn mask(text: &str) -> String {
-    let varying = Regex::new(r"\d+\.\d{3} s, \d+ MB|/build-\w+|\d+s ago, next in \d+s").unwrap();
+    let varying = Regex::new(r"\d+\.\d{3} s · \d+ MB|/build-\w+|\d+s ago · next in \d+s").unwrap();
     varying.replace_all(text, "_").into_owned()
 }
 
@@ -422,7 +423,7 @@ fn record(name: &str, recording: &str) -> String {
         }
         let is_login = command == "tj login";
         let can_quit = |output: &str| {
-            command.starts_with("tj standings") && output.contains("j/k: ")
+            command.starts_with("tj standings") && output.contains("^D/^U")
                 || command.starts_with("tj test -i") && output.contains("━━")
                 || is_login && output.contains("REVEL_SESSION: ")
         };
@@ -643,7 +644,18 @@ fn library(project: &Project) {
         .file_name();
     let tests = format!("home/.verify-helper/cache/{}/test", cache.display());
     fs::remove_dir_all(project.path(&tests)).unwrap();
-    samples(project, &tests, "");
+    // Several lines, so that a wrong answer is shown as a diff
+    for (i, (input, output)) in [
+        ("1\n3\n", "6\n"),
+        ("3\n1\n2\n4\n", "2\n4\n8\n"),
+        ("4\n1\n5\n2000000000\n7\n", "2\n10\n4000000000\n14\n"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        write(project, &format!("{tests}/{}.in", i + 1), input);
+        write(project, &format!("{tests}/{}.out", i + 1), output);
+    }
     // Every system has this name for its compiler.
     let config = "[[languages.cpp.environments]]\nCXX = \"c++\"\nCXXFLAGS = [\"-fwrapv\"]\n";
     write(project, "home/.verify-helper/config.toml", config);
@@ -651,8 +663,8 @@ fn library(project: &Project) {
     for (name, number) in [("double", "long long"), ("double_int", "int")] {
         let code = format!(
             "// verification-helper: PROBLEM {url}\n#include <iostream>\n#include \"double.hpp\"\n\
-             int main() {{\n    long long n;\n    std::cin >> n;\n    \
-             std::cout << twice(({number})n) << '\\n';\n}}\n"
+             int main() {{\n    long long q, n;\n    std::cin >> q;\n    \
+             while (std::cin >> n) std::cout << twice(({number})n) << '\\n';\n}}\n"
         );
         write(project, &format!("home/{name}.test.cpp"), &code);
     }

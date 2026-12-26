@@ -8,11 +8,11 @@ fn scroll_bars() {
         bar.draw().into_iter().collect::<String>()
     };
     assert_eq!(bar(0, 4, 4), "    ");
-    assert_eq!(bar(0, 4, 8), "██││");
-    assert_eq!(bar(2, 4, 8), "│██│");
-    assert_eq!(bar(4, 4, 8), "││██");
-    assert_eq!(bar(0, 4, 9999), "█│││");
-    assert_eq!(bar(9995, 4, 9999), "│││█");
+    assert_eq!(bar(0, 4, 8), "┃┃││");
+    assert_eq!(bar(2, 4, 8), "│┃┃│");
+    assert_eq!(bar(4, 4, 8), "││┃┃");
+    assert_eq!(bar(0, 4, 9999), "┃│││");
+    assert_eq!(bar(9995, 4, 9999), "│││┃");
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn clicks_jump() {
     let mut bar = bar(0);
     // The thumb is centered on the click.
     assert_eq!(act(&mut bar, Action::Press, 9, 7), 20);
-    assert_eq!(bar.draw()[4..6], ['█', '█']);
+    assert_eq!(bar.draw()[4..6], ['┃', '┃']);
     // The thumb is there already.
     assert_eq!(act(&mut bar, Action::Press, 9, 6), 20);
     assert_eq!(act(&mut bar, Action::Press, 10, 11), 40);
@@ -103,7 +103,7 @@ fn mouse_moves_thumb_where_it_points() {
                 let top = act(&mut bar, Action::Press, 0, row);
                 assert!(top <= rows.saturating_sub(page));
                 let is_bar = rows >= 2 * page && page > 1;
-                assert!(!is_bar || bar.draw()[row] == '█', "{page} {rows} {row}");
+                assert!(!is_bar || bar.draw()[row] == '┃', "{page} {rows} {row}");
             }
         }
     }

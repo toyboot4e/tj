@@ -1,20 +1,17 @@
 $ # Covers the last 28 days, or as many as `--days` tells
 $ tj history
-┌──────────────────┬────┬─────────────────────────────────────────┐
-│ Date             │ AC │ Problems                                │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ 2026-06-06 (Sat) │  4 │ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_a\[4mabc299A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_b\[4mabc299B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_c\[4mabc299C[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_d\[4mabc299D[0m]8;;\         │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  4 │                                         │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ 2026-06-08 (Mon) │  1 │ ]8;;https://atcoder.jp/contests/arc160/tasks/arc160_a\[4marc160A[0m]8;;\                                 │
-│ 2026-06-13 (Sat) │  5 │ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_a\[4mabc300A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_b\[4mabc300B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_c\[4mabc300C[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_d\[4mabc300D[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_e\[4mabc300E[0m]8;;\ │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  6 │                                         │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ 2026-06-15 (Mon) │  2 │ ]8;;https://atcoder.jp/contests/abc200/tasks/abc200_e\[4mabc200E[0m]8;;\ ]8;;https://atcoder.jp/contests/abc200/tasks/abc200_f\[4mabc200F[0m]8;;\                         │
-│ 2026-06-19 (Fri) │  1 │ ]8;;https://atcoder.jp/contests/agc062/tasks/agc062_a\[4magc062A[0m]8;;\                                 │
-│ 2026-06-20 (Sat) │  3 │ ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_a\[4mabc301A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_b\[4mabc301B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_c\[4mabc301C[0m]8;;\                 │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  6 │                                         │
-└──────────────────┴────┴─────────────────────────────────────────┘
+[2m╭──────────────────┬────┬─────────────────────────────────────────╮[0m
+[2m│[0m [1mDate[0m             [2m│[0m [1mAC[0m [2m│[0m [1mProblems[0m                                [2m│[0m
+[2m├──────────────────┼────┼─────────────────────────────────────────┤[0m
+[2m│[0m 2026-06-06 (Sat) [2m│[0m  4 [2m│[0m ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_a\[4mabc299A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_b\[4mabc299B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_c\[4mabc299C[0m]8;;\ ]8;;https://atcoder.jp/contests/abc299/tasks/abc299_d\[4mabc299D[0m]8;;\         [2m│[0m
+[2m│[0m [1mweek total[0m       [2m│[0m  [1m4[0m [2m│[0m [32m▇▇▇▇[0m                                    [2m│[0m
+[2m├──────────────────┼────┼─────────────────────────────────────────┤[0m
+[2m│[0m 2026-06-08 (Mon) [2m│[0m  1 [2m│[0m ]8;;https://atcoder.jp/contests/arc160/tasks/arc160_a\[4marc160A[0m]8;;\                                 [2m│[0m
+[2m│[0m 2026-06-13 (Sat) [2m│[0m  5 [2m│[0m ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_a\[4mabc300A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_b\[4mabc300B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_c\[4mabc300C[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_d\[4mabc300D[0m]8;;\ ]8;;https://atcoder.jp/contests/abc300/tasks/abc300_e\[4mabc300E[0m]8;;\ [2m│[0m
+[2m│[0m [1mweek total[0m       [2m│[0m  [1m6[0m [2m│[0m [32m▇▇▇▇▇▇[0m                                  [2m│[0m
+[2m├──────────────────┼────┼─────────────────────────────────────────┤[0m
+[2m│[0m 2026-06-15 (Mon) [2m│[0m  2 [2m│[0m ]8;;https://atcoder.jp/contests/abc200/tasks/abc200_e\[4mabc200E[0m]8;;\ ]8;;https://atcoder.jp/contests/abc200/tasks/abc200_f\[4mabc200F[0m]8;;\                         [2m│[0m
+[2m│[0m 2026-06-19 (Fri) [2m│[0m  1 [2m│[0m ]8;;https://atcoder.jp/contests/agc062/tasks/agc062_a\[4magc062A[0m]8;;\                                 [2m│[0m
+[2m│[0m 2026-06-20 (Sat) [2m│[0m  3 [2m│[0m ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_a\[4mabc301A[0m]8;;\ ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_b\[4mabc301B[0m]8;;\ ]8;;https://atcoder.jp/contests/abc301/tasks/abc301_c\[4mabc301C[0m]8;;\                 [2m│[0m
+[2m│[0m [1mweek total[0m       [2m│[0m  [1m6[0m [2m│[0m [32m▇▇▇▇▇▇[0m                                  [2m│[0m
+[2m╰──────────────────┴────┴─────────────────────────────────────────╯[0m

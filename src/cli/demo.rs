@@ -12,7 +12,10 @@ use super::{
     columns::{Columns, Frame, List, page_size, wrap},
     screen::{Capture, Input, Screen, TICK, is_quit, read_inputs},
 };
-use crate::demo::{RECORDINGS, highlight};
+use crate::{
+    demo::{RECORDINGS, highlight},
+    style,
+};
 
 #[derive(Debug, Args)]
 pub(super) struct Demo {
@@ -109,9 +112,15 @@ impl View {
         let cli = Cli::command();
         let about = cli.find_subcommand(name).and_then(|c| c.get_about());
         let frame = Frame {
-            title: "Real output of `tj` on made-up data".to_owned(),
+            title: style::dim("Real output of `tj` on made-up data"),
             headline: about.map_or_default(ToString::to_string),
-            keys: "j/k: command  g/G: ends  space/^B: page  ^D/^U: half  q: quit",
+            keys: style::keys(&[
+                ("j/k", "command"),
+                ("g/G", "ends"),
+                ("space/^B", "page"),
+                ("^D/^U", "half"),
+                ("q", "quit"),
+            ]),
         };
         self.columns.draw(size, &list, |_| String::new(), frame)
     }

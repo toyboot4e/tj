@@ -19,6 +19,8 @@ use wait4::Wait4;
 pub use platform::{Command, ExitStatus, Stdio, raise_stack_limit, shell};
 use platform::{Group, Output};
 
+use crate::style;
+
 #[cfg_attr(unix, path = "process/unix.rs")]
 #[cfg_attr(windows, path = "process/windows.rs")]
 #[cfg_attr(target_os = "wasi", path = "process/wasi.rs")]
@@ -97,7 +99,7 @@ impl Execution {
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run(argv: &[String]) -> Result<(), Error> {
-    eprintln!("$ {}", join(argv)?);
+    eprintln!("{}", style::dim(&format!("$ {}", join(argv)?)));
     let (mut child, _group) =
         Group::spawn(command(argv)?.stdin(Stdio::null())).map_err(Error::start(argv))?;
     let status = child.wait().map_err(Error::lost(argv))?;
@@ -110,7 +112,7 @@ pub fn run(argv: &[String]) -> Result<(), Error> {
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run_attached(argv: &[String]) -> Result<(), Error> {
-    eprintln!("$ {}", join(argv)?);
+    eprintln!("{}", style::dim(&format!("$ {}", join(argv)?)));
     let status = wait_attached(command(argv)?.stdin(Stdio::null())).map_err(Error::start(argv))?;
     check(status, || Ok(argv[0].clone()))
 }
@@ -132,7 +134,7 @@ pub fn wait_attached(command: &mut Command) -> io::Result<ExitStatus> {
 ///
 /// Fails if the command cannot be started or exits with a non-zero status.
 pub fn run_logged(argv: &[String], log: &(dyn Fn(&str) + Sync)) -> Result<(), Error> {
-    log(&format!("$ {}\n", join(argv)?));
+    log(&format!("{}\n", style::dim(&format!("$ {}", join(argv)?))));
     let output = wait_with_output(argv, command(argv)?.stderr(Stdio::piped()))?;
     log(&String::from_utf8_lossy(&output.stdout));
     log(&String::from_utf8_lossy(&output.stderr));

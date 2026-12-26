@@ -20,12 +20,12 @@ Open the developer tools (F12), and copy the value of the REVEL_SESSION cookie
 from Application (Chrome) or Storage (Firefox).
 
 REVEL_SESSION: ******
-logged in
+✅ logged in
 
 $ # Checks whether the saved credentials work
 $ tj session
-atcoder: logged in
-yukicoder: not logged in
+✅ atcoder: logged in
+💡 yukicoder: not logged in
 ```
 
 ## doctor
@@ -54,10 +54,10 @@ Processes
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
-created /home/me/abc300
-created /home/me/abc300/a
-created /home/me/abc300/b
-created /home/me/abc300/c
+📁 created /home/me/abc300
+📁 created /home/me/abc300/a
+📁 created /home/me/abc300/b
+📁 created /home/me/abc300/c
 
 $ cd abc300
 
@@ -87,36 +87,36 @@ Processes
 ```console
 $ # `--choice next` adds only the first task. Without it, tj asks which tasks to add
 $ tj new abc300 --choice next
-created /home/me/abc300
-created /home/me/abc300/a
+📁 created /home/me/abc300
+📁 created /home/me/abc300/a
 
 $ cd abc300
 
 $ tj add --choice all
-created /home/me/abc300/b
-created /home/me/abc300/c
+📁 created /home/me/abc300/b
+📁 created /home/me/abc300/c
 
 $ # In a contest directory, commands know the contest
 $ tj contest
-abc300	AtCoder Beginner Contest 300	https://atcoder.jp/contests/abc300
+abc300  AtCoder Beginner Contest 300  https://atcoder.jp/contests/abc300
 
 $ tj tasks
-abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
-abc300_b	B	Same Map in the RPG World	https://atcoder.jp/contests/abc300/tasks/abc300_b
-abc300_c	C	Cross	https://atcoder.jp/contests/abc300/tasks/abc300_c
+abc300_a  A  N-choice question          https://atcoder.jp/contests/abc300/tasks/abc300_a
+abc300_b  B  Same Map in the RPG World  https://atcoder.jp/contests/abc300/tasks/abc300_b
+abc300_c  C  Cross                      https://atcoder.jp/contests/abc300/tasks/abc300_c
 
 $ cd a
 
 $ # In a task directory, they know the task too
 $ tj task
-abc300_a	A	N-choice question	https://atcoder.jp/contests/abc300/tasks/abc300_a
+abc300_a  A  N-choice question  https://atcoder.jp/contests/abc300/tasks/abc300_a
 ```
 
 ## download
 
 ```console
 $ tj download https://atcoder.jp/contests/abc300/tasks/abc300_a
-saved 3 cases to test
+📥 saved 3 cases to test
 
 $ tj download https://atcoder.jp/contests/abc300/tasks/abc300_a
 error: test already has test cases
@@ -127,47 +127,42 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1 (0.181 s, 2 MB)
-✅ AC sample-2 (0.181 s, 2 MB)
-✅ AC sample-3 (0.182 s, 2 MB)
-━━ AC 3/3 max 0.182 s, 2 MB (./a.out) ━━
+✅ AC sample-1  0.039 s · 2 MB
+✅ AC sample-2  0.040 s · 2 MB
+✅ AC sample-3  0.039 s · 2 MB
+━━ AC 3/3  max 0.040 s · 2 MB · ./a.out
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1 (0.239 s, 2 MB)
-💥 RE sample-2 (0.239 s, 2 MB)
-input:
+✅ AC sample-1  0.043 s · 2 MB
+💥 RE sample-2  0.043 s · 2 MB
+── input
 0
+── output
 
-output:
-
-
-expected:
+── expected
 0
-
-note:
+── note
 exit status: 1
-❌ WA sample-3 (0.240 s, 2 MB)
-input:
+❌ WA sample-3  0.043 s · 2 MB
+── input
 2000000000
-
-output:
+── output
 -294967296
-
-expected:
+── expected
 4000000000
-━━ RE 1/3 max 0.240 s, 2 MB (./wrong) ━━
+━━ RE 1/3  max 0.043 s · 2 MB · ./wrong
 
 $ # `-i` browses the results. `n` goes to the next failure, and `q` quits
 $ tj test -i -c ./wrong
-━━ RE 1/3 max 0.006 s, 2 MB (./wrong) ━━
-  AC  sample-1 │ 💥 RE sample-2 (0.005 s, 2 MB)
-> RE  sample-2 │ input:
+━━ RE 1/3  max 0.005 s · 2 MB · ./wrong
+  AC  sample-1 │ 💥 RE sample-2  0.005 s · 2 MB
+❯ RE  sample-2 │ ── input
   WA  sample-3 │ 0
-               │ output:
-               │ expected:
+               │ ── output
+               │ ── expected
                │ 0
-               │ note:
+               │ ── note
                │ exit status: 1
                │ 
                │ 
@@ -175,26 +170,24 @@ $ tj test -i -c ./wrong
                │ 
                │ 
                │ 
-j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit
+j/k case  n/N failure  g/G ends  space/^B page  ^D/^U half  q quit
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ WA sample-3 (0.005 s, 2 MB)
-input:
+❌ WA sample-3  0.005 s · 2 MB
+── input
 2000000000
-
-diff (- expected, + output):
+── diff  - expected  + output
 - 4000000000
 + -294967296
-━━ WA 0/1 max 0.005 s, 2 MB (./wrong) ━━
+━━ WA 0/1  max 0.005 s · 2 MB · ./wrong
 
 $ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ WA sample (0.218 s, 2 MB)
-input:
+❌ WA sample  0.040 s · 2 MB
+── input
 9
-
-diff (- expected, + output):
+── diff  - expected  + output
   1 2 3 4 5 6 7 8 9
   2 4 6 8 10 12 14 16 18
 - 3 6 9 12 15 18 21 24 27
@@ -206,30 +199,28 @@ diff (- expected, + output):
 + 7 14 21 28 35 42 49 54 63
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-━━ WA 0/1 max 0.218 s, 2 MB (./multiply) ━━
+━━ WA 0/1  max 0.040 s · 2 MB · ./multiply
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1 (0.244 s, 2 MB)
-stderr:
+✅ AC sample-1  0.025 s · 2 MB
+── stderr
 n = 3
-✅ AC sample-2 (0.244 s, 2 MB)
-stderr:
+✅ AC sample-2  0.025 s · 2 MB
+── stderr
 n = 0
-━━ AC 2/2 max 0.244 s, 2 MB (./debug) ━━
+━━ AC 2/2  max 0.025 s · 2 MB · ./debug
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1 (0.207 s, 2 MB)
-input:
+⏰ TLE sample-1  0.207 s · 2 MB
+── input
 3
+── output
 
-output:
-
-
-expected:
+── expected
 6
-━━ TLE 0/1 max 0.207 s, 2 MB (./slow) ━━
+━━ TLE 0/1  max 0.207 s · 2 MB · ./slow
 ```
 
 ## submit
@@ -239,12 +230,13 @@ $ cd abc300
 
 $ # Opens the submission page of AtCoder, where you paste the code
 $ tj submit a/main.cpp
-copied a/main.cpp to the clipboard
+📋 copied a/main.cpp to the clipboard
+🚀 submit it at:
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
 
 $ # Waits for the verdict on your latest submission
 $ tj watch
-A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
+✅ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 ```
 
 ## test-reactive
@@ -252,8 +244,8 @@ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
 ```console
 $ # Connects ./a.out and the judge, whose exit status is the verdict
 $ tj test-reactive ./judge
-solution: exit status: 0
-judge: exit status: 0
+✅ solution: exit status: 0
+✅ judge: exit status: 0
 ```
 
 ## generate-input
@@ -261,29 +253,27 @@ judge: exit status: 0
 ```console
 $ # Looks for an input where ./a.out differs from the naive solution
 $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
-saved hack-000
+📥 saved hack-000
 
 $ tj test hack-000
-❌ WA hack-000 (0.004 s, 2 MB)
-input:
+❌ WA hack-000  0.004 s · 2 MB
+── input
 21
-
-output:
+── output
 43
-
-expected:
+── expected
 42
-━━ WA 0/1 max 0.004 s, 2 MB (./a.out) ━━
+━━ WA 0/1  max 0.004 s · 2 MB · ./a.out
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
-saved random-000
-saved random-001
+📥 saved random-000
+📥 saved random-001
 
 $ # Fills in the missing outputs
 $ tj generate-output -c ./naive
-saved test/random-000.out
-saved test/random-001.out
+📥 saved test/random-000.out
+📥 saved test/random-001.out
 ```
 
 ## standings
@@ -292,51 +282,52 @@ saved test/random-001.out
 $ # In a window with 60 columns
 $ # Narrow windows show whether each task is solved, without the times
 $ tj standings --contest abc300
-abc300: updated 0s ago, next in 60s                         
+● abc300 · updated 0s ago · next in 60s                     
  rank user               points      time perf   A   B   C  
-   11 me                    600   33:33+1  806   o  +1   o
-    1 trudy                 600      3:03 1812   o   o   o █
-    2 carol                 600      6:06 1519   o   o   o █
-    3 alice                 600    9:09+1 1363   o  +1   o █
-    4 dave                  600     12:12 1253   o   o   o █
-    5 erin                  600     15:15 1165   o   o   o █
-    6 frank                 600     18:18 1091   o   o   o █
-    7 grace                 600   21:21+1 1026   o  +1   o █
-    8 heidi                 600     24:24  967   o   o   o │
-    9 ivan                  600     27:27  911   o   o   o │
-   10 judy                  600     30:30  858   o   o   o │
-   11 me                    600   33:33+1  806   o  +1   o │
-   12 mallory               600     36:36  754   o   o   o │
-1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: fav
+❯  11 me                    600   33:33+1  806   ✓  +1   ✓
+──────────────────────────────────────────────────────────
+    1 trudy                 600      3:03 1812   ✓   ✓   ✓ ┃
+    2 carol                 600      6:06 1519   ✓   ✓   ✓ ┃
+★   3 alice                 600    9:09+1 1363   ✓  +1   ✓ ┃
+    4 dave                  600     12:12 1253   ✓   ✓   ✓ ┃
+    5 erin                  600     15:15 1165   ✓   ✓   ✓ ┃
+    6 frank                 600     18:18 1091   ✓   ✓   ✓ ┃
+    7 grace                 600   21:21+1 1026   ✓  +1   ✓ │
+    8 heidi                 600     24:24  967   ✓   ✓   ✓ │
+    9 ivan                  600     27:27  911   ✓   ✓   ✓ │
+   10 judy                  600     30:30  858   ✓   ✓   ✓ │
+❯  11 me                    600   33:33+1  806   ✓  +1   ✓ │
+1-11 of 20  j/k page  ^D/^U half  g/G ends  m me  f favorite
 
 $ # In a window with 120 columns
 $ # Wide windows show when each task was solved, and `+1` is a penalty
 $ tj standings --contest abc300
-abc300: updated 0s ago, next in 60s                                                                                     
+● abc300 · updated 0s ago · next in 60s                                                                                 
  rank user               points       time perf         A         B         C                                           
-   11 me                    600    33:33+1  806     11:11   22:22+1     33:33
-    1 trudy                 600       3:03 1812      1:01      2:02      3:03 █
-    2 carol                 600       6:06 1519      2:02      4:04      6:06 █
-    3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09 █
-    4 dave                  600      12:12 1253      4:04      8:08     12:12 █
-    5 erin                  600      15:15 1165      5:05     10:10     15:15 █
-    6 frank                 600      18:18 1091      6:06     12:12     18:18 █
-    7 grace                 600    21:21+1 1026      7:07   14:14+1     21:21 █
+❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33
+─────────────────────────────────────────────────────────────────────────────
+    1 trudy                 600       3:03 1812      1:01      2:02      3:03 ┃
+    2 carol                 600       6:06 1519      2:02      4:04      6:06 ┃
+★   3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09 ┃
+    4 dave                  600      12:12 1253      4:04      8:08     12:12 ┃
+    5 erin                  600      15:15 1165      5:05     10:10     15:15 ┃
+    6 frank                 600      18:18 1091      6:06     12:12     18:18 ┃
+    7 grace                 600    21:21+1 1026      7:07   14:14+1     21:21 │
     8 heidi                 600      24:24  967      8:08     16:16     24:24 │
     9 ivan                  600      27:27  911      9:09     18:18     27:27 │
    10 judy                  600      30:30  858     10:10     20:20     30:30 │
-   11 me                    600    33:33+1  806     11:11   22:22+1     33:33 │
-   12 mallory               600      36:36  754     12:12     24:24     36:36 │
-1-12 of 20  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                             
+❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33 │
+1-11 of 20  j/k page  ^D/^U half  g/G ends  m me  f favorites  q quit                                                   
 
 $ # Starts with only you and your favorites. `f` toggles between them and everyone
 $ tj standings --contest abc300 --favorites
-abc300: updated 0s ago, next in 60s                                                                                     
+● abc300 · updated 0s ago · next in 60s                                                                                 
  rank user               points       time perf         A         B         C                                           
-   11 me                    600    33:33+1  806     11:11   22:22+1     33:33
-    3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09  
-   11 me                    600    33:33+1  806     11:11   22:22+1     33:33  
-   14 bob                   300      28:28  644     14:14     28:28       -2?  
+❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33
+─────────────────────────────────────────────────────────────────────────────
+★   3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09  
+❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33  
+★  14 bob                   300      28:28  644     14:14     28:28       -2?  
                                                                                
                                                                                
                                                                                
@@ -345,8 +336,7 @@ abc300: updated 0s ago, next in 60s
                                                                                
                                                                                
                                                                                
-                                                                               
-1-3 of 3  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  q: quit                                               
+1-3 of 3  j/k page  ^D/^U half  g/G ends  m me  f favorites  q quit                                                     
 ```
 
 ## history
@@ -354,24 +344,21 @@ abc300: updated 0s ago, next in 60s
 ```console
 $ # Covers the last 28 days, or as many as `--days` tells
 $ tj history
-┌──────────────────┬────┬─────────────────────────────────────────┐
+╭──────────────────┬────┬─────────────────────────────────────────╮
 │ Date             │ AC │ Problems                                │
 ├──────────────────┼────┼─────────────────────────────────────────┤
 │ 2026-06-06 (Sat) │  4 │ abc299A abc299B abc299C abc299D         │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  4 │                                         │
+│ week total       │  4 │ ▇▇▇▇                                    │
 ├──────────────────┼────┼─────────────────────────────────────────┤
 │ 2026-06-08 (Mon) │  1 │ arc160A                                 │
 │ 2026-06-13 (Sat) │  5 │ abc300A abc300B abc300C abc300D abc300E │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  6 │                                         │
+│ week total       │  6 │ ▇▇▇▇▇▇                                  │
 ├──────────────────┼────┼─────────────────────────────────────────┤
 │ 2026-06-15 (Mon) │  2 │ abc200E abc200F                         │
 │ 2026-06-19 (Fri) │  1 │ agc062A                                 │
 │ 2026-06-20 (Sat) │  3 │ abc301A abc301B abc301C                 │
-├──────────────────┼────┼─────────────────────────────────────────┤
-│ week total       │  6 │                                         │
-└──────────────────┴────┴─────────────────────────────────────────┘
+│ week total       │  6 │ ▇▇▇▇▇▇                                  │
+╰──────────────────┴────┴─────────────────────────────────────────╯
 ```
 
 ## templates
@@ -399,25 +386,29 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Q54iSI/a.out double.test.cpp
-✅ AC 1 (0.024 s, 1 MB)
-✅ AC 2 (0.002 s, 1 MB)
-✅ AC 3 (0.002 s, 1 MB)
-━━ AC 3/3 max 0.024 s, 1 MB (double.test.cpp) ━━
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rDwRXW/a.out double.test.cpp
+✅ AC 1  0.041 s · 1 MB
+✅ AC 2  0.002 s · 1 MB
+✅ AC 3  0.002 s · 1 MB
+━━ AC 3/3  max 0.041 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-CD8Cy3/a.out double_int.test.cpp
-✅ AC 1 (0.026 s, 1 MB)
-✅ AC 2 (0.002 s, 1 MB)
-❌ WA 3 (0.002 s, 1 MB)
-input:
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Ag0NRa/a.out double_int.test.cpp
+✅ AC 1  0.106 s · 1 MB
+✅ AC 2  0.002 s · 1 MB
+❌ WA 3  0.002 s · 1 MB
+── input
+4
+1
+5
 2000000000
-
-output:
--294967296
-
-expected:
-4000000000
-━━ WA 2/3 max 0.026 s, 1 MB (double_int.test.cpp) ━━
+7
+── diff  - expected  + output
+  2
+  10
+- 4000000000
++ -294967296
+  14
+━━ WA 2/3  max 0.106 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
@@ -442,6 +433,5 @@ Haskell
     [languages.haskell]
     [languages.hs]
   Verified again after changes in:
-    every file of the language under the directory where tj runs, as it can't tell what a file imports
-    Changes elsewhere, such as in ../src, go unnoticed. Run tj in a directory above all of the files, or set list_dependencies
+    every file of the language under the current directory, or those from list_dependencies
 ```

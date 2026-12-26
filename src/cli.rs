@@ -282,7 +282,11 @@ pub fn finish(result: &Result<bool, Error>) -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
-            eprintln!("error: {}", style::code_stderr(&Chain(e).to_string()));
+            eprintln!(
+                "{} {}",
+                style::error(),
+                style::code_stderr(&Chain(e).to_string())
+            );
             ExitCode::FAILURE
         }
     }

@@ -17,7 +17,7 @@ use crate::{
         atcoder::{self, Contest},
     },
     paths::{PROJECT_FILE, TEMPLATE_FILE},
-    process,
+    process, style,
 };
 
 #[derive(Debug, Error)]
@@ -448,7 +448,7 @@ impl Template {
         let Some(command) = command else {
             return Ok(());
         };
-        eprintln!("$ {command}");
+        eprintln!("{}", style::dim(&format!("$ {command}")));
         let mut shell = process::shell(command);
         shell
             .current_dir(dir)
@@ -473,7 +473,7 @@ fn copy_all(source: &Path, target: &Path, overwrite: bool) -> Result<(), files::
         files::create_parent(target)?;
         files::copy(source, target)?;
     } else {
-        eprintln!("skip: {} already exists", target.display());
+        eprintln!("{} skip: {} already exists", style::NOTE, target.display());
     }
     Ok(())
 }

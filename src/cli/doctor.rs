@@ -16,7 +16,7 @@ use crate::{
     paths,
     process::{git, orphans, which},
     project::{self, Project, Task, Template, check_format},
-    style::code,
+    style::{BAD, GOOD, NOTE, code},
 };
 
 #[derive(Default)]
@@ -27,7 +27,7 @@ struct Report {
 impl Report {
     fn problem(&mut self, text: impl Display) {
         self.has_problem = true;
-        show("❌", text);
+        show(BAD, text);
     }
 }
 
@@ -41,12 +41,12 @@ fn section(title: &str) {
 }
 
 fn good(text: impl Display) {
-    show("✅", text);
+    show(GOOD, text);
 }
 
 /// Shows what only some commands need.
 fn note(text: impl Display) {
-    show("💡", text);
+    show(NOTE, text);
 }
 
 /// Checks the setup of the user, and returns whether nothing is broken.

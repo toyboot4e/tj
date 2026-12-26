@@ -1,9 +1,13 @@
 use std::{
+    array,
     collections::BTreeSet,
+    io::{self, IsTerminal as _},
     path::{Path, PathBuf},
 };
 
 use clap::{Args, ValueEnum};
+use console::{Alignment, measure_text_width, pad_str};
+use dialoguer::theme::ColorfulTheme;
 use serde::Deserialize;
 
 use super::{Error, current_dir};
@@ -153,7 +157,7 @@ impl New {
             tasks: tasks.into_iter().map(Into::into).collect(),
         };
         project.save(&root)?;
-        eprintln!("created {}", root.display());
+        eprintln!("📁 created {}", root.display());
         if let Some(template) = &template {
             template.install_contest(&project.contest, &root)?;
         }
@@ -230,7 +234,7 @@ impl TaskOptions {
             return Err(Error::Exists(dir));
         }
         files::create_dir(&dir)?;
-        eprintln!("created {}", dir.display());
+        eprintln!("📁 created {}", dir.display());
 
         let test_dir = template
             .and_then(Template::test_dir)
@@ -249,7 +253,8 @@ impl TaskOptions {
             // Some tasks, such as interactive ones, have no samples.
             if let Err(e) = result {
                 eprintln!(
-                    "warning: {}: {}",
+                    "{} {}: {}",
+                    style::warning(),
                     task.id,
                     style::code_stderr(&Chain(&e).to_string())
                 );
@@ -289,7 +294,7 @@ fn choose(tasks: &[Task], choice: Choice, force: bool) -> Result<Vec<usize>, Err
             if labels.is_empty() {
                 return Ok(vec![]);
             }
-            let chosen: BTreeSet<_> = dialoguer::MultiSelect::new()
+            let chosen: BTreeSet<_> = dialoguer::MultiSelect::with_theme(&ColorfulTheme::default())
                 .with_prompt("Tasks to add (space to select)")
                 .items(&labels)
                 .interact()
@@ -313,7 +318,7 @@ impl ShowContest {
             Some(id) => ContestId::parse(&id)?.info(client)?,
             None => Project::find(&current_dir()?)?.1.contest,
         };
-        println!("{}\t{}\t{}", contest.id, contest.title, contest.url);
+        show_table(&[[&contest.id, &contest.title, &contest.url]]);
         Ok(())
     }
 }
@@ -335,7 +340,7 @@ impl ShowTask {
             }
             _ => project::current_task()?.2,
         };
-        show_task(&task);
+        show_tasks(&[task]);
         Ok(())
     }
 }
@@ -357,13 +362,50 @@ impl ShowTasks {
                 .collect(),
             None => Project::find(&current_dir()?)?.1.tasks,
         };
-        tasks.iter().for_each(show_task);
+        show_tasks(&tasks);
         Ok(())
     }
 }
 
-fn show_task(task: &Task) {
-    println!("{}\t{}\t{}\t{}", task.id, task.label, task.title, task.url);
+fn show_tasks(tasks: &[Task]) {
+    let rows = tasks
+        .iter()
+        .map(|task| [&task.id, &task.label, &task.title, &task.url]);
+    show_table(&rows.collect::<Vec<_>>());
+}
+
+/// Prints rows that end with a URL, in columns for people, or separated by tabs for programs.
+fn show_table<const N: usize>(rows: &[[&String; N]]) {
+    if !io::stdout().is_terminal() {
+        for row in rows {
+            println!("{}", row.map(String::as_str).join("\t"));
+        }
+        return;
+    }
+    let width = |column: usize| rows.iter().map(|row| measure_text_width(row[column])).max();
+    let widths: [_; N] = array::from_fn(|column| width(column).unwrap_or_default());
+    for row in rows {
+        let cells = row
+            .iter()
+            .zip(widths)
+            .enumerate()
+            .map(|(i, (cell, width))| {
+                if i + 1 < N {
+                    let cell = pad_str(cell, width, Alignment::Left, None);
+                    // The ID matters most.
+                    if i == 0 {
+                        console::style(cell).bold().to_string()
+                    } else {
+                        cell.into_owned()
+                    }
+                } else if console::colors_enabled() {
+                    style::link(cell, cell)
+                } else {
+                    (*cell).clone()
+                }
+            });
+        println!("{}", cells.collect::<Vec<_>>().join("  "));
+    }
 }
 
 #[derive(Debug, Args)]

@@ -12,7 +12,7 @@ fn draw(view: &mut View, size: (usize, usize)) -> Vec<String> {
 fn moves_between_recordings() {
     let mut view = View::default();
     let screen = draw(&mut view, (20, 120));
-    assert!(screen[1].starts_with("> login "), "{screen:?}");
+    assert!(screen[1].starts_with("❯ login "), "{screen:?}");
     assert!(screen[1].contains("│ Save a session cookie"), "{screen:?}");
     assert!(screen[2].contains("│ $ "), "{screen:?}");
 
@@ -23,7 +23,7 @@ fn moves_between_recordings() {
     view.press(&Key::Char('j'), 5);
     assert_eq!((view.selected, view.columns.top), (1, 0));
     let screen = draw(&mut view, (20, 120));
-    assert!(screen[2].starts_with("> doctor "), "{screen:?}");
+    assert!(screen[2].starts_with("❯ doctor "), "{screen:?}");
     view.press(&Key::Char('G'), 5);
     assert_eq!(view.selected, RECORDINGS.len() - 1);
 }

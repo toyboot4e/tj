@@ -6,6 +6,7 @@ use std::{
 };
 
 use clap::Args;
+use dialoguer::theme::ColorfulTheme;
 
 use super::{Error, contest::Settings, watch::watch};
 use crate::{
@@ -153,7 +154,7 @@ fn find_language(
 }
 
 fn confirm() -> Result<bool, Error> {
-    Ok(dialoguer::Confirm::new()
+    Ok(dialoguer::Confirm::with_theme(&ColorfulTheme::default())
         .with_prompt("Submit?")
         .default(false)
         .interact()?)
@@ -162,10 +163,14 @@ fn confirm() -> Result<bool, Error> {
 /// Copies the code and opens the page to paste it.
 fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
     if copy(code)? {
-        eprintln!("copied {} to the clipboard", file.display());
+        eprintln!("📋 copied {} to the clipboard", file.display());
     } else {
-        eprintln!("warning: no clipboard command found, so copy the code yourself");
+        eprintln!(
+            "{} no clipboard command found, so copy the code yourself",
+            style::warning()
+        );
     }
+    eprintln!("🚀 submit it at:");
     if console::colors_enabled() {
         println!("{}", style::link(url, url));
     } else {

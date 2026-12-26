@@ -40,17 +40,12 @@ impl Dependencies {
         match self {
             Self::Compiler => &["exactly the files that the compiler reads, except system headers"],
             Self::SameLanguage => &[
-                "every file of the language under the directory where `tj` runs, as it can't tell \
-                 what a file imports",
-                "Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory \
-                 above all of the files, or set `list_dependencies`",
+                "every file of the language under the current directory, or \
+                 those from `list_dependencies`",
             ],
-            Self::Cargo => &[
-                "every `.rs` file, `Cargo.toml` and `Cargo.lock` under the directory where `tj` \
-                 runs",
-                "Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory \
-                 above all of the files",
-            ],
+            Self::Cargo => {
+                &["every `.rs` file, `Cargo.toml` and `Cargo.lock` under the current directory"]
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ use super::{
     Error,
     screen::{
         CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Screen, ScrollBar, TICK, fit, is_quit,
-        read_inputs,
+        paint_bar, read_inputs,
     },
     watch::atcoder_contest,
 };
@@ -27,14 +27,26 @@ use crate::{
     parallel, style,
 };
 
+/// The columns of a user name, which can have up to 16 characters on AtCoder.
+const USER_WIDTH: usize = 16;
+
 /// How long to highlight that the standings are new.
 const HIGHLIGHT: Duration = Duration::from_secs(3);
 
-/// The lines around the rows: the title, the header, the user's own row and the keys.
-const EXTRA_LINES: usize = 4;
+/// The lines around the rows: the title, the header, the user's own row, a rule and the keys.
+const EXTRA_LINES: usize = 5;
 
-/// Where the user name starts in a row.
-const USER_START: usize = 6;
+const KEYS: [(&str, &str); 6] = [
+    ("j/k", "page"),
+    ("^D/^U", "half"),
+    ("g/G", "ends"),
+    ("m", "me"),
+    ("f", "favorites"),
+    ("q", "quit"),
+];
+
+/// Texts with their codes for the terminal, which make up a row.
+type Cells = Vec<(String, String)>;
 
 #[derive(Debug, Args)]
 pub(super) struct ShowStandings {
@@ -124,14 +136,11 @@ impl ShowStandings {
             }
             println!("{}", header(&standings, false));
             for row in view.rows(&standings, &account) {
-                let text = line(&standings, row, false);
+                let cells = cells(&standings, row, false);
                 if console::colors_enabled() {
-                    println!(
-                        "{}",
-                        paint_row(&text, &row.user, standings.rating_then(row), "")
-                    );
+                    println!("{}", paint(&cells, ""));
                 } else {
-                    println!("{text}");
+                    println!("{}", text(&cells));
                 }
             }
             return Ok(());
@@ -194,7 +203,7 @@ fn follow(
             if result.is_ok() {
                 let mut title = status.title(source.contest, Instant::now());
                 if let Some(problem) = &source.problem {
-                    title.text = format!("{}, {problem}", title.text);
+                    title.text = format!("{} · {problem}", title.text);
                 }
                 let lines = view.draw(&title, &standings, account, size);
                 result = screen.show(&term, size, lines);
@@ -262,8 +271,11 @@ impl Status {
             Phase::Stopped => "no more updates".to_owned(),
         };
         let error = self.error.as_ref();
-        let error = error.map_or_else(String::new, |error| format!(", failed: {error}"));
-        let text = format!("{contest}: updated {}s ago, {next}{error}", age.as_secs());
+        let error = error.map_or_else(String::new, |error| format!(" · failed: {error}"));
+        let text = format!(
+            "● {contest} · updated {}s ago · {next}{error}",
+            age.as_secs()
+        );
         let paint = if matches!(self.phase, Phase::Updating) {
             style::bold
         } else if self.error.is_some() {
@@ -338,38 +350,40 @@ impl View {
         let is_compact = header(standings, false).chars().count() > max_width;
         let table_width = max_width.min(header(standings, is_compact).chars().count());
         let paint = |row: &Row| {
-            let text = fit(&line(standings, row, is_compact), table_width);
-            let code = if is_mine(row, account) {
-                "32"
-            } else if is_fav(row, account) && !self.only_favorites {
-                "1"
+            let mut cells = cells(standings, row, is_compact);
+            let is_mine = is_mine(row, account);
+            let mark = if is_mine {
+                Some(("❯", "36"))
             } else {
-                ""
+                is_fav(row, account).then_some(("★", "33"))
             };
-            paint_row(&text, &row.user, standings.rating_then(row), code)
+            if let Some((symbol, color)) = mark {
+                mark_rank(&mut cells, symbol, color);
+            }
+            fit(
+                &paint(&cells, if mark.is_some() { "1" } else { "" }),
+                table_width,
+            )
         };
 
         let mine = standings.rows.iter().find(|row| is_mine(row, account));
         let mut lines = vec![
             (title.paint)(&fit(&title.text, width)),
-            fit(&header(standings, is_compact), width),
+            style::dim(&fit(&header(standings, is_compact), width)),
             mine.map_or_else(|| fit("you are not in the standings yet", width), paint),
         ];
+        lines.push(style::dim(&"─".repeat(table_width)));
         let position = (lines.len(), table_width + 1);
         self.bar.update(position, top, page, rows.len());
         let bar = self.bar.draw();
         lines.extend((0..page).map(|i| {
             let row = rows.get(top + i);
             let text = row.map_or_else(|| fit("", table_width), |row| paint(row));
-            format!("{text} {}", bar[i])
+            format!("{text} {}", paint_bar(bar[i]))
         }));
         let first = (top + 1).min(end);
         lines.push(fit(
-            &format!(
-                "{first}-{end} of {}  j/k: page  ^D/^U: half  g/G: ends  m: me  f: favorites  \
-                 q: quit",
-                rows.len()
-            ),
+            &format!("{first}-{end} of {}  {}", rows.len(), style::keys(&KEYS)),
             width,
         ));
         lines.truncate(height);
@@ -385,22 +399,26 @@ fn is_fav(row: &Row, account: &Account) -> bool {
     account.favorites.contains(&row.user)
 }
 
-/// Applies a code to a formatted row, and the color of the rating to the user name.
-fn paint_row(text: &str, user: &str, rating: i32, code: &str) -> String {
-    let (rank, rest) = text.split_at(text.len().min(USER_START));
-    let (user, rest) = rest.split_at(rest.len().min(user.len()));
-    let color = rating_color(rating);
-    let user_code = match (code, color) {
-        ("", _) => color.to_owned(),
-        (_, "") => code.to_owned(),
-        _ => format!("{code};{color}"),
-    };
-    [
-        style::paint(code, rank),
-        style::paint(&user_code, user),
-        style::paint(code, rest),
-    ]
-    .concat()
+/// Applies the codes of the cells after the one of the row.
+fn paint(cells: &Cells, code: &str) -> String {
+    let cells = cells.iter().map(|(text, own)| match (code, own.as_str()) {
+        ("", _) => style::paint(own, text),
+        (_, "") => style::paint(code, text),
+        _ => style::paint(&format!("{code};{own}"), text),
+    });
+    cells.collect()
+}
+
+fn text(cells: &Cells) -> String {
+    cells.iter().map(|(text, _)| text.as_str()).collect()
+}
+
+/// Puts a symbol before the rank, unless there is no space.
+fn mark_rank(cells: &mut Cells, symbol: &str, color: &str) {
+    if let Some(rest) = cells[0].0.strip_prefix(' ').map(str::to_owned) {
+        cells[0].0 = rest;
+        cells.insert(0, (symbol.to_owned(), color.to_owned()));
+    }
 }
 
 /// Returns the code of the color that AtCoder gives to a rating, or an empty one for its black.
@@ -438,7 +456,7 @@ fn has_performances(standings: &Standings) -> bool {
 fn header(standings: &Standings, is_compact: bool) -> String {
     let width = time_width(is_compact);
     let mut line = format!(
-        "{:>5} {:16} {:>8} {:>width$}",
+        "{:>5} {:USER_WIDTH$} {:>8} {:>width$}",
         "rank", "user", "points", "time"
     );
     if has_performances(standings) {
@@ -451,27 +469,61 @@ fn header(standings: &Standings, is_compact: bool) -> String {
 }
 
 /// Formats a row, without the times of the tasks if it is compact.
-fn line(standings: &Standings, row: &Row, is_compact: bool) -> String {
+fn cells(standings: &Standings, row: &Row, is_compact: bool) -> Cells {
+    let plain = |text| (text, String::new());
+    let mut cells = vec![
+        plain(format!("{:>5} ", row.rank)),
+        (
+            row.user.clone(),
+            rating_color(standings.rating_then(row)).to_owned(),
+        ),
+        plain(" ".repeat(USER_WIDTH.saturating_sub(row.user.chars().count()))),
+        plain(format!(" {:>8} ", points(row.total))),
+    ];
     let width = time_width(is_compact);
-    let mut line = format!(
-        "{:>5} {:16} {:>8} {:>width$}",
-        row.rank,
-        row.user,
-        points(row.total),
+    cells.extend(paint_result(&format!(
+        "{:>width$}",
         result(row.total, false)
-    );
-    line.extend(has_performances(standings).then(|| {
-        let performance = row.performance.map(|performance| performance.to_string());
-        format!(" {:>4}", performance.unwrap_or_default())
-    }));
+    )));
+    if has_performances(standings) {
+        let text = row.performance.map(|performance| performance.to_string());
+        let color = row.performance.map_or("", rating_color);
+        cells.push((
+            format!(" {:>4}", text.unwrap_or_default()),
+            color.to_owned(),
+        ));
+    }
     let width = cell_width(is_compact);
-    let cells = standings.tasks.iter().map(|task| {
+    for task in &standings.tasks {
         let score = row.tasks.get(&task.id);
         let cell = score.map(|&score| result(score, is_compact));
-        format!(" {:>width$}", cell.unwrap_or_default())
-    });
-    line.extend(cells);
-    line
+        cells.extend(paint_result(&format!(
+            " {:>width$}",
+            cell.unwrap_or_default()
+        )));
+    }
+    cells
+}
+
+/// Colors what [`result`] returns by whether it is solved and the wrong submissions.
+fn paint_result(text: &str) -> Cells {
+    const SOLVED: &str = "32";
+    const PENALTY: &str = "33";
+    const WRONG: &str = "31";
+    if let Some((time, penalty)) = text.split_once('+') {
+        return vec![
+            (time.to_owned(), String::new()),
+            (format!("+{penalty}"), PENALTY.to_owned()),
+        ];
+    }
+    let color = if text.contains('✓') {
+        SOLVED
+    } else if text.contains('-') {
+        WRONG
+    } else {
+        ""
+    };
+    vec![(text.to_owned(), color.to_owned())]
 }
 
 fn points(score: Score) -> String {
@@ -484,7 +536,7 @@ fn points(score: Score) -> String {
 }
 
 /// Formats the time and the wrong submissions, such as `12:34+1`, or `-2` before solving the task.
-/// `?` means that a submission is judged. If it is compact, `o` or `+1` replaces the time.
+/// `?` means that a submission is judged. If it is compact, `✓` or `+1` replaces the time.
 fn result(score: Score, is_compact: bool) -> String {
     let mut text = if score.points == 0 {
         match score.failure.max(score.penalty) {
@@ -496,7 +548,7 @@ fn result(score: Score, is_compact: bool) -> String {
         let time = format!("{}:{:02}", seconds / 60, seconds % 60);
         match (score.penalty, is_compact) {
             (0, false) => time,
-            (0, true) => "o".to_owned(),
+            (0, true) => "✓".to_owned(),
             (wrong, false) => format!("{time}+{wrong}"),
             (wrong, true) => format!("+{wrong}"),
         }

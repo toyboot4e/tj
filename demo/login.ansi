@@ -11,9 +11,9 @@ Open the developer tools (F12), and copy the value of the [1;36mREVEL_SESSION[
 from [1;36mApplication[0m (Chrome) or [1;36mStorage[0m (Firefox).
 
 REVEL_SESSION: ******
-logged in
+✅ logged in
 
 $ # Checks whether the saved credentials work
 $ tj session
-atcoder: logged in
-yukicoder: not logged in
+✅ atcoder: logged in
+💡 yukicoder: not logged in

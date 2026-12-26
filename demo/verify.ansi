@@ -1,29 +1,33 @@
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
-[1m━━ verify: double.test.cpp ━━[0m
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Q54iSI/a.out double.test.cpp
-✅ [1;32mAC[0m 1 (0.024 s, 1 MB)
-✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
-✅ [1;32mAC[0m 3 (0.002 s, 1 MB)
-[1;32m━━ AC 3/3 max 0.024 s, 1 MB (double.test.cpp) ━━[0m
-[1m━━ verify: double_int.test.cpp ━━[0m
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-CD8Cy3/a.out double_int.test.cpp
-✅ [1;32mAC[0m 1 (0.026 s, 1 MB)
-✅ [1;32mAC[0m 2 (0.002 s, 1 MB)
-❌ [1;31mWA[0m 3 (0.002 s, 1 MB)
-[1minput:[0m
+[1;36m━━ verify: double.test.cpp ━━[0m
+[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rDwRXW/a.out double.test.cpp[0m
+✅ [1;32mAC[0m 1  [2m0.041 s · 1 MB[0m
+✅ [1;32mAC[0m 2  [2m0.002 s · 1 MB[0m
+✅ [1;32mAC[0m 3  [2m0.002 s · 1 MB[0m
+[1;32m━━[0m[1;7;32m AC 3/3 [0m [2mmax 0.041 s · 1 MB · double.test.cpp[0m
+[1;36m━━ verify: double_int.test.cpp ━━[0m
+[2m$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Ag0NRa/a.out double_int.test.cpp[0m
+✅ [1;32mAC[0m 1  [2m0.106 s · 1 MB[0m
+✅ [1;32mAC[0m 2  [2m0.002 s · 1 MB[0m
+❌ [1;31mWA[0m 3  [2m0.002 s · 1 MB[0m
+[2m──[0m [1minput[0m
+4
+1
+5
 2000000000
-
-[1moutput:[0m
--294967296
-
-[1mexpected:[0m
-4000000000
-[1;31m━━ WA 2/3 max 0.026 s, 1 MB (double_int.test.cpp) ━━[0m
-error: double_int.test.cpp: the solution is not accepted
-failed: double_int.test.cpp
-1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged
+7
+[2m──[0m [1mdiff[0m  [31m- expected[0m  [32m+ output[0m
+  2
+  10
+[38;5;255;48;5;52m- [0m[38;5;255;48;5;52m4000000000[0m
+[38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m-294967296[0m
+  14
+[1;31m━━[0m[1;7;31m WA 2/3 [0m [2mmax 0.106 s · 1 MB · double_int.test.cpp[0m
+[1;31merror:[0m double_int.test.cpp: the solution is not accepted
+[1;31mfailed:[0m double_int.test.cpp
+[1;32m1 verified[0m, [1;31m1 failed[0m, [2m0 ignored[0m, [2m0 not run[0m, [2m0 unchanged[0m
 
 $ # Files that passed are skipped until they or their dependencies change
 $ tj verify double.test.cpp
-0 verified, 0 failed, 0 ignored, 0 not run, 1 unchanged
+[2m0 verified[0m, [2m0 failed[0m, [2m0 ignored[0m, [2m0 not run[0m, [32m1 unchanged[0m

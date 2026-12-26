@@ -83,7 +83,7 @@ fn reports() {
     for word in ["❌ WA a", "question", "wrong", "right"] {
         assert!(report.contains(word), "{report}");
     }
-    assert!(report.contains("\nwrong\n\nexpected:\nright"), "{report}");
+    assert!(report.contains("\nwrong\n── expected\nright"), "{report}");
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert!(report.contains("- right\n+ wrong"), "{report}");
@@ -94,7 +94,7 @@ fn reports() {
     runner.silent = false;
     let (status, report) = verdict(&runner, "question\n", None);
     assert_eq!(status, Verdict::Accepted);
-    assert!(report.contains("output:\nwrong"), "{report}");
+    assert!(report.contains("── output\nwrong"), "{report}");
 }
 
 #[test]
@@ -105,10 +105,10 @@ fn reports_stderr_even_if_accepted() {
     };
     let (status, report) = verdict(&runner, "", Some("1\n"));
     assert_eq!(status, Verdict::Accepted);
-    assert!(report.ends_with(")\nstderr:\ndebug\n"), "{report}");
+    assert!(report.ends_with(" MB\n── stderr\ndebug\n"), "{report}");
     let (_, report) = verdict(&runner, "", Some("2\n"));
     assert!(
-        report.ends_with("expected:\n2\n\nstderr:\ndebug\n"),
+        report.ends_with("── expected\n2\n── stderr\ndebug\n"),
         "{report}"
     );
     runner.silent = true;
@@ -240,7 +240,7 @@ fn reports_diffs_of_wrong_answers() {
         ..Runner::default()
     };
     let report = |runner: &Runner| verdict(runner, "1\n2\n4\n", Some(expected)).1;
-    let has_diff = |report: &str| report.contains(DIFF_TITLE) && !report.contains("output:\n");
+    let has_diff = |report: &str| report.contains("── diff") && !report.contains("── output");
     assert!(has_diff(&report(&runner)));
     runner.checker = Some(stub("exit 1"));
     assert!(!has_diff(&report(&runner)));

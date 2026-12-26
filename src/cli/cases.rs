@@ -73,7 +73,7 @@ impl Download {
         }
         Problem::from_url(&self.url)?.download(client, kind, &self.directory, &format)?;
         let count = format.find(&self.directory)?.len();
-        eprintln!("saved {count} cases to {}", self.directory.display());
+        eprintln!("📥 saved {count} cases to {}", self.directory.display());
         Ok(())
     }
 }
@@ -107,7 +107,7 @@ impl Listen {
                 format.write(&dir, &case)?;
             }
             eprintln!(
-                "saved to {} from:\n{}",
+                "📥 saved to {} from:\n{}",
                 dir.display(),
                 style::url(&problem.url)
             );
@@ -252,7 +252,14 @@ impl TestReactive {
             &process::split(&self.command)?,
             &process::split(&self.judge)?,
         )?;
-        eprintln!("solution: {solution}\njudge: {judge}");
+        for (name, status) in [("solution", solution), ("judge", judge)] {
+            let emoji = if status.success() {
+                style::GOOD
+            } else {
+                style::BAD
+            };
+            eprintln!("{emoji} {name}: {status}");
+        }
         Ok(solution.success() && judge.success())
     }
 }
@@ -336,7 +343,10 @@ impl GenerateInput {
                 }
             }
             if saved != count {
-                eprintln!("found {saved} of {count} cases in {attempts} attempts");
+                eprintln!(
+                    "{} found {saved} of {count} cases in {attempts} attempts",
+                    style::BAD
+                );
             }
             Ok(saved == count)
         };
@@ -429,7 +439,7 @@ fn save(
     if !has_output {
         files::remove(&dir.join(format.path(&case.name, "out")))?;
     }
-    eprintln!("saved {}", case.name);
+    eprintln!("📥 saved {}", case.name);
     Ok(())
 }
 
@@ -462,7 +472,7 @@ impl GenerateOutput {
             let output = process::capture(&command, files::open(&case.input)?.into(), self.tle)?;
             let path = dir.join(format.path(&case.name, "out"));
             files::write(&path, output)?;
-            eprintln!("saved {}", path.display());
+            eprintln!("📥 saved {}", path.display());
             Ok(())
         })
         .into_iter()

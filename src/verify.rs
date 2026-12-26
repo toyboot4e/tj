@@ -127,17 +127,25 @@ impl Summary {
     pub fn show(&self) {
         for (label, paths) in [("failed", &self.failed), ("not run", &self.skipped)] {
             for path in paths {
-                eprintln!("{label}: {}", path.display());
+                eprintln!(
+                    "{} {}",
+                    style::paint("1;31", &format!("{label}:")),
+                    path.display()
+                );
             }
         }
-        eprintln!(
-            "{} verified, {} failed, {} ignored, {} not run, {} unchanged",
-            self.verified.len(),
-            self.failed.len(),
-            self.ignored.len(),
-            self.skipped.len(),
-            self.unchanged.len()
-        );
+        let counts = [
+            ("verified", &self.verified, "1;32"),
+            ("failed", &self.failed, "1;31"),
+            ("ignored", &self.ignored, ""),
+            ("not run", &self.skipped, "1;31"),
+            ("unchanged", &self.unchanged, "32"),
+        ];
+        let counts = counts.map(|(label, paths, code)| {
+            let code = if paths.is_empty() { "2" } else { code };
+            style::paint(code, &format!("{} {label}", paths.len()))
+        });
+        eprintln!("{}", counts.join(", "));
     }
 }
 
@@ -274,17 +282,18 @@ impl Verifier<'_> {
     }
 
     fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
-        let title = style::bold(&format!("━━ verify: {} ━━", path.display()));
+        let title = style::paint("1;36", &format!("━━ verify: {} ━━", path.display()));
         log(&format!("{title}\n"));
         match self.verify_file(path, log) {
             Ok(true) => Outcome::Verified,
             Ok(false) => {
-                log(&format!("ignored: {}\n", path.display()));
+                log(&format!("{} {}\n", style::dim("ignored:"), path.display()));
                 Outcome::Ignored
             }
             Err(e) => {
                 log(&format!(
-                    "error: {}: {}\n",
+                    "{} {}: {}\n",
+                    style::error(),
                     path.display(),
                     style::code_stderr(&Chain(&e).to_string())
                 ));

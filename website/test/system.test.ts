@@ -98,13 +98,13 @@ it("creates contests", () => {
 it("verifies", () => {
   const { status, text, system } = run("cd library", "tj verify");
   expect(text).toContain("2 verified, 1 failed");
-  expect(text).toContain("diff (- expected, + output)");
+  expect(text).toContain("── diff  - expected  + output");
   expect(status).toBe(1);
   const verify = (change: string) => {
     const sink = new Sink();
     const line = `${change}; tj verify`;
     system.shell.run(line, { stdin: new Uint8Array(), out: sink.write, err: sink.write });
-    return new TextDecoder().decode(sink.bytes());
+    return Bun.stripANSI(new TextDecoder().decode(sink.bytes()));
   };
   expect(verify("true")).toContain("0 verified, 1 failed, 0 ignored, 0 not run, 2 unchanged");
   expect(verify("rm verify/*wrong*")).toContain("2 verified, 0 failed");
@@ -114,7 +114,7 @@ it("verifies", () => {
 
 it("shows diffs", () => {
   const { text } = run("cd table", "tj test -c 'python3 wrong.py'");
-  expect(text).toContain("diff (- expected, + output)");
+  expect(text).toContain("── diff  - expected  + output");
   expect(text).toContain("49 54 63");
 });
 
@@ -153,8 +153,8 @@ it("handles shell syntax", () => {
 });
 
 it("shows recordings of interactive commands", () => {
-  expect(run("cat recordings/test-interactive.ansi").text).toContain("j/k: case");
-  expect(run("cat recordings/standings.ansi").text).toContain("f: favorites");
+  expect(run("cat recordings/test-interactive.ansi").text).toContain("j/k case");
+  expect(run("cat recordings/standings.ansi").text).toContain("f favorites");
   expect(run("cat recordings/login.ansi").text).toContain("REVEL_SESSION: ******");
   expect(run("cat recordings/test-reactive.ansi").text).toContain("judge: exit status: 0");
 });

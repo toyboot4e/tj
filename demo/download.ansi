@@ -1,5 +1,5 @@
 $ tj download https://atcoder.jp/contests/abc300/tasks/abc300_a
-saved 3 cases to test
+📥 saved 3 cases to test
 
 $ tj download https://atcoder.jp/contests/abc300/tasks/abc300_a
-error: test already has test cases
+[1;31merror:[0m test already has test cases

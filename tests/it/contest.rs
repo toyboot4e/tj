@@ -207,8 +207,8 @@ fn results_tell_the_task() {
         stderr(&project.command_in(&dir, &args).output().unwrap())
     };
     let output = test("a");
-    assert!(output.contains(" MB (abc300 A) ━━"), "{output}");
+    assert!(output.contains(" MB · abc300 A"), "{output}");
     project.write("other/tests/x.in", "");
     let output = test("other");
-    assert!(output.contains("(stub print 1)"), "{output}");
+    assert!(output.contains(" MB · stub print 1"), "{output}");
 }

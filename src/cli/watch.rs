@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use clap::Args;
 
 use super::{Error, contest::Settings, current_dir};
@@ -9,6 +11,7 @@ use crate::{
         codeforces::{self, Problem},
     },
     project::{self, Project},
+    style::{BAD, GOOD},
 };
 
 #[derive(Debug, Args)]
@@ -30,8 +33,7 @@ impl Watch {
         if let Some(contest) = contest {
             let submission = atcoder::wait_for_verdict(client, &contest, POLL_TIMEOUT)
                 .map_err(judge::Error::from)?;
-            println!("{submission}");
-            return Ok(submission.is_accepted());
+            return Ok(show(&submission, submission.is_accepted()));
         }
         let handle = match self.handle {
             Some(handle) => handle,
@@ -73,8 +75,14 @@ pub(super) fn watch(
 ) -> Result<bool, Error> {
     let submission = codeforces::wait_for_verdict(client, handle, newer_than, POLL_TIMEOUT)
         .map_err(judge::Error::from)?;
-    println!("{submission}");
-    Ok(submission.is_accepted())
+    Ok(show(&submission, submission.is_accepted()))
+}
+
+/// Shows a verdict, and returns whether it is an accepted one.
+fn show(submission: &impl Display, is_accepted: bool) -> bool {
+    let emoji = if is_accepted { GOOD } else { BAD };
+    println!("{emoji} {submission}");
+    is_accepted
 }
 
 #[cfg(test)]

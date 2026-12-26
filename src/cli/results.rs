@@ -17,7 +17,7 @@ use crate::{
     case::CaseFiles,
     error::Chain,
     parallel, process,
-    runner::{self, DIFF_TITLE, Outcome, Runner, Verdict, summary},
+    runner::{self, DIFF_TITLE, Outcome, Runner, Verdict, heading, summary},
     style,
 };
 
@@ -138,7 +138,7 @@ impl State {
     fn label(&self) -> String {
         match self {
             Self::Waiting => "   ".to_owned(),
-            Self::Running => "...".to_owned(),
+            Self::Running => style::dim("..."),
             Self::Done(outcome) => outcome.verdict.paint(&fit(&outcome.verdict.to_string(), 3)),
             Self::Failed(_) => style::paint("1;31", "ERR"),
         }
@@ -213,7 +213,14 @@ impl<'a> View<'a> {
         let frame = Frame {
             title: self.title(),
             headline: self.headline(selected),
-            keys: "j/k: case  n/N: failure  g/G: ends  space/^B: page  ^D/^U: half  q: quit",
+            keys: style::keys(&[
+                ("j/k", "case"),
+                ("n/N", "failure"),
+                ("g/G", "ends"),
+                ("space/^B", "page"),
+                ("^D/^U", "half"),
+                ("q", "quit"),
+            ]),
         };
         let label = |i: usize| format!("{} ", self.states[i].label());
         self.columns.draw(size, &list, label, frame)
@@ -262,10 +269,10 @@ impl<'a> View<'a> {
                 .map_err(|e| Chain(&e).to_string()),
             State::Failed(e) => Err(Chain(e).to_string()),
         };
-        let sections = sections.unwrap_or_else(|error| vec![("error:", error)]);
+        let sections = sections.unwrap_or_else(|error| vec![("error", error)]);
         let mut lines = vec![];
         for (title, text) in sections {
-            lines.push(style::bold(title));
+            lines.push(heading(title));
             for line in cut(&text).trim_end().lines() {
                 if title == DIFF_TITLE {
                     wrap(line, width, &mut lines);
@@ -274,7 +281,7 @@ impl<'a> View<'a> {
                 }
             }
             if text.len() > TEXT_LIMIT {
-                lines.push(style::bold("(the rest is not shown)"));
+                lines.push(style::dim("(the rest is not shown)"));
             }
         }
         self.columns.lines = lines;

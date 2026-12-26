@@ -7,7 +7,7 @@ use crate::{
     http::{self, Client, validate_credential},
     judge::{atcoder, yukicoder},
     session::Session,
-    style::{bold, code_stderr, paint, url},
+    style::{BAD, GOOD, NOTE, bold, code_stderr, paint, url},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -37,13 +37,13 @@ impl Login {
             self.service.has_credential(client.session()) && self.service.is_logged_in(&client)?;
         let status = format!("{}: {}", self.service.name(), status(is_logged_in));
         if is_logged_in {
-            eprintln!("✅ {}", paint("1;32", &status));
+            eprintln!("{GOOD} {}", paint("1;32", &status));
             eprintln!(
                 "A new login replaces this one, but only if it works. Press Ctrl+C to keep this \
                  one.\n"
             );
         } else {
-            eprintln!("💡 {}\n", bold(&status));
+            eprintln!("{NOTE} {}\n", bold(&status));
         }
 
         let prompt = match self.service {
@@ -76,11 +76,11 @@ impl Login {
         *self.service.credential(&mut session) = Some(secret);
         let client = client.with_session(session.clone());
         if !self.service.is_logged_in(&client)? {
-            eprintln!("failed to log in: the judge rejected it");
+            eprintln!("{BAD} failed to log in: the judge rejected it");
             return Ok(false);
         }
         session.save()?;
-        eprintln!("logged in");
+        eprintln!("{GOOD} logged in");
         Ok(true)
     }
 }
@@ -132,7 +132,8 @@ pub(super) fn show_session(client: &Client) -> Result<bool, Error> {
     let mut any = false;
     for &service in Service::value_variants() {
         let is_logged_in = service.is_logged_in(client)?;
-        println!("{}: {}", service.name(), status(is_logged_in));
+        let emoji = if is_logged_in { GOOD } else { NOTE };
+        println!("{emoji} {}: {}", service.name(), status(is_logged_in));
         any |= is_logged_in;
     }
     Ok(any)

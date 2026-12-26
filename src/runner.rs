@@ -33,7 +33,7 @@ const MIN_DIFF_LINES: usize = 3;
 /// How much of the lines must match to show a diff without being asked, from 0 to 1.
 const MIN_DIFF_RATIO: f32 = 0.5;
 /// The title of diffs, which are the only texts with colors.
-pub const DIFF_TITLE: &str = "diff (- expected, + output):";
+pub const DIFF_TITLE: &str = "diff";
 const MEGABYTE: u64 = 1_000_000;
 
 #[derive(Debug, Error)]
@@ -79,11 +79,21 @@ impl Verdict {
         style::paint(code, text)
     }
 
+    /// Does the same as [`Verdict::paint`], but fills the background.
+    fn badge(self, text: &str) -> String {
+        let code = if self == Self::Accepted {
+            "1;7;32"
+        } else {
+            "1;7;31"
+        };
+        style::paint(code, text)
+    }
+
     /// Returns an emoji that takes two columns.
     const fn emoji(self) -> &'static str {
         match self {
-            Self::Accepted => "✅",
-            Self::WrongAnswer => "❌",
+            Self::Accepted => style::GOOD,
+            Self::WrongAnswer => style::BAD,
             Self::RuntimeError => "💥",
             Self::TimeLimitExceeded => "⏰",
             Self::MemoryLimitExceeded => "💾",
@@ -143,7 +153,8 @@ impl Outcome {
         } = self.execution;
         let label = self.verdict.paint(&self.verdict.to_string());
         let emoji = self.verdict.emoji();
-        format!("{emoji} {label} {name} ({})", measured(elapsed, memory))
+        let measured = style::dim(&measured(elapsed, memory));
+        format!("{emoji} {label} {name}  {measured}")
     }
 }
 
@@ -290,20 +301,17 @@ impl Runner {
             }
             texts.sections(outcome, diff)
         };
-        for (i, (title, content)) in sections.into_iter().enumerate() {
+        for (title, content) in sections {
             let content = if self.display == Display::All {
                 content
             } else if title == DIFF_TITLE {
                 // Its lines are short already, and cutting them again could break the colors.
                 shorten(&content, None, usize::MAX)
             } else {
-                let is_compared = matches!(title, "output:" | "expected:");
+                let is_compared = matches!(title, "output" | "expected");
                 shorten(&content, mismatch.filter(|_| is_compared), LINE_LENGTH)
             };
-            if i > 0 {
-                report.push('\n');
-            }
-            report.extend([&style::bold(title), "\n", content.trim_end(), "\n"]);
+            report.extend([&heading(title), "\n", content.trim_end(), "\n"]);
         }
         Ok(report)
     }
@@ -369,16 +377,16 @@ impl Texts {
 
     /// Lists the texts, with the diff in place of both outputs if there is one.
     fn sections(self, outcome: &Outcome, diff: Option<String>) -> Vec<Section> {
-        let mut sections = vec![("input:", self.input)];
+        let mut sections = vec![("input", self.input)];
         if let Some(diff) = diff {
             sections.push((DIFF_TITLE, diff));
         } else {
-            sections.push(("output:", self.output));
-            sections.extend(self.expected.map(|expected| ("expected:", expected)));
+            sections.push(("output", self.output));
+            sections.extend(self.expected.map(|expected| ("expected", expected)));
         }
         sections.extend(stderr_section(&outcome.execution));
         if !outcome.notes.is_empty() {
-            sections.push(("note:", outcome.notes.clone()));
+            sections.push(("note", outcome.notes.clone()));
         }
         sections
     }
@@ -387,9 +395,21 @@ impl Texts {
 /// A title and a text.
 pub type Section = (&'static str, String);
 
+/// Shows the title of a section as a line that stands out from the text.
+#[must_use]
+pub fn heading(title: &str) -> String {
+    let line = format!("{} {}", style::dim("──"), style::bold(title));
+    if title == DIFF_TITLE {
+        let [expected, output] = [style::red("- expected"), style::green("+ output")];
+        format!("{line}  {expected}  {output}")
+    } else {
+        line
+    }
+}
+
 fn stderr_section(execution: &Execution) -> Option<Section> {
     let text = String::from_utf8_lossy(&execution.stderr);
-    (!text.is_empty()).then(|| ("stderr:", text.into_owned()))
+    (!text.is_empty()).then(|| ("stderr", text.into_owned()))
 }
 
 /// Finds the cases in a directory and the checker that belongs to them.
@@ -472,19 +492,17 @@ pub fn summary(title: &str, results: &[Measurements]) -> String {
     let title = if title.is_empty() {
         String::new()
     } else {
-        format!(" ({title})")
+        format!(" · {title}")
     };
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
-    verdict.paint(&format!(
-        "━━ {verdict} {accepted}/{} max {}{title} ━━",
-        results.len(),
-        measured(slowest, heaviest)
-    ))
+    let badge = verdict.badge(&format!(" {verdict} {accepted}/{} ", results.len()));
+    let rest = style::dim(&format!("max {}{title}", measured(slowest, heaviest)));
+    format!("{}{badge} {rest}", verdict.paint("━━"))
 }
 
 fn measured(elapsed: Duration, memory: u64) -> String {
-    format!("{:.3} s, {} MB", elapsed.as_secs_f64(), memory / MEGABYTE)
+    format!("{:.3} s · {} MB", elapsed.as_secs_f64(), memory / MEGABYTE)
 }
 
 #[cfg(test)]

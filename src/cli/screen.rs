@@ -4,6 +4,8 @@ use std::{io, time::Duration};
 
 use console::{Alignment, Key, Term, pad_str, truncate_str};
 
+use crate::style;
+
 pub(super) use mouse::{Action, Capture, Input, Mouse, release};
 
 mod mouse;
@@ -116,6 +118,14 @@ pub(super) fn fit(text: &str, width: usize) -> String {
     pad_str(&text, width, Alignment::Left, None).into_owned()
 }
 
+/// Dims the part of a scroll bar without the thumb.
+pub(super) fn paint_bar(bar: char) -> String {
+    match bar {
+        '│' => style::dim("│"),
+        _ => bar.to_string(),
+    }
+}
+
 /// A scroll bar that the mouse can move.
 #[derive(Default)]
 pub(super) struct ScrollBar {
@@ -158,7 +168,7 @@ impl ScrollBar {
         (0..self.page)
             .map(|i| {
                 if (start..start + length).contains(&i) {
-                    '█'
+                    '┃'
                 } else {
                     '│'
                 }

@@ -21,10 +21,10 @@ $ tj doctor
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
-created /home/me/abc300
-created /home/me/abc300/a
-created /home/me/abc300/b
-created /home/me/abc300/c
+📁 created /home/me/abc300
+📁 created /home/me/abc300/a
+📁 created /home/me/abc300/b
+📁 created /home/me/abc300/c
 
 $ cd abc300
 

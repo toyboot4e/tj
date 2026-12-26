@@ -270,8 +270,7 @@ Go
   Settings:
     `[languages.go]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 
 Haskell
   Extensions:
@@ -284,8 +283,7 @@ Haskell
     `[languages.haskell]`
     `[languages.hs]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 
 Java
   Extensions:
@@ -298,8 +296,7 @@ Java
   Settings:
     `[languages.java]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
   Notes:
     The package of a class must match its directory, except in `.test.java` files
 
@@ -315,8 +312,7 @@ Nim
     `[[languages.nim.environments]]`
     `[languages.nim]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 
 Python
   Extensions:
@@ -328,8 +324,7 @@ Python
   Settings:
     `[languages.py]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 
 Ruby
   Extensions:
@@ -342,8 +337,7 @@ Ruby
     `[languages.rb]`
     `[languages.ruby]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 
 Rust
   Extensions:
@@ -355,8 +349,7 @@ Rust
   Settings:
     `[languages.rs]`
   Verified again after changes in:
-    every `.rs` file, `Cargo.toml` and `Cargo.lock` under the directory where `tj` runs
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files
+    every `.rs` file, `Cargo.toml` and `Cargo.lock` under the current directory
   Notes:
     Files must be binaries or examples of a Cargo package
     Commands in `[languages.rs]` replace Cargo, and then the files are handled like those of other languages
@@ -369,8 +362,7 @@ Others
   Settings:
     `[languages.<extension>]`
   Verified again after changes in:
-    every file of the language under the directory where `tj` runs, as it can't tell what a file imports
-    Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
+    every file of the language under the current directory, or those from `list_dependencies`
 ```
 
 </details>

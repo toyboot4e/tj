@@ -2,7 +2,7 @@
 
 use console::{AnsiCodeIterator, Key, measure_text_width, truncate_str};
 
-use super::screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Mouse, ScrollBar, fit};
+use super::screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Mouse, ScrollBar, fit, paint_bar};
 use crate::style;
 
 /// The lines around the text: the title, the headline of the item and the keys.
@@ -26,10 +26,10 @@ pub(super) struct List<'a> {
 }
 
 /// The lines around both columns.
-pub(super) struct Frame<'a> {
+pub(super) struct Frame {
     pub(super) title: String,
     pub(super) headline: String,
-    pub(super) keys: &'a str,
+    pub(super) keys: String,
 }
 
 pub(super) fn page_size(height: usize) -> usize {
@@ -103,7 +103,7 @@ impl Columns {
         (height, width): (usize, usize),
         list: &List<'_>,
         label: impl Fn(usize) -> String,
-        frame: Frame<'_>,
+        frame: Frame,
     ) -> Vec<String> {
         let page = page_size(height);
         let list_width = list.width(width);
@@ -124,7 +124,12 @@ impl Columns {
             let i = first + row;
             let name = list.names.get(i).map_or_else(String::new, |&name| {
                 if i == list.selected {
-                    format!("> {}{}", label(i), style::bold(name))
+                    format!(
+                        "{} {}{}",
+                        style::paint("1;36", "❯"),
+                        label(i),
+                        style::bold(name)
+                    )
                 } else {
                     format!("  {}{name}", label(i))
                 }
@@ -135,15 +140,15 @@ impl Columns {
                 let line = text.get(top + row - 1).map_or("", String::as_str);
                 match bar[row - 1] {
                     ' ' => line.to_owned(),
-                    bar => format!("{} {bar}", fit(line, text_width)),
+                    bar => format!("{} {}", fit(line, text_width), paint_bar(bar)),
                 }
             };
-            format!("{} │ {text}", fit(&name, list_width))
+            format!("{} {} {text}", fit(&name, list_width), style::dim("│"))
         });
 
         let mut lines = vec![frame.title];
         lines.extend(body);
-        lines.push(frame.keys.to_owned());
+        lines.push(frame.keys);
         lines.truncate(height);
         lines
             .iter()

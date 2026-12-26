@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use console::Key;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, ScrollBar, Status, Title, USER_START, View, header,
-    line, paint_row, rating_color,
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, ScrollBar, Status, Title, View, cells, header,
+    mark_rank, paint, rating_color, text,
 };
 use crate::{
     cli::screen::{Action, Mouse},
@@ -49,7 +49,7 @@ fn draw(view: &mut View, standings: &Standings, size: (usize, usize)) -> Vec<Str
 
 /// Lists the users in the rows of a screen, without the user's own row on top.
 fn users(view: &mut View, page: usize) -> Vec<&'static str> {
-    let screen = draw(view, &standings(), (page + 4, 200));
+    let screen = draw(view, &standings(), (page + 5, 200));
     let name = |line: &String| {
         let line = console::strip_ansi_codes(line);
         let mut names = ["first", "friend", "third", "me"].into_iter();
@@ -58,7 +58,7 @@ fn users(view: &mut View, page: usize) -> Vec<&'static str> {
             .unwrap()
     };
     assert_eq!(name(&screen[2]), "me");
-    screen[3..screen.len() - 1].iter().map(name).collect()
+    screen[4..screen.len() - 1].iter().map(name).collect()
 }
 
 #[test]
@@ -69,9 +69,9 @@ fn formats_row() {
             false,
             ["4", "me", "300.50", "10:05+1", "1:23", "10:05+1", "-2?"],
         ),
-        (true, ["4", "me", "300.50", "10:05+1", "o", "+1", "-2?"]),
+        (true, ["4", "me", "300.50", "10:05+1", "✓", "+1", "-2?"]),
     ] {
-        let line = line(&standings, &standings.rows[3], is_compact);
+        let line = text(&cells(&standings, &standings.rows[3], is_compact));
         assert_eq!(line.split_whitespace().collect::<Vec<_>>(), expected);
     }
 }
@@ -84,9 +84,9 @@ fn shows_performances() {
     for is_compact in [false, true] {
         let header = header(&standings, is_compact);
         let end = header.find("perf").unwrap() + 4;
-        assert!(line(&standings, &standings.rows[3], is_compact)[..end].ends_with(" 987"));
+        assert!(text(&cells(&standings, &standings.rows[3], is_compact))[..end].ends_with(" 987"));
         // The columns stay aligned for users without one.
-        let blank = line(&standings, &standings.rows[0], is_compact);
+        let blank = text(&cells(&standings, &standings.rows[0], is_compact));
         assert_eq!(blank.len(), header.len());
     }
 }
@@ -106,12 +106,18 @@ fn rating_colors() {
 #[test]
 fn painting_keeps_text() {
     let standings = standings();
-    let text = line(&standings, &standings.rows[3], false);
-    for length in [0, 3, 6, 7, text.len()] {
-        let painted = paint_row(&text[..length], "me", 1300, "32");
-        assert_eq!(console::strip_ansi_codes(&painted), text[..length]);
+    let mut cells = cells(&standings, &standings.rows[3], false);
+    let plain = text(&cells);
+    for code in ["", "1"] {
+        let painted = paint(&cells, code);
+        assert_eq!(console::strip_ansi_codes(&painted), plain);
     }
-    assert_eq!(&text[USER_START..USER_START + 3], "me ");
+    mark_rank(&mut cells, "★", "33");
+    assert_eq!(text(&cells), plain.replacen(' ', "★", 1));
+    // A rank that fills its column stays.
+    cells[0].0 = "12345 ".into();
+    mark_rank(&mut cells, "★", "33");
+    assert!(text(&cells).starts_with("12345 "));
 }
 
 #[test]
@@ -163,18 +169,25 @@ fn fits_window() {
         let fits = |line: &String| console::strip_ansi_codes(line).chars().count() <= size.1.max(2);
         assert!(screen.iter().all(fits), "{size:?}: {screen:?}");
     }
-    assert!(draw(&mut view, &standings, (6, 60))[2].contains(" o "));
-    assert!(draw(&mut view, &standings, (6, 80))[2].contains(" 1:23 "));
+    assert!(draw(&mut view, &standings, (6, 60))[2].contains("✓"));
+    let wide = &draw(&mut view, &standings, (6, 80))[2];
+    assert!(console::strip_ansi_codes(wide).contains(" 1:23 "));
     // The scroll bar is next to the table, even in a wide window.
-    let screen = draw(&mut view, &standings, (6, 200));
-    assert!(screen[4].ends_with(" █"), "{screen:?}");
-    let table = screen[1].trim_end().chars().count();
-    let row = console::strip_ansi_codes(&screen[4]);
+    let screen = draw(&mut view, &standings, (7, 200));
+    assert!(
+        console::strip_ansi_codes(&screen[5]).ends_with(" ┃"),
+        "{screen:?}"
+    );
+    let table = console::strip_ansi_codes(&screen[1])
+        .trim_end()
+        .chars()
+        .count();
+    let row = console::strip_ansi_codes(&screen[5]);
     assert_eq!(row.chars().count(), table + 2);
     standings.rows.clear();
-    let screen = draw(&mut view, &standings, (5, 80));
+    let screen = draw(&mut view, &standings, (6, 80));
     assert!(screen[2].contains("not in the standings"));
-    assert!(screen[4].starts_with("0-0 of 0"));
+    assert!(screen[5].starts_with("0-0 of 0"));
 }
 
 #[test]
@@ -185,19 +198,22 @@ fn shows_updates() {
         let now = start + Duration::from_secs(seconds);
         status.title("x", now).text
     };
-    assert_eq!(title(&status, 0), "x: updated 0s ago, next in 60s");
-    assert_eq!(title(&status, 59), "x: updated 59s ago, next in 1s");
+    assert_eq!(title(&status, 0), "● x · updated 0s ago · next in 60s");
+    assert_eq!(title(&status, 59), "● x · updated 59s ago · next in 1s");
     status.phase = Phase::Updating;
-    assert_eq!(title(&status, 61), "x: updated 61s ago, updating...");
+    assert_eq!(title(&status, 61), "● x · updated 61s ago · updating...");
     status.phase = Phase::Waiting(start + Duration::from_secs(62));
     status.error = Some("no network".into());
     assert_eq!(
         title(&status, 72),
-        "x: updated 72s ago, next in 50s, failed: no network"
+        "● x · updated 72s ago · next in 50s · failed: no network"
     );
     status.phase = Phase::Stopped;
     status.error = None;
-    assert_eq!(title(&status, 80), "x: updated 80s ago, no more updates");
+    assert_eq!(
+        title(&status, 80),
+        "● x · updated 80s ago · no more updates"
+    );
 }
 
 #[test]
@@ -225,15 +241,15 @@ fn uses_the_whole_window() {
     let table = header(&standings, false).chars().count();
     for (width, is_compact) in [(table + 2, false), (table + 1, true)] {
         let screen = draw(&mut view, &standings, (6, width));
-        assert_eq!(screen[2].contains(" o "), is_compact, "{width}");
+        assert_eq!(screen[2].contains('✓'), is_compact, "{width}");
     }
 
     // The bar is after a space, and its neighbors count too.
-    draw(&mut view, &standings, (6, 200));
+    draw(&mut view, &standings, (7, 200));
     for (column, is_hit) in [(table, true), (table + 2, true), (table + 3, false)] {
         let mouse = Mouse {
             action: Action::Press,
-            row: 4,
+            row: 5,
             column,
         };
         assert_eq!(view.bar.handle(mouse).is_some(), is_hit, "{column}");

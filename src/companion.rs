@@ -15,6 +15,7 @@ use thiserror::Error;
 use crate::{
     case::{self, Case},
     error::Chain,
+    style,
 };
 
 pub const DEFAULT_PORT: u16 = 10043;
@@ -159,7 +160,7 @@ pub fn receive(
                     break;
                 }
             }
-            Err(e) => eprintln!("warning: ignored a request: {}", Chain(&e)),
+            Err(e) => eprintln!("{} ignored a request: {}", style::warning(), Chain(&e)),
         }
     }
     Ok(())
