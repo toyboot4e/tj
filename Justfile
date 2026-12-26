@@ -11,6 +11,7 @@ alias tm := test-manual
 alias tc := test-contest
 alias m := mutants
 alias mi := mutants-iterate
+alias mf := mutants-fix
 alias n := nix
 alias r := run
 
@@ -74,6 +75,10 @@ mutants *args:
 # Look again, skipping what the tests caught in earlier runs
 mutants-iterate *args:
     cargo mutants --iterate {{ args }}
+
+# Add tests for missed mutants with Claude Code, in all code or that changed since a commit
+mutants-fix commit="":
+    claude "/mutants-fix {{ commit }}"
 
 # Build the API documentation. `just doc --open` shows it in the browser
 doc *args:
