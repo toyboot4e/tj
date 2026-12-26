@@ -7,16 +7,16 @@ Command line tools for competitive programming in one binary. Targets the featur
 
 ## How to run
 
-Run with nix. The option lets it download the build from the binary cache instead of compiling:
-
-```sh
-nix run --accept-flake-config github:toyboot4e/tj
-```
-
-Or install with Cargo:
+Install with Cargo:
 
 ```sh
 cargo install --locked --git https://github.com/toyboot4e/tj
+```
+
+Or run with nix:
+
+```sh
+nix run --accept-flake-config github:toyboot4e/tj
 ```
 
 ## Commands
@@ -72,29 +72,28 @@ Options:
 
 ## Supported online judges
 
-| Judge                 | Samples  | System cases        | Submit              | Result  |
-|-----------------------|----------|---------------------|---------------------|---------|
-| AtCoder               | yes      | no longer published | through the browser | `watch` |
-| yukicoder             | yes      | with an API key     | yes                 | no      |
-| Aizu Online Judge     | yes      | yes                 | through the browser | no      |
-| Library Checker       | yes      | generated locally   | through the browser | no      |
-| Codeforces            | `listen` | not published       | through the browser | `watch` |
-| Others                | `listen` | no                  | no                  | no      |
+| Judge             | Samples  | System cases        | Submit              | Check result |
+|-------------------|----------|---------------------|---------------------|--------------|
+| AtCoder           | yes      | no longer published | through the browser | `watch`      |
+| yukicoder         | yes      | with an API key     | yes                 | no           |
+| Aizu Online Judge | yes      | yes                 | through the browser | no           |
+| Library Checker   | yes      | generated locally   | through the browser | no           |
+| Codeforces        | `listen` | not published       | through the browser | `watch`      |
+| Others            | `listen` | no                  | no                  | no           |
 
-Used only on macOS. Not tested against the real thing:
-
-- Linux, and Windows apart from the tests under Wine
-- Submitting to yukicoder and Codeforces
-- `listen` with the real extension
-- System test cases of yukicoder
-- Anything that needs a login, such as running contests of AtCoder and `watch` there
+>Used only on macOS. Not tested against the real thing:
+>
+>- Linux, and Windows apart from the tests under Wine
+>- Submitting to yukicoder and Codeforces
+>- `listen` with the real extension
+>- System test cases of yukicoder
 
 ## Solving problems
 
 ### AtCoder
 
 ```sh
-tj login                      # for running contests and `tj watch`
+tj login                      # login to AtCoder (set the REVEL_SESSION value)
 tj new abc300                 # create a directory with samples for each task
 cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
@@ -239,11 +238,11 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
 Seven files of [maspypy/library](https://github.com/maspypy/library), with 130 test cases already downloaded:
 
-| | `oj-verify` | `tj verify` |
-|---|---|---|
-| `-j 1` | 18.1 s | 14.8 s |
-| `-j 4` | 12.8 s | 4.9 s |
-| Nothing changed | 0.3 s | under 0.1 s |
+|                 | `oj-verify` | `tj verify` |
+|-----------------|-------------|-------------|
+| `-j 1`          | 18.1 s      | 14.8 s      |
+| `-j 4`          | 12.8 s      | 4.9 s       |
+| Nothing changed | 0.3 s       | under 0.1 s |
 
 Medians of three runs on a 10-core Apple silicon Mac, with a slightly patched library under Rosetta.
 
@@ -355,11 +354,11 @@ To record another command, add a line such as `$ tj history --days 7`. The windo
 
 A rewrite in Rust, not a translation or a copy, but the behavior and file formats follow these tools, whose source code was read as a reference:
 
-| Tool                                                                                                                                                                                                                    | License              |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|
-| [online-judge-tools](https://github.com/online-judge-tools/oj), its [API client](https://github.com/online-judge-tools/api-client) and [verification-helper](https://github.com/online-judge-tools/verification-helper) | MIT, Kimiyuki Onaka  |
-| [atcoder-cli](https://github.com/Tatamo/atcoder-cli)                                                                                                                                                                    | BSD-3-Clause, Tatamo |
-| [aclogin](https://github.com/key-moon/aclogin)                                                                                                                                                                          | MIT, key-moon        |
+| Tool                                                                                                                                                                                                                    | License                |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|
+| [online-judge-tools](https://github.com/online-judge-tools/oj), its [API client](https://github.com/online-judge-tools/api-client) and [verification-helper](https://github.com/online-judge-tools/verification-helper) | MIT, Kimiyuki Onaka    |
+| [atcoder-cli](https://github.com/Tatamo/atcoder-cli)                                                                                                                                                                    | BSD-3-Clause, Tatamo   |
+| [aclogin](https://github.com/key-moon/aclogin)                                                                                                                                                                          | MIT, key-moon          |
 | [acac-cli](https://github.com/RyosukeDTomita/acac-cli)                                                                                                                                                                  | MIT, Ryosuke D. Tomita |
 
 Thanks to their authors.
