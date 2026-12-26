@@ -48,6 +48,7 @@ fn draw(view: &mut View, standings: &Standings, size: (usize, usize)) -> Vec<Str
 fn users(view: &mut View, page: usize) -> Vec<&'static str> {
     let screen = draw(view, &standings(), (page + 4, 200));
     let name = |line: &String| {
+        let line = console::strip_ansi_codes(line);
         let mut names = ["first", "friend", "third", "me"].into_iter();
         names
             .find(|name| line.contains(&format!(" {name} ")))
@@ -165,7 +166,8 @@ fn fits_window() {
     let screen = draw(&mut view, &standings, (6, 200));
     assert!(screen[4].ends_with(" █"), "{screen:?}");
     let table = screen[1].trim_end().chars().count();
-    assert_eq!(screen[4].chars().count(), table + 2);
+    let row = console::strip_ansi_codes(&screen[4]);
+    assert_eq!(row.chars().count(), table + 2);
     standings.rows.clear();
     let screen = draw(&mut view, &standings, (5, 80));
     assert!(screen[2].contains("not in the standings"));
