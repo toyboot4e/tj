@@ -238,7 +238,7 @@ impl Cli {
             Command::Watch(args) => args.run(&client()?),
             Command::Standings(args) => args.run(&client()?).map(|()| true),
             Command::History(args) => args.run(&client()?, now).map(|()| true),
-            Command::Login(args) => args.run(),
+            Command::Login(args) => args.run(client()?),
             Command::Logout(args) => args.run().map(|()| true),
             Command::Session => account::show_session(&client()?),
             Command::New(args) => args.run(&client()?).map(|()| true),

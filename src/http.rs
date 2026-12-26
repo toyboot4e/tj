@@ -114,6 +114,12 @@ impl Client {
         }
     }
 
+    /// Uses other credentials from now on.
+    #[must_use]
+    pub fn with_session(self, session: Session) -> Self {
+        Self { session, ..self }
+    }
+
     #[must_use]
     pub const fn session(&self) -> &Session {
         &self.session

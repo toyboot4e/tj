@@ -30,7 +30,7 @@ pub(super) struct Logout {
 }
 
 impl Login {
-    pub(super) fn run(&self) -> Result<bool, Error> {
+    pub(super) fn run(&self, client: Client) -> Result<bool, Error> {
         let prompt = match self.service {
             Service::AtCoder => {
                 eprintln!(
@@ -50,7 +50,7 @@ impl Login {
 
         let mut session = Session::load_saved()?;
         *self.service.credential(&mut session) = Some(secret);
-        let client = Client::new(session.clone());
+        let client = client.with_session(session.clone());
         if !self.service.is_logged_in(&client)? {
             eprintln!("failed to log in: the judge rejected it");
             return Ok(false);
