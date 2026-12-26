@@ -141,15 +141,16 @@ pub(super) fn update_repository(is_outdated: bool) -> Result<PathBuf, Error> {
     let mut updated = UPDATED.lock().unwrap_or_else(PoisonError::into_inner);
     let path = paths::resolve(paths::LIBRARY_CHECKER)?;
     let target = path.display().to_string();
+    let git = process::git().unwrap_or_else(|| "git".to_owned());
     if !path.exists() {
         files::create_parent(&path)?;
         process::run_attached(
-            &["git", "clone", "--quiet", "--depth=1", REPOSITORY, &target].map(str::to_owned),
+            &[&git, "clone", "--quiet", "--depth=1", REPOSITORY, &target].map(str::to_owned),
         )?;
         *updated = true;
     } else if !*updated && (is_outdated || is_old(&path)) {
         *updated = true;
-        let pull = ["git", "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned);
+        let pull = [&git, "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned);
         if let Err(e) = process::run_attached(&pull) {
             eprintln!(
                 "warning: the problems of Library Checker may be outdated: {}",

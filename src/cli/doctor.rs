@@ -14,7 +14,7 @@ use crate::{
     http::{self, Client},
     judge::{Problem, atcoder, yukicoder},
     paths,
-    process::{orphans, which},
+    process::{git, orphans, which},
     project::{self, Project, Task, Template, check_format},
     style::code,
 };
@@ -224,7 +224,7 @@ fn check_programs() {
             compilers.join(", ")
         ));
     }
-    if which("git").is_some() {
+    if git().is_some() {
         good("git: installed (for Library Checker)");
     } else {
         note("no git (the test cases of Library Checker need it)");

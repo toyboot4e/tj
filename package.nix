@@ -40,7 +40,7 @@ rustPlatform.buildRustPackage {
 
   postInstall = ''
     wrapProgram $out/bin/tj \
-      --suffix PATH : ${lib.makeBinPath [ git ]}
+      --set-default TJ_GIT ${lib.getExe git}
   '';
 
   meta = {

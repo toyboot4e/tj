@@ -238,7 +238,7 @@ With `LOCALCASE`, `./cases` is relative to the file and `//cases` to the current
 
 ### Languages
 
-C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. `tj languages` shows the commands, the dependencies and what to watch out for, such as with Cabal. `tj languages haskell` shows one of them.
+C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. `tj languages` shows the commands, the dependencies and what to watch out for. `tj languages haskell` shows one of them.
 
 <details>
 <summary>All languages</summary>
@@ -284,11 +284,6 @@ Haskell
   Verified again after changes in:
     every file of the language under the directory where `tj` runs, as it can't tell what a file imports
     Changes elsewhere, such as in `../src`, go unnoticed. Run `tj` in a directory above all of the files, or set `list_dependencies`
-  Notes:
-    Cabal configures the project again whenever `$PATH` changes, and `tj` from Nix adds its own `git` to `$PATH`. So `cabal run` or `cabal list-bin` inside `tj` slows down both itself and the next `cabal build` outside
-    In `tj test`, run the program itself: `cabal build a && tj test -c "$(cabal list-bin a)"`
-    In `execute`, give Cabal another directory: `cabal run -v0 --builddir=dist-tj a`
-    Stack is not affected
 
 Java
   Extensions:
@@ -363,7 +358,6 @@ Rust
   Notes:
     Files must be binaries or examples of a Cargo package
     Commands in `[languages.rs]` replace Cargo, and then the files are handled like those of other languages
-    Build scripts with `rerun-if-env-changed=PATH` run again whenever `$PATH` changes, and `tj` from Nix adds its own `git` to it. Other packages are not affected
 
 Others
   Verification files:

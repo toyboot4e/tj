@@ -1,7 +1,7 @@
 use std::{
     env::{self, consts::EXE_SUFFIX},
     io::{self, PipeReader, PipeWriter, Read, Write as _},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, ExitStatus, Output, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
@@ -298,6 +298,20 @@ pub fn which(name: &str) -> Option<PathBuf> {
     env::split_paths(&env::var_os("PATH")?)
         .flat_map(|dir| [dir.join(name), dir.join(format!("{name}{EXE_SUFFIX}"))])
         .find(|path| platform::is_executable(path))
+}
+
+/// Returns the command for Git: `git` if it is in `$PATH`, or else `$TJ_GIT`, which the Nix package
+/// sets.
+///
+/// The package leaves `$PATH` alone, as programs under test inherit it, and some build tools such as
+/// Cabal start over when it changes.
+#[must_use]
+pub fn git() -> Option<String> {
+    if which("git").is_some() {
+        return Some("git".to_owned());
+    }
+    let path = env::var("TJ_GIT").ok()?;
+    platform::is_executable(Path::new(&path)).then_some(path)
 }
 
 /// A `tj` that runs on without the terminal and the process that started it.

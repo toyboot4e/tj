@@ -2,12 +2,13 @@ use std::{
     env::consts::EXE_SUFFIX,
     io::{BufRead as _, BufReader, Read as _, Write as _},
     net::TcpStream,
+    path::Path,
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
-use crate::project::Project;
+use crate::project::{Project, stderr};
 
 fn project() -> Project {
     Project::new(&[
@@ -190,6 +191,27 @@ fn library_checker_needs_its_repository() {
     let url = "https://judge.yosupo.jp/problem/aplusb";
     let stderr = project.fail(&["download", url]);
     assert!(stderr.contains("git clone"), "{stderr}");
+}
+
+#[test]
+fn git_of_the_package_is_the_fallback() {
+    let project = Project::new(&[]);
+    let packaged = format!("package/packaged-git{EXE_SUFFIX}");
+    project.copy_stub(&packaged);
+    let run = |path: &Path| {
+        let args = ["download", "https://judge.yosupo.jp/problem/aplusb"];
+        let mut command = project.command_in(&project.work(), &args);
+        command
+            .env("PATH", path)
+            .env("TJ_GIT", project.path(&packaged));
+        stderr(&command.output().unwrap())
+    };
+    let output = run(&project.path("empty"));
+    assert!(output.contains("packaged-git"), "{output}");
+    project.copy_stub(&format!("bin/git{EXE_SUFFIX}"));
+    let output = run(&project.path("bin"));
+    assert!(output.contains("clone"), "{output}");
+    assert!(!output.contains("packaged-git"), "{output}");
 }
 
 #[test]

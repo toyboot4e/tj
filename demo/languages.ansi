@@ -12,8 +12,3 @@ $ tj languages haskell
   Verified again after changes in:
     every file of the language under the directory where [1;36mtj[0m runs, as it can't tell what a file imports
     Changes elsewhere, such as in [1;36m../src[0m, go unnoticed. Run [1;36mtj[0m in a directory above all of the files, or set [1;36mlist_dependencies[0m
-  Notes:
-    Cabal configures the project again whenever [1;36m$PATH[0m changes, and [1;36mtj[0m from Nix adds its own [1;36mgit[0m to [1;36m$PATH[0m. So [1;36mcabal run[0m or [1;36mcabal list-bin[0m inside [1;36mtj[0m slows down both itself and the next [1;36mcabal build[0m outside
-    In [1;36mtj test[0m, run the program itself: [1;36mcabal build a && tj test -c "$(cabal list-bin a)"[0m
-    In [1;36mexecute[0m, give Cabal another directory: [1;36mcabal run -v0 --builddir=dist-tj a[0m
-    Stack is not affected

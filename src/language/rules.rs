@@ -81,15 +81,6 @@ const RULES: &[Rule] = &[
         name: "Haskell",
         extensions: &[("hs", &["haskell", "hs"])],
         execute: Some("runghc {path}"),
-        notes: &[
-            "Cabal configures the project again whenever `$PATH` changes, and `tj` from Nix adds \
-             its own `git` to `$PATH`. So `cabal run` or `cabal list-bin` inside `tj` slows down \
-             both itself and the next `cabal build` outside",
-            "In `tj test`, run the program itself: \
-             `cabal build a && tj test -c \"$(cabal list-bin a)\"`",
-            "In `execute`, give Cabal another directory: `cabal run -v0 --builddir=dist-tj a`",
-            "Stack is not affected",
-        ],
         ..CUSTOM
     },
     Rule {
@@ -145,8 +136,6 @@ const RULES: &[Rule] = &[
             "Files must be binaries or examples of a Cargo package",
             "Commands in `[languages.rs]` replace Cargo, and then the files are handled like those \
              of other languages",
-            "Build scripts with `rerun-if-env-changed=PATH` run again whenever `$PATH` changes, \
-             and `tj` from Nix adds its own `git` to it. Other packages are not affected",
         ],
         ..CUSTOM
     },

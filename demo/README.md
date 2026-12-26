@@ -408,9 +408,4 @@ Haskell
   Verified again after changes in:
     every file of the language under the directory where tj runs, as it can't tell what a file imports
     Changes elsewhere, such as in ../src, go unnoticed. Run tj in a directory above all of the files, or set list_dependencies
-  Notes:
-    Cabal configures the project again whenever $PATH changes, and tj from Nix adds its own git to $PATH. So cabal run or cabal list-bin inside tj slows down both itself and the next cabal build outside
-    In tj test, run the program itself: cabal build a && tj test -c "$(cabal list-bin a)"
-    In execute, give Cabal another directory: cabal run -v0 --builddir=dist-tj a
-    Stack is not affected
 ```
