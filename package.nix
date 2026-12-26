@@ -2,7 +2,9 @@
   lib,
   rustPlatform,
   makeWrapper,
-  online-judge-tools,
+  pkg-config,
+  aws-lc,
+  git,
 }:
 
 let
@@ -24,11 +26,19 @@ rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = ./Cargo.lock;
 
-  nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [
+    makeWrapper
+    pkg-config
+  ];
+
+  buildInputs = [ aws-lc ];
+
+  # The tests listen on localhost.
+  __darwinAllowLocalNetworking = true;
 
   postInstall = ''
     wrapProgram $out/bin/toy-verify \
-      --suffix PATH : ${lib.makeBinPath [ online-judge-tools ]}
+      --suffix PATH : ${lib.makeBinPath [ git ]}
   '';
 
   meta = {

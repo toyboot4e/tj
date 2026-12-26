@@ -5,3 +5,4 @@
 /.verify-helper/
 /.claude/settings.local.json
 .DS_Store
+/mutants.out*/

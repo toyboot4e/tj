@@ -18,6 +18,14 @@ test-unit:
 test-doc:
     cargo test --doc
 
+# Run the tests that access the judges
+test-live:
+    cargo test --test it -- --ignored
+
+# Look for code that no test checks
+mutants *args:
+    cargo mutants {{ args }}
+
 # Build the Nix package and run its checks
 nix:
     nix flake check
@@ -27,4 +35,4 @@ setup:
     hk install
 
 run *args:
-    cargo run -- run {{ args }}
+    cargo run -- {{ args }}

@@ -1,5 +1,5 @@
 {
-  description = "Verify competitive programming libraries against online judges";
+  description = "Command line tools for competitive programming";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -23,10 +23,10 @@
         default = pkgs.mkShell {
           packages = with pkgs; [
             cargo
+            cargo-mutants
             clippy
             hk
             nixfmt
-            online-judge-tools
             rust-analyzer
             rustc
             rustfmt
