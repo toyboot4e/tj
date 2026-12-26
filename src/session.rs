@@ -3,9 +3,7 @@ use std::{fs, io::Write as _, path::Path};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::dirs;
-
-const FILE: &str = "session.json";
+use crate::paths;
 
 /// Credentials for the judges.
 #[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,29 +28,29 @@ impl Session {
     }
 
     pub fn load_saved() -> Result<Self> {
-        Self::read(&dirs::data()?)
+        Self::read(&paths::resolve(paths::SESSION)?)
     }
 
     pub fn save(&self) -> Result<()> {
-        self.write(&dirs::data()?)
+        self.write(&paths::resolve(paths::SESSION)?)
     }
 
-    fn read(dir: &Path) -> Result<Self> {
-        let path = dir.join(FILE);
+    fn read(path: &Path) -> Result<Self> {
         if !path.exists() {
             return Ok(Self::default());
         }
-        serde_json::from_slice(&fs::read(&path)?)
+        serde_json::from_slice(&fs::read(path)?)
             .with_context(|| format!("failed to parse {}", path.display()))
     }
 
-    fn write(&self, dir: &Path) -> Result<()> {
+    fn write(&self, path: &Path) -> Result<()> {
+        let dir = path.parent().context("the session file has no directory")?;
         fs::create_dir_all(dir)?;
         // Temporary files are readable only by the owner on Unix. On Windows, the home directory is.
         let mut file = tempfile::NamedTempFile::new_in(dir)?;
         serde_json::to_writer_pretty(&mut file, self)?;
         file.write_all(b"\n")?;
-        file.persist(dir.join(FILE))?;
+        file.persist(path)?;
         Ok(())
     }
 }

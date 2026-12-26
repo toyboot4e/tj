@@ -21,7 +21,7 @@ use crate::{
     judge::{self, Cache, Problem},
     language::{Language, Target},
     parallel::{self, Slots},
-    process,
+    paths, process,
     record::{Record, Records},
     runner::{self, Runner},
 };
@@ -267,7 +267,8 @@ impl Verifier<'_> {
             ensure!(execution.succeeded(), "{}", execution.status);
             return Ok(());
         };
-        let (cases, checker) = runner::load(&dir.join("test"), &Format::new(DEFAULT_FORMAT)?)?;
+        let (cases, checker) =
+            runner::load(&dir.join(paths::TEST_DIR), &Format::new(DEFAULT_FORMAT)?)?;
         runner.checker = checker.map(|path| vec![path.display().to_string()]);
         ensure!(
             runner.run_in(&cases, &self.slots, log)?,

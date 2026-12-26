@@ -16,9 +16,8 @@ use super::Kind;
 use crate::{
     case::{Case, Format},
     compare::crlf_to_lf,
-    dirs,
     language::STACK_OPTIONS,
-    parallel, process,
+    parallel, paths, process,
     runner::CHECKER,
 };
 
@@ -87,12 +86,14 @@ fn update_repository() -> Result<&'static Path> {
     if let Some(path) = UPDATED.get() {
         return Ok(path);
     }
-    let path = dirs::cache()?.join("library-checker-problems");
+    let path = paths::resolve(paths::LIBRARY_CHECKER)?;
     let target = path.display().to_string();
     if path.exists() {
         process::run(&["git", "-C", &target, "pull", "--quiet", "--ff-only"].map(str::to_owned))?;
     } else {
-        fs::create_dir_all(dirs::cache()?)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
         process::run(
             &["git", "clone", "--quiet", "--depth=1", REPOSITORY, &target].map(str::to_owned),
         )?;

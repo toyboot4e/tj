@@ -15,11 +15,9 @@ use crate::{
         Problem,
         atcoder::{self, Contest},
     },
+    paths::{PROJECT_FILE, TEMPLATE_FILE},
     process,
 };
-
-const PROJECT_FILE: &str = "contest.acc.json";
-const TEMPLATE_FILE: &str = "template.json";
 
 /// The content of `contest.acc.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

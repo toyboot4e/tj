@@ -8,15 +8,14 @@ use anyhow::{Context, Result};
 use clap::Args;
 
 use super::parse_seconds;
-use crate::{config::Config, http::Client, verify};
+use crate::{config::Config, http::Client, paths, verify};
 
 #[derive(Debug, Args)]
 pub(super) struct Verify {
     /// Verification files [default: all of them]
     paths: Vec<PathBuf>,
 
-    /// Path to the config file [default: .verify-helper/config.toml]
-    #[arg(long)]
+    #[arg(long, help = format!("Path to the config file [default: {}]", paths::VERIFY_CONFIG))]
     config_file: Option<PathBuf>,
 
     /// Number of files and test cases to run in parallel
@@ -58,9 +57,11 @@ impl Verify {
 }
 
 fn write_gitignore() -> Result<()> {
-    let path = Path::new(".verify-helper/.gitignore");
+    let path = Path::new(paths::VERIFY_GITIGNORE);
     if !path.exists() {
-        fs::create_dir_all(".verify-helper")?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
         fs::write(path, ".gitignore\ncache/\n").context("failed to write .gitignore")?;
     }
     Ok(())

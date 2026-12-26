@@ -19,7 +19,9 @@ use crate::{
     compare::{Comparator, Mode},
     http::Client,
     judge::{Kind, Problem},
-    parallel, process,
+    parallel,
+    paths::{CONTEST_TEST_DIR, TEST_DIR},
+    process,
     project::Project,
     runner::{self, Display, Runner},
 };
@@ -30,10 +32,10 @@ const DEFAULT_COMMAND: &str = if cfg!(windows) { "./a.exe" } else { "./a.out" };
 impl CaseArgs {
     fn directory(&self) -> &Path {
         self.directory.as_deref().unwrap_or_else(|| {
-            if !Path::new("test").is_dir() && Path::new("tests").is_dir() {
-                Path::new("tests")
+            if !Path::new(TEST_DIR).is_dir() && Path::new(CONTEST_TEST_DIR).is_dir() {
+                Path::new(CONTEST_TEST_DIR)
             } else {
-                Path::new("test")
+                Path::new(TEST_DIR)
             }
         })
     }
@@ -52,7 +54,7 @@ pub(super) struct Download {
     system: bool,
 
     /// Directory to create
-    #[arg(short, long, default_value = "test")]
+    #[arg(short, long, default_value = TEST_DIR)]
     directory: PathBuf,
 
     /// File name format, with %s for the name and %e for `in` or `out`
@@ -88,7 +90,7 @@ pub(super) struct Listen {
     port: u16,
 
     /// Directory of test cases, in the directory of each problem outside of contests
-    #[arg(short, long, default_value = "test")]
+    #[arg(short, long, default_value = TEST_DIR)]
     directory: PathBuf,
 }
 

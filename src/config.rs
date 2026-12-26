@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs, io, path::Path};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-pub const DEFAULT_PATH: &str = ".verify-helper/config.toml";
+use crate::paths;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct Config {
@@ -32,7 +32,7 @@ pub struct CppEnvironmentConfig {
 impl Config {
     /// Loads the config file. Without an explicit path, a missing default file means an empty config.
     pub fn load(explicit: Option<&Path>) -> Result<Self> {
-        let path = explicit.unwrap_or_else(|| Path::new(DEFAULT_PATH));
+        let path = explicit.unwrap_or_else(|| Path::new(paths::VERIFY_CONFIG));
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
             Err(e) if explicit.is_none() && e.kind() == io::ErrorKind::NotFound => {

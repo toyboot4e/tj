@@ -13,6 +13,7 @@ use url::Url;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
     http::Client,
+    paths::{TEST_DIR, VERIFY_CACHE, VERIFY_RECORDS},
     runner::CHECKER,
 };
 
@@ -22,7 +23,6 @@ pub mod codeforces;
 pub mod library_checker;
 pub mod yukicoder;
 
-const CACHE_DIR: &str = ".verify-helper/cache";
 const DOWNLOAD_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,7 +195,7 @@ impl Cache {
     #[must_use]
     pub fn find(url: &str) -> Option<PathBuf> {
         let problem = Problem::from_url(url).ok()?;
-        let dir = cache_dir(Path::new(CACHE_DIR), url);
+        let dir = cache_dir(Path::new(VERIFY_CACHE), url);
         is_cached(&dir, &problem).then_some(dir)
     }
 
@@ -207,7 +207,7 @@ impl Cache {
         } else {
             Kind::System
         };
-        let dir = cache_dir(Path::new(CACHE_DIR), url);
+        let dir = cache_dir(Path::new(VERIFY_CACHE), url);
         if !is_cached(&dir, &problem) {
             if self.has_downloaded {
                 thread::sleep(DOWNLOAD_INTERVAL);
@@ -216,7 +216,7 @@ impl Cache {
             eprintln!("download: {url}");
             let format = Format::new(DEFAULT_FORMAT)?;
             fill(&dir, |dir| {
-                problem.download(client, kind, &dir.join("test"), &format)
+                problem.download(client, kind, &dir.join(TEST_DIR), &format)
             })?;
         }
         Ok(dir)
@@ -226,19 +226,19 @@ impl Cache {
 /// The directory for [`crate::record::Records`].
 #[must_use]
 pub fn records_dir() -> PathBuf {
-    Path::new(CACHE_DIR).join("verified")
+    PathBuf::from(VERIFY_RECORDS)
 }
 
 /// Creates a directory to build a solution in. It is deleted when the value is dropped.
 pub fn build_dir() -> Result<TempDir> {
-    fs::create_dir_all(CACHE_DIR)?;
+    fs::create_dir_all(VERIFY_CACHE)?;
     Ok(tempfile::Builder::new()
         .prefix("build-")
-        .tempdir_in(CACHE_DIR)?)
+        .tempdir_in(VERIFY_CACHE)?)
 }
 
 fn is_cached(dir: &Path, problem: &Problem) -> bool {
-    let tests = dir.join("test");
+    let tests = dir.join(TEST_DIR);
     if matches!(problem, Problem::LibraryChecker(_)) {
         tests.join(CHECKER).exists()
     } else {

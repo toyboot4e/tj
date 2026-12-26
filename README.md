@@ -208,6 +208,29 @@ list_dependencies = "./list-dependencies.sh {path}"  # optional, prints a path p
 
 Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
+## Files
+
+`~` is the home directory. `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `$XDG_CACHE_HOME` replace `~/.config`, `~/.local/share` and `~/.cache` if they are absolute paths. Other paths are relative to the directory where `tj` runs, unless the table says otherwise.
+
+<!-- `> awk -F '"' 'BEGIN { print "| Path | Content |\n|---|---|" } /^\/\/\/ / { doc = substr($0, 5) } /^pub const / { printf "| \140%s\140 | %s |\n", $2, doc }' src/paths.rs` -->
+
+<!-- BEGIN mdsh -->
+| Path | Content |
+|---|---|
+| `~/.config/tj/config.toml` | Settings for contests and submission |
+| `~/.config/tj/templates` | Templates, each in a directory with its name |
+| `~/.local/share/tj/session.json` | Saved credentials |
+| `~/.cache/tj/library-checker-problems` | Clone of the Library Checker problems, to generate test cases |
+| `.verify-helper/config.toml` | Settings of `tj verify` |
+| `.verify-helper/.gitignore` | Created by `tj verify` to ignore its cache |
+| `.verify-helper/cache` | Test cases and temporary builds of `tj verify` |
+| `.verify-helper/cache/verified` | Records of the files that passed |
+| `contest.acc.json` | Tasks of a contest, in the contest directory |
+| `template.json` | Definition of a template, in the directory of the template |
+| `test` | Test cases by default |
+| `tests` | Test cases in the task directories of a contest by default |
+<!-- END mdsh -->
+
 ## Status
 
 Not included:

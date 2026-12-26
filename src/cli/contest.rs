@@ -10,9 +10,9 @@ use serde::Deserialize;
 
 use crate::{
     case::{DEFAULT_FORMAT, Format},
-    dirs,
     http::Client,
     judge::{ContestId, Kind, Problem, atcoder, codeforces},
+    paths,
     project::{self, Directory, Project, Task, Template, format_name},
 };
 
@@ -33,7 +33,7 @@ impl Default for Settings {
         Self {
             contest_dirname_format: "{ContestID}".to_owned(),
             task_dirname_format: "{tasklabel}".to_owned(),
-            test_dirname_format: "tests".to_owned(),
+            test_dirname_format: paths::CONTEST_TEST_DIR.to_owned(),
             task_choice: Choice::Inquire,
             template: None,
             codeforces_handle: None,
@@ -43,7 +43,7 @@ impl Default for Settings {
 
 impl Settings {
     pub(super) fn load() -> Result<Self> {
-        let path = dirs::config()?.join("config.toml");
+        let path = paths::resolve(paths::SETTINGS)?;
         if !path.exists() {
             return Ok(Self::default());
         }
@@ -404,11 +404,11 @@ fn find_task(tasks: Vec<atcoder::Task>, contest: &str, id: &str) -> Result<(usiz
 }
 
 fn templates_dir() -> Result<PathBuf> {
-    Ok(dirs::config()?.join("templates"))
+    paths::resolve(paths::TEMPLATES)
 }
 
 pub(super) fn show_config_dir() -> Result<()> {
-    println!("{}", dirs::config()?.display());
+    println!("{}", paths::config_dir()?.display());
     Ok(())
 }
 
