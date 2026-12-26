@@ -216,6 +216,30 @@ pub(super) fn opener() -> Option<Vec<String>> {
     )
 }
 
+/// Returns the name of the browser that a command of [`opener`] opens, if the system tells.
+pub(super) fn browser_name(opener: &str) -> Option<String> {
+    const SCRIPT: &str = "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace\
+        .URLForApplicationToOpenURL($.NSURL.URLWithString('https://atcoder.jp')).path.js";
+    let argv: &[&str] = match opener {
+        "open" => &["osascript", "-l", "JavaScript", "-e", SCRIPT],
+        "xdg-open" => &["xdg-settings", "get", "default-web-browser"],
+        _ => return None,
+    };
+    let output = Command::new(argv[0])
+        .args(&argv[1..])
+        .stdin(Stdio::null())
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    // Such as `/Applications/Firefox.app` or `firefox.desktop`.
+    let text = String::from_utf8(output.stdout).ok()?;
+    let name = text.trim().rsplit('/').next()?;
+    let name = name
+        .strip_suffix(".app")
+        .or_else(|| name.strip_suffix(".desktop"))?;
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 /// Finds the first command that is installed.
 fn find_command(commands: &[&[&str]]) -> Option<Vec<String>> {
     let command = commands.iter().find(|c| which(c[0]).is_some())?;

@@ -6,7 +6,7 @@ use super::{
     Error,
     contest::{Settings, templates_dir},
     current_dir,
-    submit::{clipboard, opener},
+    submit::{browser_name, clipboard, opener},
 };
 use crate::{
     config::Config,
@@ -205,19 +205,25 @@ fn check_programs() {
     if compilers.is_empty() {
         note("no g++ or clang++; `tj verify` needs one for C++ by default");
     } else {
-        good(format_args!("C++: {}", compilers.join(", ")));
+        good(format_args!(
+            "C++: {} (for `tj verify`)",
+            compilers.join(", ")
+        ));
     }
     if which("git").is_some() {
-        good("git");
+        good("git: installed (for Library Checker)");
     } else {
         note("no git; the test cases of Library Checker need it");
     }
     match clipboard().as_deref() {
-        Some([program, ..]) => good(format_args!("clipboard: {program}")),
+        Some([program, ..]) => good(format_args!("clipboard: {program} (for `tj submit`)")),
         _ => note("no clipboard command; `tj submit` can't copy the code"),
     }
     match opener().as_deref() {
-        Some([program, ..]) => good(format_args!("browser: {program}")),
+        Some([program, ..]) => {
+            let name = browser_name(program).unwrap_or_else(|| program.clone());
+            good(format_args!("browser: {name} (for `tj submit`)"));
+        }
         _ => note("no command to open the browser; `tj submit` only shows the URL"),
     }
 }

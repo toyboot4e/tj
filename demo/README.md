@@ -308,10 +308,10 @@ Settings
 Current directory
   💡 not in a contest directory, which has contest.acc.json
 Programs
-  ✅ C++: g++, clang++
-  ✅ git
-  ✅ clipboard: pbcopy
-  ✅ browser: true
+  ✅ C++: g++, clang++ (for `tj verify`)
+  ✅ git: installed (for Library Checker)
+  ✅ clipboard: pbcopy (for `tj submit`)
+  ✅ browser: firefox (for `tj submit`)
 
 $ # In a contest directory, it checks that too
 $ tj new abc300 --choice all
@@ -333,10 +333,10 @@ Settings
 Current directory
   ✅ contest abc300 in /home/me/abc300, with 3 of 3 tasks added
 Programs
-  ✅ C++: g++, clang++
-  ✅ git
-  ✅ clipboard: pbcopy
-  ✅ browser: true
+  ✅ C++: g++, clang++ (for `tj verify`)
+  ✅ git: installed (for Library Checker)
+  ✅ clipboard: pbcopy (for `tj submit`)
+  ✅ browser: firefox (for `tj submit`)
 ```
 
 ## verify

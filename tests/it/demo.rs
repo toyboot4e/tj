@@ -332,6 +332,7 @@ fn mask(text: &str) -> String {
 fn record(name: &str, recording: &str) -> String {
     let project = Project::new(&[]);
     prepare(&project, name);
+    script(&project, "bin/firefox", "exit 0");
     let root = project.path("").canonicalize().unwrap();
     let home = root.join("home");
     let mut dir = home.clone();
@@ -422,7 +423,7 @@ fn record_terminal(
         .env("HOME", root.join("home"))
         .env("TJ_PAGES", root.join("pages"))
         .env("TJ_NOW", NOW.to_string())
-        .env("BROWSER", "true")
+        .env("BROWSER", "firefox")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::from(side.try_clone().unwrap()))
         .stdout(Stdio::from(side.try_clone().unwrap()))
