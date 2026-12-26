@@ -291,6 +291,8 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 
 ## Development
 
+The tools come from Nix. With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once to load them whenever you enter the directory.
+
 ```sh
 just setup        # install the Git hooks, once
 just              # lint and test
