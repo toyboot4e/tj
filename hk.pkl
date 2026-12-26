@@ -11,6 +11,17 @@ local linters = new Mapping<String, Step> {
     // `--fix` caps denied lints to warnings, so a second pass is what fails the hook.
     fix = "\(clippy) --fix --allow-dirty --allow-staged && \(clippy) -- -D warnings"
   }
+  // `clippy::tests_outside_test_module` covers the `#[cfg(test)]` part.
+  ["test-files"] = new Step {
+    glob = List("**/*.rs")
+    check = "! grep -nE '^\\s*(pub(\\(.*\\))? +)?mod +\\w*tests?\\w* *\\{' {{files}}"
+  }
+  // Every file directly under `tests` is a crate of its own, which slows down builds.
+  ["integration-tests"] = new Step {
+    glob = List("tests/*.rs")
+    exclude = List("tests/*/**")
+    check = "echo 'move these to tests/it:' {{files}} && false"
+  }
   ["nixfmt"] = Builtins.nix_fmt
 }
 
