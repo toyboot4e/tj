@@ -2,5 +2,6 @@
 
 pub mod attributes;
 pub mod config;
+pub mod judge;
 pub mod language;
 pub mod process;
