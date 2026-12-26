@@ -80,6 +80,39 @@ once +recipes:
         [ "$(key "$recipe")" != "$before" ] || touch "$passed/$recipe-$before"
     done
 
+# Create a worktree from the local `main`, on a branch with the same name
+worktree name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+    git -C "$main" worktree add --quiet -b {{ quote(name) }} "$main/.claude/worktrees/"{{ quote(name) }} main
+    echo "$main/.claude/worktrees/"{{ quote(name) }}
+
+# Rebase a branch onto `main`, fast-forward `main` to it, and drop the branch and its worktree
+land branch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    branch={{ quote(branch) }}
+    stop() {
+        echo "land: $1" >&2
+        exit 1
+    }
+    cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+    [ "$branch" != main ] || stop "main is where branches land"
+    [ "$(git branch --show-current)" = main ] || stop "the main checkout is not on main"
+    tree=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
+        /^worktree / { tree = substr($0, 10) } $0 == ref { print tree }')
+    [ -n "$tree" ] || stop "no worktree is on $branch"
+    [ -z "$(git -C "$tree" status --porcelain)" ] || stop "uncommitted changes are left in $tree"
+    git -C "$tree" rebase --quiet main || {
+        git -C "$tree" rebase --abort
+        stop "$branch conflicts with main, so nothing changed"
+    }
+    git merge --quiet --ff-only "$branch" || stop "main moved or has changes in the way, so try again or look at it"
+    git worktree remove "$tree"
+    git branch --quiet -d "$branch"
+    git log -1 --format='landed %h %s'
+
 # Test and lint `main` each time it moves, until interrupted, and let Claude Code fix it. Run only one at a time
 check-main:
     #!/usr/bin/env bash
