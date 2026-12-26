@@ -37,7 +37,7 @@ Commands:
   generate-output  Generate the missing outputs with a reference solution [alias: g/o]
   submit           Submit a solution [alias: s]
   watch            Wait for the verdict on the latest submission to AtCoder or Codeforces [alias: w]
-  standings        Show the rank and the score of a user in a contest of AtCoder
+  standings        Follow the standings of a contest of AtCoder, with your favorite users
   login            Save a session cookie (AtCoder) or an API key (yukicoder)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
@@ -93,7 +93,7 @@ cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
 tj submit main.cpp            # copy the code and open the submission page
 tj watch                      # wait for the verdict
-tj standings                  # show your rank and score
+tj standings                  # follow the standings, with your favorite users
 ```
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
@@ -284,6 +284,7 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 - Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
+- `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->
 

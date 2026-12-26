@@ -35,8 +35,10 @@ fn atcoder() {
     wait_for("check that the page has A selected and submit");
     verdict(command(&project, &task, &["watch"]));
     confirm("Does the verdict match the page?");
-    succeed(command(&project, &task, &["standings"]));
-    confirm("Does your rank match the page?");
+    eprintln!("try the keys at the bottom, wait for an update and quit");
+    let status = command(&project, &task, &["standings"]).status().unwrap();
+    assert!(status.success());
+    confirm("Do your rank and your favorites match the page?");
 }
 
 #[test]

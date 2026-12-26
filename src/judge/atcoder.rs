@@ -16,7 +16,7 @@ use crate::{
 
 mod standings;
 
-pub use standings::{Standing, standing};
+pub use standings::{Account, Row, Score, Standings, account, standings};
 
 const ORIGIN: &str = "https://atcoder.jp";
 
@@ -49,10 +49,8 @@ pub enum Error {
     NoSubmissions(String),
     #[error("a submission has no {0}")]
     MalformedSubmission(&'static str),
-    #[error("failed to find your name on AtCoder; give it as an argument")]
-    UnknownUser,
-    #[error("{0} is not in the standings; compile errors don't count")]
-    NotInStandings(String),
+    #[error("the list of favorite users has an unknown form")]
+    MalformedFavorites,
     #[error("timed out")]
     TimedOut,
     #[error(transparent)]

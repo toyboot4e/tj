@@ -8,7 +8,9 @@
 //! | Spacing | [`HOSTS`], or [`DEFAULT_INTERVAL`] for other hosts, within each process |
 //! | Concurrency | up to [`AOJ_CONNECTIONS`] requests at the same time for the test cases of Aizu Online Judge, otherwise one for each judge |
 //! | Downloading ahead | `tj verify` downloads the test cases of later files while it runs earlier ones |
-//! | Polling | only for verdicts: [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
+//! | Polling for verdicts | [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
+//! | Polling for standings | `tj standings` until it quits: [`ATCODER_STANDINGS_INTERVAL`], [`ATCODER_STANDINGS_TIMEOUT`] |
+//! | Other polling | none |
 //! | Retries | none |
 //! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |
 //! | Identity | [`USER_AGENT`] |
@@ -62,6 +64,11 @@ pub const ATCODER_POLL_INTERVAL: Duration = Duration::from_secs(5);
 pub const CODEFORCES_POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// How long to wait for a verdict.
 pub const POLL_TIMEOUT: Duration = Duration::from_mins(30);
+
+/// The time between updates of the standings of an AtCoder contest, which take megabytes.
+pub const ATCODER_STANDINGS_INTERVAL: Duration = Duration::from_mins(1);
+/// How long to keep the standings up to date, in case they are left open.
+pub const ATCODER_STANDINGS_TIMEOUT: Duration = Duration::from_hours(6);
 
 /// The name, version and repository of `tj`, from `Cargo.toml`.
 pub const USER_AGENT: &str = concat!(

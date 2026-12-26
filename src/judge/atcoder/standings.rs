@@ -1,135 +1,118 @@
-use std::{collections::HashMap, fmt};
+use std::collections::{HashMap, HashSet};
 
-use regex::Regex;
+use scraper::Html;
 use serde::Deserialize;
 
-use super::{Error, contest_url, get_private};
+use super::{Error, ORIGIN, contest_url, get_private, is_id, selector};
 use crate::http::{self, Client};
 
-/// The place of a user in the standings of a contest.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Standing {
-    user: String,
-    rank: u32,
-    participants: usize,
-    total: Score,
-    /// The label and the result of each task that the user tried.
-    tasks: Vec<(String, Score)>,
+/// The standings of a contest, the best user first.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Standings {
+    /// Whether the standings are final.
+    #[serde(default, rename = "Fixed")]
+    pub is_final: bool,
+    #[serde(rename = "TaskInfo")]
+    pub tasks: Vec<Task>,
+    #[serde(rename = "StandingsData")]
+    pub rows: Vec<Row>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Task {
+    #[serde(rename = "Assignment")]
+    pub label: String,
+    #[serde(rename = "TaskScreenName")]
+    pub id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Row {
+    #[serde(rename = "Rank")]
+    pub rank: u32,
+    #[serde(rename = "UserScreenName")]
+    pub user: String,
+    /// The results of the tasks that the user tried, by the ID of the task.
+    #[serde(rename = "TaskResults")]
+    pub tasks: HashMap<String, Score>,
+    #[serde(rename = "TotalResult")]
+    pub total: Score,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Score {
+pub struct Score {
     /// A hundred times the points.
     #[serde(rename = "Score")]
-    points: i64,
+    pub points: i64,
     /// Nanoseconds from the start of the contest.
-    elapsed: i64,
+    pub elapsed: i64,
     /// Wrong submissions before the accepted one.
-    penalty: u32,
+    pub penalty: u32,
     /// Wrong submissions to a task that is not solved. The total lacks it.
     #[serde(default)]
-    failure: u32,
+    pub failure: u32,
+    /// Whether a submission waits for its verdict. The total lacks it.
+    #[serde(default, rename = "Pending")]
+    pub is_pending: bool,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Response {
-    task_info: Vec<TaskInfo>,
-    standings_data: Vec<Row>,
+/// The owner of the session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    pub user: String,
+    pub favorites: HashSet<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct TaskInfo {
-    assignment: String,
-    task_screen_name: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Row {
-    rank: u32,
-    user_screen_name: String,
-    task_results: HashMap<String, Score>,
-    total_result: Score,
-}
-
-impl fmt::Display for Score {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.points == 0 {
-            return write!(f, "0 points ({} wrong)", self.failure.max(self.penalty));
-        }
-        let seconds = self.elapsed / 1_000_000_000;
-        write!(f, "{}", self.points / 100)?;
-        if self.points % 100 != 0 {
-            write!(f, ".{:02}", (self.points % 100).abs())?;
-        }
-        write!(f, " points, {}:{:02}", seconds / 60, seconds % 60)?;
-        if self.penalty > 0 {
-            write!(f, " ({} wrong)", self.penalty)?;
-        }
-        Ok(())
-    }
-}
-
-impl fmt::Display for Standing {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self {
-            user,
-            rank,
-            participants,
-            total,
-            tasks,
-        } = self;
-        writeln!(f, "{user}: rank {rank} of {participants}, {total}")?;
-        for (label, score) in tasks {
-            writeln!(f, "{label}: {score}")?;
-        }
-        Ok(())
-    }
-}
-
-/// Gets the place of a user in a contest, or of the owner of the session without a user.
+/// Gets the standings of a contest.
 ///
 /// # Errors
 ///
-/// Fails without a login, if the standings are not available, or if the user is not in them.
-pub fn standing(client: &Client, contest: &str, user: Option<&str>) -> Result<Standing, Error> {
-    let url = format!("{}/standings", contest_url(contest));
-    let user = match user {
-        Some(user) => user.to_owned(),
-        None => parse_user(&String::from_utf8_lossy(&get_private(client, &url)?))
-            .ok_or(Error::UnknownUser)?,
-    };
-    let url = format!("{url}/json");
-    let response = serde_json::from_slice(&get_private(client, &url)?)
+/// Fails if the ID is invalid, without a login, or if the standings are not available.
+pub fn standings(client: &Client, contest: &str) -> Result<Standings, Error> {
+    if !is_id(contest) {
+        return Err(Error::InvalidContest(contest.to_owned()));
+    }
+    let url = format!("{}/standings/json", contest_url(contest));
+    let mut standings: Standings = serde_json::from_slice(&get_private(client, &url)?)
         .map_err(|source| http::Error::Unexpected { url, source })?;
-    find(response, &user).ok_or(Error::NotInStandings(user))
+    // Deleted users have no name.
+    standings.rows.retain(|row| !row.user.is_empty());
+    Ok(standings)
 }
 
-/// Finds the name of the owner of the session in a script of a page.
-fn parse_user(html: &str) -> Option<String> {
-    let pattern = Regex::new(r#"\buserScreenName\s*=\s*"(\w+)""#).ok()?;
-    Some(pattern.captures(html)?[1].to_owned())
+/// Gets the name and the favorite users of the owner of the session.
+///
+/// # Errors
+///
+/// Fails without a login, or if the page is not available or has an unknown form.
+pub fn account(client: &Client) -> Result<Account, Error> {
+    let html = get_private(client, &format!("{ORIGIN}/settings/fav"))?;
+    parse_account(&String::from_utf8_lossy(&html))
 }
 
-fn find(response: Response, user: &str) -> Option<Standing> {
-    let participants = response.standings_data.len();
-    let row = response
-        .standings_data
-        .into_iter()
-        .find(|row| row.user_screen_name.eq_ignore_ascii_case(user))?;
-    let tasks = response.task_info.into_iter().filter_map(|task| {
-        let score = row.task_results.get(&task.task_screen_name)?;
-        Some((task.assignment, *score))
-    });
-    Some(Standing {
-        tasks: tasks.collect(),
-        user: row.user_screen_name,
-        rank: row.rank,
-        participants,
-        total: row.total_result,
+fn parse_account(html: &str) -> Result<Account, Error> {
+    let html = Html::parse_document(html);
+    let user = html
+        .select(&selector("#user-nav-tabs a")?)
+        .find_map(|link| link.attr("href")?.strip_prefix("/users/"))
+        .ok_or(Error::MalformedFavorites)?;
+    let favorites = html
+        .select(&selector("script")?)
+        .find_map(|script| {
+            let script = script.text().collect::<String>();
+            let (_, json) = script.split_once("var favs = ")?;
+            // More code follows the list.
+            let mut json = serde_json::Deserializer::from_str(json);
+            // The list is `null` without favorites.
+            let favorites = Option::<HashSet<String>>::deserialize(&mut json).ok()?;
+            Some(favorites.unwrap_or_default())
+        })
+        .ok_or(Error::MalformedFavorites)?;
+    Ok(Account {
+        user: user.to_owned(),
+        favorites,
     })
 }
 

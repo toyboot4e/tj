@@ -71,6 +71,8 @@ pub enum Error {
     Failed { program: String, status: ExitStatus },
     #[error("give a handle, or set codeforces_handle in config.toml")]
     NoHandle,
+    #[error("failed to use the terminal")]
+    Terminal(#[source] io::Error),
     #[error("give a contest of AtCoder with --contest")]
     NoContest,
     #[error(transparent)]
@@ -140,8 +142,8 @@ enum Command {
     /// Wait for the verdict on the latest submission to AtCoder or Codeforces
     #[command(visible_alias = "w")]
     Watch(watch::Watch),
-    /// Show the rank and the score of a user in a contest of AtCoder
-    Standings(standings::Standings),
+    /// Follow the standings of a contest of AtCoder, with your favorite users
+    Standings(standings::ShowStandings),
 
     /// Save a session cookie (AtCoder) or an API key (yukicoder)
     Login(account::Login),

@@ -1,8 +1,8 @@
 //! Prints the values in `src/etiquette.rs` as Markdown, for README.
 
 use tj::etiquette::{
-    AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, CODEFORCES_POLL_INTERVAL, DEFAULT_INTERVAL, HOSTS,
-    POLL_TIMEOUT, USER_AGENT,
+    AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT,
+    CODEFORCES_POLL_INTERVAL, DEFAULT_INTERVAL, HOSTS, POLL_TIMEOUT, USER_AGENT,
 };
 
 fn main() {
@@ -21,6 +21,11 @@ fn main() {
         "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
          every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
         POLL_TIMEOUT.as_secs() / 60
+    );
+    println!(
+        "- `tj standings` updates the standings every {ATCODER_STANDINGS_INTERVAL:?} while it is \
+         open, for up to {} hours.",
+        ATCODER_STANDINGS_TIMEOUT.as_secs() / 3600
     );
     println!("- The User-Agent is `{USER_AGENT}`.");
 }
