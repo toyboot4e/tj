@@ -1,0 +1,27 @@
+alias b := bench
+alias c := compare
+alias co := compare-outputs
+alias v := verify
+
+default: bench
+
+# Verify the library with both tools, which also downloads the test cases
+verify:
+    tj verify
+    oj-verify run
+
+# Compare full runs, then runs with nothing to do
+bench: verify
+    hyperfine --runs 3 --export-markdown full.md \
+        --prepare 'rm -f .verify-helper/timestamps.local.json' \
+        'oj-verify run -j 1' 'tj verify --force -j 1' \
+        'oj-verify run -j 4' 'tj verify --force -j 4'
+    hyperfine --runs 10 --export-markdown unchanged.md 'oj-verify run -j 4' 'tj verify -j 4'
+
+# Check that both tools agree on real libraries. `just compare --help` shows how to run a part of it
+compare *args:
+    bun compare/compare.ts {{ args }}
+
+# Check that `tj test` and `oj test` accept the same outputs, on random ones
+compare-outputs *args:
+    python3 compare-outputs/compare.py {{ args }}
