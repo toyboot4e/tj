@@ -569,3 +569,39 @@ fn local_cases_of_cargo_binaries() {
     let stderr = crate::project::stderr(&project.run(&["verify"]));
     assert!(stderr.contains("1 verified, 0 failed"), "{stderr}");
 }
+
+#[test]
+fn splits_files() {
+    let names: Vec<_> = (0..12).map(|i| format!("{i}.test.steps")).collect();
+    let files: Vec<_> = names
+        .iter()
+        .map(|name| (&**name, "# verification-helper: STANDALONE\n"))
+        .collect();
+    let project = project(&files);
+    let mut found: Vec<_> = ["0", "1", "2"]
+        .iter()
+        .flat_map(|index| {
+            let output = project.run(&["verify", "--split-size", "3", "--split-index", index]);
+            assert!(output.status.success());
+            let stderr = crate::project::stderr(&output);
+            let files = stderr
+                .lines()
+                .filter_map(|line| line.strip_prefix("verify: "));
+            files.map(str::to_owned).collect::<Vec<_>>()
+        })
+        .collect();
+    found.sort();
+    let mut names = names;
+    names.sort();
+    assert_eq!(found, names);
+
+    for args in [
+        &["--split-size", "3"][..],
+        &["--split-index", "0"],
+        &["--split-size", "0", "--split-index", "0"],
+        &["--split-size", "3", "--split-index", "3"],
+    ] {
+        let stderr = project.fail(&[&["verify"], args].concat());
+        assert!(stderr.contains("--split-"), "{stderr}");
+    }
+}

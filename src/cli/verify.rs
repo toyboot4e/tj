@@ -3,10 +3,16 @@ use std::{
     time::Duration,
 };
 
-use clap::Args;
+use clap::{Args, value_parser};
 
 use super::{Error, parse_seconds};
-use crate::{config::Config, files, http::Client, paths, verify};
+use crate::{
+    config::Config,
+    files,
+    http::Client,
+    paths,
+    verify::{self, Split},
+};
 
 #[derive(Debug, Args)]
 pub(super) struct Verify {
@@ -31,17 +37,32 @@ pub(super) struct Verify {
     /// Time limit per test case in seconds
     #[arg(long, value_parser = parse_seconds, default_value = "60")]
     tle: Duration,
+
+    /// Split the files into this many parts, to verify them on several machines
+    #[arg(long, value_name = "N", requires = "split_index", value_parser = value_parser!(u64).range(1..))]
+    split_size: Option<u64>,
+
+    /// Verify only this part of the files, from 0
+    #[arg(long, value_name = "I", requires = "split_size")]
+    split_index: Option<u64>,
 }
 
 impl Verify {
     pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
         let config = Config::load(self.config_file.as_deref())?;
         write_gitignore()?;
-        let paths = if self.paths.is_empty() {
+        let mut paths = if self.paths.is_empty() {
             verify::find_files(&config, Path::new("."))?
         } else {
             self.paths
         };
+        if let Some((size, index)) = self.split_size.zip(self.split_index) {
+            if index >= size {
+                return Err(Error::SplitIndex { size, index });
+            }
+            let split = Split { size, index };
+            paths.retain(|path| split.contains(path));
+        }
         let options = verify::Options {
             tle: self.tle,
             jobs: self.jobs,

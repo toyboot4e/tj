@@ -46,6 +46,8 @@ pub enum Error {
     ChooseTasks(#[source] dialoguer::Error),
     #[error("failed to read stdin")]
     Stdin(#[source] io::Error),
+    #[error("--split-index {index} must be less than --split-size {size}")]
+    SplitIndex { size: u64, index: u64 },
     #[error("nothing is given")]
     NoSecret,
     #[error("{} already has test cases", .0.display())]

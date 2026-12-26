@@ -31,6 +31,10 @@ use crate::{
     style,
 };
 
+mod split;
+
+pub use split::Split;
+
 #[derive(Debug, Error)]
 pub enum Error {
     #[error("the current directory is unknown")]

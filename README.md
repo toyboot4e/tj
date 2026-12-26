@@ -189,6 +189,23 @@ AtCoder problems are tested only with samples.
 - They also run again when Library Checker changes the test cases, which `tj` looks for once a day.
 - On CI, keep `.verify-helper/cache` between runs, and `~/.cache/tj` too if you use Library Checker.
 
+### Several machines
+
+`--split-size` and `--split-index` split the files between the jobs of CI. On GitHub Actions:
+
+```yaml
+strategy:
+  fail-fast: false
+  matrix:
+    index: [0, 1, 2, 3]
+steps:
+  # Check out the library, install tj and restore the cache of this index.
+  - run: tj verify --split-size 4 --split-index ${{ matrix.index }}
+```
+
+- Hashes of the paths decide, so new files don't move the others between jobs. Small libraries can split unevenly.
+- Files for the same judge stay in one job, except for Library Checker, so that the requests are still spaced out.
+
 ### Attributes
 
 | Attribute                          | Meaning                                                             |
