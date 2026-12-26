@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env,
     path::{Component, Path, PathBuf},
 };
 
@@ -11,6 +11,10 @@ use crate::{
     config::{Config, EnvironmentConfig, LanguageConfig},
     files, process,
 };
+
+mod rules;
+
+use rules::{Backend, Rule};
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -79,34 +83,6 @@ pub fn stack_options(cxx: &str) -> &'static [&'static str] {
     }
 }
 
-const CPP_EXTENSIONS: [&str; 4] = ["cpp", "hpp", "cc", "h"];
-
-/// Extensions with their default commands to compile and execute.
-const SCRIPTS: [(&str, Option<&str>, &str); 7] = [
-    ("go", None, "go run {path}"),
-    ("hs", None, "runghc {path}"),
-    ("java", None, "java {path}"),
-    (
-        "nim",
-        Some(
-            "nim cpp -p:. -o:{tempdir}/a.out --nimcache:{tempdir}/nimcache -d:release --hints:off {path}",
-        ),
-        "{tempdir}/a.out",
-    ),
-    (
-        "py",
-        None,
-        // `python3` may be a stub that opens the store on Windows.
-        if cfg!(windows) {
-            "env PYTHONPATH={basedir} python {path}"
-        } else {
-            "env PYTHONPATH={basedir} python3 {path}"
-        },
-    ),
-    ("rb", None, "ruby {path}"),
-    ("ruby", None, "ruby {path}"),
-];
-
 pub enum Language {
     Cpp(Vec<Compiler>),
     /// A binary or an example of a Cargo package.
@@ -159,36 +135,10 @@ enum Builder<'a> {
 
 impl Language {
     #[must_use]
-    pub fn is_supported(config: &Config, path: &Path) -> bool {
-        extension(path).is_some_and(|e| {
-            CPP_EXTENSIONS.contains(&e)
-                || e == "rs"
-                || script(e).is_some()
-                || config.languages.contains_key(e)
-        })
-    }
-
-    /// Tells verification files by their names, or by their comments in Rust.
-    #[must_use]
     pub fn is_verification_file(config: &Config, path: &Path) -> bool {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
-        let is_named = if extension(path) == Some("py") {
-            name.contains(".test.py")
-        } else {
-            has_test_suffix(path) || name.ends_with("_test.nim") || name.ends_with("_test.java")
-        };
-        let is_cargo = || {
-            extension(path) == Some("rs")
-                && !config.languages.contains_key("rs")
-                && fs::read(path).is_ok_and(|source| {
-                    attributes::from_comments(&String::from_utf8_lossy(&source))
-                        .contains_key("PROBLEM")
-                })
-        };
-        Self::is_supported(config, path) && (is_named || is_cargo())
+        extension(path)
+            .and_then(|ext| Rule::find(config, ext))
+            .is_some_and(|(rule, _)| rule.is_verification_file(path))
     }
 
     /// Chooses how to build and run a file by its extension.
@@ -199,52 +149,40 @@ impl Language {
     /// compiler.
     pub fn detect(config: &Config, path: &Path) -> Result<Self, Error> {
         let ext = extension(path).ok_or(Error::NoExtension)?;
-        let language = config.language(ext);
+        let (rule, settings) =
+            Rule::find(config, ext).ok_or_else(|| Error::Unsupported(ext.to_owned()))?;
+        let settings = settings.cloned().unwrap_or_default();
+        let has_commands = settings.compile.is_some() || settings.execute.is_some();
 
-        if CPP_EXTENSIONS.contains(&ext) {
-            if language.is_some_and(|l| l.compile.is_some() || l.execute.is_some()) {
-                return Err(Error::BuiltinCpp(ext.to_owned()));
+        match rule.backend {
+            Backend::Cpp if has_commands => return Err(Error::BuiltinCpp(ext.to_owned())),
+            Backend::Cpp => return Ok(Self::Cpp(compilers(config.languages.get("cpp"))?)),
+            Backend::Cargo => return Ok(Self::Cargo),
+            _ if settings.list_attributes.is_some() => {
+                return Err(Error::ListAttributes(ext.to_owned()));
             }
-            return Ok(Self::Cpp(compilers(config.languages.get("cpp"))?));
-        }
-
-        if ext == "rs" && language.is_none() {
-            return Ok(Self::Cargo);
-        }
-        let (default_compile, default_execute) = script(ext).unzip();
-        if language.is_none() && default_execute.is_none() {
-            return Err(Error::Unsupported(ext.to_owned()));
-        }
-        let language = language.cloned().unwrap_or_default();
-        if language.list_attributes.is_some() {
-            return Err(Error::ListAttributes(ext.to_owned()));
-        }
-        if ext == "nim"
-            && let Some(environments) = &language.environments
-        {
-            return Ok(Self::Nim {
-                environments: environments.iter().map(NimEnvironment::new).collect(),
-                list_dependencies: language.list_dependencies,
-            });
-        }
-        if ext == "java"
-            && !has_test_suffix(path)
-            && language.compile.is_none()
-            && language.execute.is_none()
-        {
-            return Ok(Self::JavaClass {
-                list_dependencies: language.list_dependencies,
-            });
+            Backend::Nim => {
+                if let Some(environments) = &settings.environments {
+                    return Ok(Self::Nim {
+                        environments: environments.iter().map(NimEnvironment::new).collect(),
+                        list_dependencies: settings.list_dependencies,
+                    });
+                }
+            }
+            Backend::JavaClass if !has_commands && !rules::DOT_TEST.matches(path) => {
+                return Ok(Self::JavaClass {
+                    list_dependencies: settings.list_dependencies,
+                });
+            }
+            Backend::JavaClass | Backend::Commands => {}
         }
         Ok(Self::Templates {
-            compile: language
-                .compile
-                .or_else(|| default_compile.flatten().map(str::to_owned)),
-            execute: language
+            compile: settings.compile.or_else(|| rule.compile.map(str::to_owned)),
+            execute: settings
                 .execute
-                .or_else(|| default_execute.map(str::to_owned))
+                .or_else(|| rule.execute.map(str::to_owned))
                 .ok_or_else(|| Error::NoExecute(ext.to_owned()))?,
-            list_dependencies: language.list_dependencies,
+            list_dependencies: settings.list_dependencies,
         })
     }
 
@@ -414,7 +352,12 @@ impl Target<'_> {
             }),
             // We don't know what the file imports, so any file of the language may matter.
             Builder::Nim(_) | Builder::JavaClass | Builder::Templates { .. } => {
-                list(&|file| is_same_language(extension(file), extension(path)))
+                let is_related = |file: &Path| {
+                    extension(file)
+                        .zip(extension(path))
+                        .is_some_and(|(a, b)| rules::is_same_language(a, b))
+                };
+                list(&is_related)
             }
         }
     }
@@ -626,13 +569,6 @@ fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>, Error> {
     Ok(found)
 }
 
-fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {
-    SCRIPTS
-        .iter()
-        .find(|(e, ..)| *e == extension)
-        .map(|&(_, compile, execute)| (compile, execute))
-}
-
 fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
     let default_flags = |cxx: &str| {
         ["--std=c++17", "-O2", "-Wall"]
@@ -729,18 +665,6 @@ fn format_word(
 
 fn executable(tempdir: &Path) -> String {
     display(&tempdir.join("a.out"))
-}
-
-/// Tells whether files with the extensions may import each other.
-fn is_same_language(a: Option<&str>, b: Option<&str>) -> bool {
-    let is_ruby = |extension| matches!(extension, Some("rb" | "ruby"));
-    a == b || (is_ruby(a) && is_ruby(b))
-}
-
-/// Tells whether the name is like `a.test.cpp`.
-fn has_test_suffix(path: &Path) -> bool {
-    path.file_name()
-        .is_some_and(|name| name.to_string_lossy().contains(".test."))
 }
 
 fn extension(path: &Path) -> Option<&str> {

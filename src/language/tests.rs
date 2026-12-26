@@ -1,3 +1,5 @@
+use std::fs;
+
 use super::*;
 
 fn expand_template(template: &str) -> Result<Vec<String>, Error> {

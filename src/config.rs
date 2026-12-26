@@ -49,18 +49,6 @@ pub struct EnvironmentConfig {
 }
 
 impl Config {
-    /// Finds the settings for an extension. `oj-verify` has some of them under the language's name.
-    #[must_use]
-    pub fn language(&self, extension: &str) -> Option<&LanguageConfig> {
-        let names: &[&str] = match extension {
-            "hs" => &["haskell", "hs"],
-            // `oj-verify` reads `ruby` only for `.ruby` files.
-            "rb" => &["rb", "ruby"],
-            _ => &[extension],
-        };
-        names.iter().find_map(|&name| self.languages.get(name))
-    }
-
     /// Loads the config file. Without an explicit path, a missing default file means an empty config.
     ///
     /// # Errors
