@@ -1,0 +1,43 @@
+use std::{collections::BTreeMap, fs, io, path::Path};
+
+use anyhow::{Context, Result};
+use serde::Deserialize;
+
+pub const DEFAULT_PATH: &str = ".verify-helper/config.toml";
+
+#[derive(Debug, Default, Deserialize)]
+pub struct Config {
+    #[serde(default)]
+    pub languages: BTreeMap<String, LanguageConfig>,
+}
+
+#[derive(Debug, Default, Clone, Deserialize)]
+pub struct LanguageConfig {
+    pub environments: Option<Vec<CppEnvironmentConfig>>,
+    pub compile: Option<String>,
+    pub execute: Option<String>,
+    pub list_attributes: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CppEnvironmentConfig {
+    #[serde(rename = "CXX")]
+    pub cxx: String,
+    #[serde(rename = "CXXFLAGS")]
+    pub cxxflags: Option<Vec<String>>,
+}
+
+impl Config {
+    /// Loads the config file. Without an explicit path, a missing default file means an empty config.
+    pub fn load(explicit: Option<&Path>) -> Result<Self> {
+        let path = explicit.unwrap_or_else(|| Path::new(DEFAULT_PATH));
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if explicit.is_none() && e.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(e) => return Err(e).with_context(|| format!("failed to read {}", path.display())),
+        };
+        toml::from_str(&text).with_context(|| format!("failed to parse {}", path.display()))
+    }
+}
