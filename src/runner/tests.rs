@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, sync::Mutex};
 
 use regex::Regex;
 
@@ -21,7 +21,9 @@ fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, Stri
         fs::remove_file(dir.path().join("a.out")).unwrap();
     }
     let (cases, _) = load(dir.path(), &format).unwrap();
-    let (verdict, _, report) = runner.run_case(&cases[0]).unwrap();
+    let outcome = runner.run_case(&cases[0]).unwrap();
+    let report = runner.report(&cases[0], &outcome).unwrap();
+    let verdict = outcome.verdict;
     assert_eq!(runner.run(&cases).unwrap(), verdict == Verdict::Accepted);
     // Reports are colored when the tests run in a terminal.
     let color = Regex::new(r"\x1b\[\d+m").unwrap();
@@ -92,6 +94,53 @@ fn reports() {
     let (status, report) = verdict(&runner, "question\n", None);
     assert_eq!(status, Verdict::Accepted);
     assert!(report.contains("output:\nwrong"), "{report}");
+}
+
+#[test]
+fn reports_stderr_even_if_accepted() {
+    let mut runner = Runner {
+        command: stub("warn debug print 1"),
+        ..Runner::default()
+    };
+    let (status, report) = verdict(&runner, "", Some("1\n"));
+    assert_eq!(status, Verdict::Accepted);
+    assert!(report.ends_with(")\nstderr:\ndebug\n"), "{report}");
+    let (_, report) = verdict(&runner, "", Some("2\n"));
+    assert!(
+        report.ends_with("expected:\n2\nstderr:\ndebug\n"),
+        "{report}"
+    );
+    runner.silent = true;
+    let (_, report) = verdict(&runner, "", Some("1\n"));
+    assert_eq!(report.lines().count(), 1);
+}
+
+#[test]
+fn reports_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let format = Format::new(DEFAULT_FORMAT).unwrap();
+    // The first case takes the longest.
+    for (name, steps) in [("a", "sleep 1 warn a"), ("b", "warn b"), ("c", "warn c")] {
+        let case = Case {
+            name: name.into(),
+            input: steps.into(),
+            output: vec![],
+        };
+        format.write(dir.path(), &case).unwrap();
+    }
+    let (cases, _) = load(dir.path(), &format).unwrap();
+    let runner = Runner {
+        command: stub("run-stdin"),
+        jobs: 3,
+        ..Runner::default()
+    };
+    let log = Mutex::new(String::new());
+    let slots = Slots::new(3);
+    let write = |text: &str| log.lock().unwrap().push_str(text);
+    assert!(runner.run_in(&cases, &slots, &write).unwrap());
+    let log = log.into_inner().unwrap();
+    let errors: Vec<_> = log.lines().filter(|line| line.len() == 1).collect();
+    assert_eq!(errors, ["a", "b", "c"], "{log}");
 }
 
 #[test]

@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     sync::{
         Condvar, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -69,6 +70,87 @@ pub fn try_map<T: Sync, R: Send, E: Send>(
 #[must_use]
 pub fn default_jobs() -> usize {
     thread::available_parallelism().map_or(1, |n| n.get().min(8))
+}
+
+/// Returns the number of threads for programs whose time is measured: half of the CPUs, up to 8.
+///
+/// Programs that share every CPU take longer, and could exceed their time limits.
+#[must_use]
+pub fn timed_jobs() -> usize {
+    thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 8))
+}
+
+/// Prints the texts of items that run at the same time in the order of the items.
+///
+/// The first unfinished item prints right away, and the texts of later ones wait for it.
+///
+/// ```
+/// let output = std::sync::Mutex::new(String::new());
+/// let printer = tj::parallel::InOrder::new(|text| output.lock().unwrap().push_str(text));
+/// printer.write(1, "b");
+/// printer.finish(1);
+/// printer.write(0, "a");
+/// printer.finish(0);
+/// assert_eq!(*output.lock().unwrap(), "ab");
+/// ```
+#[derive(Debug)]
+pub struct InOrder<F> {
+    queue: Mutex<Queue>,
+    print: F,
+}
+
+#[derive(Debug, Default)]
+struct Queue {
+    /// The index of the first unfinished item.
+    current: usize,
+    waiting: BTreeMap<usize, Waiting>,
+}
+
+#[derive(Debug, Default)]
+struct Waiting {
+    text: String,
+    is_finished: bool,
+}
+
+impl<F: Fn(&str)> InOrder<F> {
+    pub const fn new(print: F) -> Self {
+        Self {
+            queue: Mutex::new(Queue {
+                current: 0,
+                waiting: BTreeMap::new(),
+            }),
+            print,
+        }
+    }
+
+    /// Prints a text of the item with the index, or keeps it until the earlier items finish.
+    pub fn write(&self, index: usize, text: &str) {
+        let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
+        if index == queue.current {
+            (self.print)(text);
+        } else {
+            queue.waiting.entry(index).or_default().text.push_str(text);
+        }
+    }
+
+    /// Lets the next items print. Every item has to finish, even without any text.
+    pub fn finish(&self, index: usize) {
+        let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
+        queue.waiting.entry(index).or_default().is_finished = true;
+        loop {
+            let current = queue.current;
+            let Some(item) = queue.waiting.remove(&current) else {
+                break;
+            };
+            if !item.text.is_empty() {
+                (self.print)(&item.text);
+            }
+            if !item.is_finished {
+                break;
+            }
+            queue.current += 1;
+        }
+    }
 }
 
 /// Limits how many programs run at the same time across threads.

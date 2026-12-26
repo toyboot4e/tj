@@ -180,6 +180,12 @@ fn files_run_in_parallel_without_mixing_output() {
             "{stderr}"
         );
     }
+    let order: Vec<_> = stderr
+        .split("verify: ")
+        .skip(1)
+        .map(|block| &block[..1])
+        .collect();
+    assert_eq!(order.concat(), "01234567", "{stderr}");
     let cache = project.work().join(".verify-helper/cache");
     let is_build = |entry: std::io::Result<std::fs::DirEntry>| {
         let name = entry.unwrap().file_name();

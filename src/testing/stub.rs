@@ -37,6 +37,7 @@ fn main() -> Result<ExitCode> {
         };
         match step.as_str() {
             "print" => println!("{}", argument()?),
+            "warn" => eprintln!("{}", argument()?),
             "write" => print!("{}", argument()?),
             "cat" => print!("{}", read_stdin()?),
             "multiply" => println!("{}", read_number()? * argument()?.parse::<i64>()?),
@@ -91,6 +92,11 @@ fn main() -> Result<ExitCode> {
                     .filter(|line| !line.starts_with('#'))
                     .flat_map(str::split_whitespace);
                 steps = words.map(str::to_owned).chain(steps).collect();
+            }
+            "run-stdin" => {
+                let script = read_stdin()?;
+                let words = script.split_whitespace().map(str::to_owned);
+                steps = words.chain(steps).collect();
             }
             "save-stdin" => fs::write(home()?.join("clipboard"), read_stdin()?)?,
             "save-url" => fs::write(home()?.join("opened"), argument()?)?,

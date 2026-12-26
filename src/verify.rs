@@ -4,7 +4,7 @@ use std::{
     process::{ExitStatus, Stdio},
     str::FromStr,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -23,7 +23,7 @@ use crate::{
     http::Client,
     judge::{self, Cache, Downloads, Judge, Problem},
     language::{self, Language, Target},
-    parallel::{self, Slots},
+    parallel::{self, InOrder, Slots},
     paths, process,
     record::{self, Record, Records},
     runner::{self, Runner},
@@ -151,30 +151,18 @@ pub fn run(
         slots: Slots::new(options.jobs),
         records: Records::new(judge::records_dir()),
     };
-    let verify = |path: &PathBuf| {
+    let verify = |path: &Path, log: Log<'_>| {
         if !options.force && verifier.is_unchanged(path) {
             return Outcome::Unchanged;
         }
         if options.timeout.is_some_and(|t| start.elapsed() >= t) {
             return Outcome::Skipped;
         }
-        if options.jobs <= 1 {
-            return verifier.verify(path, &|text| eprint!("{text}"));
-        }
-        // Print everything about a file together, so that files don't mix.
-        let buffer = Mutex::new(String::new());
-        let outcome = verifier.verify(path, &|text| {
-            buffer
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push_str(text);
-        });
-        eprint!(
-            "{}",
-            buffer.into_inner().unwrap_or_else(PoisonError::into_inner)
-        );
-        outcome
+        verifier.verify(path, log)
     };
+    // Files print in order, so that they don't mix.
+    let printer = InOrder::new(|text: &str| eprint!("{text}"));
+    let indexed: Vec<_> = paths.iter().enumerate().collect();
     let finished = AtomicBool::new(false);
     let outcomes = thread::scope(|scope| {
         scope.spawn(|| {
@@ -183,7 +171,11 @@ pub fn run(
                     || options.timeout.is_some_and(|t| start.elapsed() >= t)
             });
         });
-        let outcomes = parallel::map(&paths, options.jobs, verify);
+        let outcomes = parallel::map(&indexed, options.jobs, |&(i, path)| {
+            let outcome = verify(path, &|text| printer.write(i, text));
+            printer.finish(i);
+            outcome
+        });
         finished.store(true, Ordering::Relaxed);
         outcomes
     });
@@ -342,6 +334,7 @@ impl Verifier<'_> {
             let execution = self
                 .slots
                 .run(|| process::execute(&runner.command, Stdio::null(), runner.time_limit))?;
+            log(&String::from_utf8_lossy(&execution.stderr));
             if execution.timed_out {
                 return Err(Error::TimedOut);
             }

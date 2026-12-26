@@ -1,6 +1,6 @@
 use std::{
     env::{self, consts::EXE_SUFFIX},
-    io::{self, Read},
+    io::{self, Read, Write as _},
     path::PathBuf,
     process::{Command, ExitStatus, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
@@ -19,6 +19,8 @@ pub use platform::{raise_stack_limit, shell};
 mod platform;
 
 const OUTPUT_LIMIT: u64 = 1 << 30;
+/// How much of stderr to keep. Programs can print more, which is dropped.
+const ERROR_LIMIT: u64 = 1 << 26;
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -67,6 +69,7 @@ pub struct Execution {
     /// Peak memory usage in bytes.
     pub memory: u64,
     pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 impl Execution {
@@ -121,7 +124,7 @@ pub fn output(argv: &[String]) -> Result<String, Error> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Runs a command and captures its stdout. Kills it after the time limit, and in any case the
+/// Runs a command and captures its output. Kills it after the time limit, and in any case the
 /// processes that it leaves behind.
 ///
 /// # Errors
@@ -130,10 +133,14 @@ pub fn output(argv: &[String]) -> Result<String, Error> {
 pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Execution, Error> {
     let start = Instant::now();
     let mut command = command(argv)?;
-    command.stdin(stdin).stdout(Stdio::piped());
+    command
+        .stdin(stdin)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let (mut child, group) = Group::spawn(&mut command).map_err(Error::start(argv))?;
     drop(command);
     let mut stdout = child.stdout.take();
+    let mut stderr = child.stderr.take();
 
     let (done, is_done) = mpsc::channel::<()>();
     thread::scope(|scope| {
@@ -141,6 +148,15 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
             let mut buffer = vec![];
             if let Some(stdout) = &mut stdout {
                 stdout.take(OUTPUT_LIMIT).read_to_end(&mut buffer)?;
+            }
+            Ok(buffer)
+        });
+        let error_reader = scope.spawn(move || {
+            let mut buffer = vec![];
+            if let Some(stderr) = &mut stderr {
+                stderr.take(ERROR_LIMIT).read_to_end(&mut buffer)?;
+                // Closing the pipe instead would kill the program.
+                io::copy(stderr, &mut io::sink())?;
             }
             Ok(buffer)
         });
@@ -163,9 +179,13 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
         let timed_out = watchdog
             .join()
             .map_err(|_| Error::Panicked(argv[0].clone()))?;
-        // Leftover children would keep the pipe open.
+        // Leftover children would keep the pipes open.
         group.kill();
         let stdout = reader
+            .join()
+            .map_err(|_| Error::Panicked(argv[0].clone()))?
+            .map_err(Error::lost(argv))?;
+        let stderr = error_reader
             .join()
             .map_err(|_| Error::Panicked(argv[0].clone()))?
             .map_err(Error::lost(argv))?;
@@ -176,17 +196,21 @@ pub fn execute(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result
             elapsed,
             memory: usage.rusage.maxrss,
             stdout,
+            stderr,
         })
     })
 }
 
-/// Does the same as [`execute`], but returns only what the program prints to stdout.
+/// Does the same as [`execute`], but returns only what the program prints to stdout, and shows its
+/// stderr when it ends.
 ///
 /// # Errors
 ///
 /// Fails if the command cannot be started, exits with a non-zero status or takes too long.
 pub fn capture(argv: &[String], stdin: Stdio, limit: Option<Duration>) -> Result<Vec<u8>, Error> {
     let execution = execute(argv, stdin, limit)?;
+    // There is nowhere to report that stderr is closed.
+    let _ = io::stderr().write_all(&execution.stderr);
     if !execution.succeeded() {
         return Err(Error::Failed {
             command: join(argv)?,

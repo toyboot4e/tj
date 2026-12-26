@@ -7,8 +7,9 @@ fn run_stub(steps: &str, limit: Option<Duration>) -> Execution {
 
 #[test]
 fn captures_output_and_status() {
-    let execution = run_stub("write hello exit 3", None);
+    let execution = run_stub("write hello warn careful exit 3", None);
     assert_eq!(execution.stdout, b"hello");
+    assert_eq!(execution.stderr.trim_ascii_end(), b"careful");
     assert_eq!(execution.status.code(), Some(3));
     assert!(!execution.succeeded());
     assert!(!execution.timed_out);

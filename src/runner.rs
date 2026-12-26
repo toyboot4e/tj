@@ -12,7 +12,7 @@ use crate::{
     case::{self, CaseFiles, Format},
     compare::Comparator,
     files,
-    parallel::{self, Slots},
+    parallel::{self, InOrder, Slots},
     process::{self, Execution},
     style,
 };
@@ -60,6 +60,18 @@ impl fmt::Display for Verdict {
     }
 }
 
+impl Verdict {
+    /// Colors a text by whether the solution is accepted.
+    #[must_use]
+    pub fn paint(self, text: &str) -> String {
+        if self == Self::Accepted {
+            style::green(text)
+        } else {
+            style::red(text)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Display {
     #[default]
@@ -67,6 +79,51 @@ pub enum Display {
     /// Show inputs and outputs in full.
     All,
     Diff,
+}
+
+/// The result of running a solution on a test case.
+#[derive(Debug)]
+pub struct Outcome {
+    pub verdict: Verdict,
+    pub execution: Execution,
+    /// The exit status of a solution that failed, or what the checker prints.
+    pub notes: String,
+}
+
+/// The part of an [`Outcome`] that a summary needs.
+#[derive(Debug, Clone, Copy)]
+pub struct Measurements {
+    pub verdict: Verdict,
+    pub elapsed: Duration,
+    /// Peak memory usage in bytes.
+    pub memory: u64,
+}
+
+impl Measurements {
+    fn is_accepted(&self) -> bool {
+        self.verdict == Verdict::Accepted
+    }
+}
+
+impl Outcome {
+    #[must_use]
+    pub const fn measurements(&self) -> Measurements {
+        Measurements {
+            verdict: self.verdict,
+            elapsed: self.execution.elapsed,
+            memory: self.execution.memory,
+        }
+    }
+
+    /// Shows the verdict, the name of the test case, the time and the memory in one line.
+    #[must_use]
+    pub fn headline(&self, name: &str) -> String {
+        let Execution {
+            elapsed, memory, ..
+        } = self.execution;
+        let label = self.verdict.paint(&self.verdict.to_string());
+        format!("{label} {name} ({})", measured(elapsed, memory))
+    }
 }
 
 /// Runs a solution against test cases.
@@ -85,8 +142,8 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// Runs the solution, reports each result on stderr, and returns whether every test case is
-    /// accepted.
+    /// Runs the solution, reports the results on stderr in the order of the test cases, and returns
+    /// whether every test case is accepted.
     ///
     /// # Errors
     ///
@@ -111,35 +168,33 @@ impl Runner {
         if cases.is_empty() {
             return Err(Error::NoCases);
         }
-        let results = parallel::map(cases, self.jobs, |case| {
-            let (verdict, execution, report) = slots.run(|| self.run_case(case))?;
-            log(&report);
-            Ok((verdict, execution.elapsed, execution.memory))
+        let printer = InOrder::new(log);
+        let indexed: Vec<_> = cases.iter().enumerate().collect();
+        let results = parallel::map(&indexed, self.jobs, |&(i, case)| {
+            let result = slots.run(|| {
+                let outcome = self.run_case(case)?;
+                let report = self.report(case, &outcome)?;
+                Ok((outcome, report))
+            });
+            if let Ok((_, report)) = &result {
+                printer.write(i, report);
+            }
+            printer.finish(i);
+            result.map(|(outcome, _)| outcome.measurements())
         })
         .into_iter()
         .collect::<Result<Vec<_>, Error>>()?;
 
-        let accepted = results
-            .iter()
-            .filter(|(verdict, ..)| *verdict == Verdict::Accepted)
-            .count();
-        let slowest = results.iter().map(|r| r.1).max().unwrap_or_default();
-        let heaviest = results.iter().map(|r| r.2).max().unwrap_or_default();
-        let summary = format!("{accepted}/{} accepted", cases.len());
-        log(&format!(
-            "{} (max {:.3} s, {} MB)\n",
-            if accepted == cases.len() {
-                style::green(&summary)
-            } else {
-                style::red(&summary)
-            },
-            slowest.as_secs_f64(),
-            heaviest / MEGABYTE
-        ));
-        Ok(accepted == cases.len())
+        log(&format!("{}\n", summary(&results)));
+        Ok(results.iter().all(Measurements::is_accepted))
     }
 
-    fn run_case(&self, case: &CaseFiles) -> Result<(Verdict, Execution, String), Error> {
+    /// Runs the solution on a test case.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file cannot be read, or if a program cannot be started.
+    pub fn run_case(&self, case: &CaseFiles) -> Result<Outcome, Error> {
         let input = files::open(&case.input)?;
         let execution = process::execute(&self.command, input.into(), self.time_limit)?;
         let expected = case.output.as_deref().map(files::read).transpose()?;
@@ -161,8 +216,11 @@ impl Runner {
             Verdict::WrongAnswer
         };
 
-        let report = self.report(case, verdict, &execution, expected.as_deref(), &notes)?;
-        Ok((verdict, execution, report))
+        Ok(Outcome {
+            verdict,
+            execution,
+            notes,
+        })
     }
 
     fn is_accepted(
@@ -181,65 +239,73 @@ impl Runner {
         argv.push(display(actual_file.path()));
         argv.extend(case.output.as_deref().map(display));
         let execution = process::execute(&argv, Stdio::null(), None)?;
-        notes.push_str(&String::from_utf8_lossy(&execution.stdout));
+        for output in [&execution.stdout, &execution.stderr] {
+            notes.push_str(&String::from_utf8_lossy(output));
+        }
         Ok(execution.succeeded())
     }
 
-    fn report(
-        &self,
-        case: &CaseFiles,
-        verdict: Verdict,
-        execution: &Execution,
-        expected: Option<&[u8]>,
-        notes: &str,
-    ) -> Result<String, files::Error> {
-        let label = verdict.to_string();
-        let label = if verdict == Verdict::Accepted {
-            style::green(&label)
-        } else {
-            style::red(&label)
-        };
-        let mut report = format!(
-            "{label} {} ({:.3} s, {} MB)\n",
-            case.name,
-            execution.elapsed.as_secs_f64(),
-            execution.memory / MEGABYTE
-        );
-        let has_details = verdict != Verdict::Accepted || expected.is_none();
-        if self.silent || !has_details {
+    fn report(&self, case: &CaseFiles, outcome: &Outcome) -> Result<String, files::Error> {
+        let mut report = outcome.headline(&case.name) + "\n";
+        if self.silent {
             return Ok(report);
         }
-
-        let mut section = |title: &str, content: &[u8]| {
-            let content = String::from_utf8_lossy(content);
+        let is_expected = outcome.verdict == Verdict::Accepted && case.output.is_some();
+        let sections = if is_expected {
+            stderr_section(&outcome.execution).into_iter().collect()
+        } else {
+            self.sections(case, outcome)?
+        };
+        for (title, content) in sections {
             let content = if self.display == Display::All {
-                content.into_owned()
+                content
             } else {
                 shorten(&content)
             };
             report.extend([&style::bold(title), "\n", content.trim_end(), "\n"]);
-        };
-        section("input:", &files::read(&case.input)?);
-        match expected {
-            Some(expected) if self.display == Display::Diff => {
-                let expected = String::from_utf8_lossy(expected);
-                let actual = String::from_utf8_lossy(&execution.stdout);
-                let diff = TextDiff::from_lines(&expected, &actual);
-                let diff = diff.unified_diff().header("expected", "output").to_string();
-                section("diff:", diff.as_bytes());
-            }
-            _ => {
-                section("output:", &execution.stdout);
-                if let Some(expected) = expected {
-                    section("expected:", expected);
-                }
-            }
-        }
-        if !notes.is_empty() {
-            section("note:", notes.as_bytes());
         }
         Ok(report)
     }
+
+    /// Returns the texts that explain an outcome with their titles, in full.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a file of the test case cannot be read.
+    pub fn sections(
+        &self,
+        case: &CaseFiles,
+        outcome: &Outcome,
+    ) -> Result<Vec<Section>, files::Error> {
+        let text = |content: &[u8]| String::from_utf8_lossy(content).into_owned();
+        let output = text(&outcome.execution.stdout);
+        let expected = case.output.as_deref().map(files::read).transpose()?;
+        let mut sections = vec![("input:", text(&files::read(&case.input)?))];
+        match expected.as_deref().map(text) {
+            Some(expected) if self.display == Display::Diff => {
+                let diff = TextDiff::from_lines(&expected, &output);
+                let diff = diff.unified_diff().header("expected", "output").to_string();
+                sections.push(("diff:", diff));
+            }
+            expected => {
+                sections.push(("output:", output));
+                sections.extend(expected.map(|expected| ("expected:", expected)));
+            }
+        }
+        sections.extend(stderr_section(&outcome.execution));
+        if !outcome.notes.is_empty() {
+            sections.push(("note:", outcome.notes.clone()));
+        }
+        Ok(sections)
+    }
+}
+
+/// A title and a text.
+pub type Section = (&'static str, String);
+
+fn stderr_section(execution: &Execution) -> Option<Section> {
+    let text = String::from_utf8_lossy(&execution.stderr);
+    (!text.is_empty()).then(|| ("stderr:", text.into_owned()))
 }
 
 /// Finds the cases in a directory and the checker that belongs to them.
@@ -277,6 +343,25 @@ fn shorten(text: &str) -> String {
 
 fn display(path: &Path) -> String {
     path.display().to_string()
+}
+
+/// Counts the accepted test cases, and shows the longest time and the peak memory usage.
+#[must_use]
+pub fn summary(results: &[Measurements]) -> String {
+    let accepted = results.iter().filter(|r| r.is_accepted()).count();
+    let count = format!("{accepted}/{} accepted", results.len());
+    let count = if accepted == results.len() {
+        style::green(&count)
+    } else {
+        style::red(&count)
+    };
+    let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
+    let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
+    format!("{count} (max {})", measured(slowest, heaviest))
+}
+
+fn measured(elapsed: Duration, memory: u64) -> String {
+    format!("{:.3} s, {} MB", elapsed.as_secs_f64(), memory / MEGABYTE)
 }
 
 #[cfg(test)]

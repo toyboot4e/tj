@@ -36,13 +36,13 @@ error: test already has test cases
 
 ```console
 $ tj test
-AC sample-1 (0.082 s, 2 MB)
-AC sample-2 (0.004 s, 2 MB)
-AC sample-3 (0.003 s, 2 MB)
-3/3 accepted (max 0.082 s, 2 MB)
+AC sample-1 (0.019 s, 2 MB)
+AC sample-2 (0.019 s, 2 MB)
+AC sample-3 (0.019 s, 2 MB)
+3/3 accepted (max 0.019 s, 2 MB)
 $ tj test -c ./wrong
-AC sample-1 (0.020 s, 2 MB)
-RE sample-2 (0.003 s, 2 MB)
+AC sample-1 (0.021 s, 2 MB)
+RE sample-2 (0.021 s, 2 MB)
 input:
 0
 output:
@@ -51,14 +51,14 @@ expected:
 0
 note:
 exit status: 1
-WA sample-3 (0.003 s, 2 MB)
+WA sample-3 (0.021 s, 2 MB)
 input:
 2000000000
 output:
 -294967296
 expected:
 4000000000
-1/3 accepted (max 0.020 s, 2 MB)
+1/3 accepted (max 0.021 s, 2 MB)
 $ tj test -c ./wrong --diff sample-3
 WA sample-3 (0.003 s, 2 MB)
 input:
@@ -70,15 +70,23 @@ diff:
 -4000000000
 +-294967296
 0/1 accepted (max 0.003 s, 2 MB)
+$ tj test -c ./debug sample-1 sample-2
+AC sample-1 (0.183 s, 2 MB)
+stderr:
+n = 3
+AC sample-2 (0.183 s, 2 MB)
+stderr:
+n = 0
+2/2 accepted (max 0.183 s, 2 MB)
 $ tj test -c ./slow --tle 0.2 sample-1
-TLE sample-1 (0.203 s, 2 MB)
+TLE sample-1 (0.205 s, 2 MB)
 input:
 3
 output:
 
 expected:
 6
-0/1 accepted (max 0.203 s, 2 MB)
+0/1 accepted (max 0.205 s, 2 MB)
 ```
 
 ## test-reactive

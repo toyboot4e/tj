@@ -254,6 +254,11 @@ fn prepare(project: &Project, name: &str) {
                 "home/wrong",
                 "read n; [ $n != 0 ] || exit 1; echo $(((n * 2 + (1 << 31)) % (1 << 32) - (1 << 31)))",
             );
+            script(
+                project,
+                "home/debug",
+                "read n; echo \"n = $n\" >&2; echo $((n * 2))",
+            );
             script(project, "home/slow", "sleep 10");
         }
         "test-reactive" => {

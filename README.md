@@ -135,6 +135,12 @@ For other judges and Codeforces gyms, run `tj listen` outside of a contest direc
 
 To use system test cases of yukicoder or submit there, save an API key with `tj login yukicoder` or set `$YUKICODER_TOKEN`.
 
+### Running test cases
+
+`tj test` runs test cases in parallel, and shows the results in the order of their names. What the solution prints to stderr appears with the test case it belongs to.
+
+It uses half of the CPUs, up to 8, as programs that compete for the CPU take longer. Use `-j 1` if a time is close to the limit.
+
 ### Finding a failing case
 
 Generate random inputs until your solution and a naive one disagree:
@@ -170,7 +176,7 @@ Name a file `*.test.*` and point it at a problem:
 ```sh
 tj verify                     # every verification file
 tj verify a.test.cpp          # chosen files
-tj verify -j 4                # up to 4 programs at the same time
+tj verify -j 4                # up to 4 programs at the same time, with the output in order
 ```
 
 AtCoder problems are tested only with samples.

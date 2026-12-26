@@ -40,3 +40,31 @@ fn default_jobs_follow_cpus() {
     assert!((1..=8).contains(&jobs));
     assert_eq!(jobs == 1, cpus == 1);
 }
+
+#[test]
+fn timed_jobs_leave_cpus_free() {
+    let cpus = thread::available_parallelism().unwrap().get();
+    let jobs = timed_jobs();
+    assert!((1..=8).contains(&jobs));
+    assert!(jobs == 1 || jobs * 2 <= cpus);
+}
+
+#[test]
+fn prints_in_order() {
+    let output = Mutex::new(String::new());
+    let printer = InOrder::new(|text| output.lock().unwrap().push_str(text));
+    let shown = || output.lock().unwrap().clone();
+    printer.write(1, "b");
+    printer.finish(2);
+    assert_eq!(shown(), "");
+    printer.write(0, "a");
+    assert_eq!(shown(), "a");
+    printer.finish(0);
+    // The next item continues without waiting for its end.
+    assert_eq!(shown(), "ab");
+    printer.write(1, "c");
+    assert_eq!(shown(), "abc");
+    printer.finish(1);
+    printer.write(3, "d");
+    assert_eq!(shown(), "abcd");
+}

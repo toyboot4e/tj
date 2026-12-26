@@ -152,9 +152,10 @@ pub(super) struct Test {
     #[arg(long)]
     mle: Option<u64>,
 
-    /// Number of test cases to run in parallel
-    #[arg(short, long, default_value_t = 1)]
-    jobs: usize,
+    /// Number of test cases to run in parallel. Use 1 to measure the time accurately [default: half
+    /// of the CPUs, up to 8]
+    #[arg(short, long)]
+    jobs: Option<usize>,
 
     /// Show differences from the expected output
     #[arg(short = 'D', long)]
@@ -202,7 +203,7 @@ impl Test {
             checker,
             time_limit: self.tle,
             memory_limit: self.mle,
-            jobs: self.jobs,
+            jobs: self.jobs.unwrap_or_else(parallel::timed_jobs),
             display: if self.diff {
                 Display::Diff
             } else if self.full {
@@ -373,6 +374,7 @@ fn generate(
         .transpose()?;
     if let Some(command) = hack {
         let execution = process::execute(command, stdin()?, tle)?;
+        eprint!("{}", String::from_utf8_lossy(&execution.stderr));
         let is_correct = execution.succeeded()
             && output
                 .as_ref()
