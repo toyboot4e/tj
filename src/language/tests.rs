@@ -34,6 +34,7 @@ fn ignore_by_compiler() {
         Target {
             attributes: Attributes::from([(key.into(), String::new())]),
             builder: Builder::Cpp(&compiler(cxx)),
+            list_dependencies: None,
         }
         .is_ignored()
     };
@@ -76,10 +77,76 @@ fn detects_languages() {
         ("[languages.xyz]\ncompile = 'x'", "a.test.xyz"),
         ("[languages.cpp]\nexecute = 'x'", "a.test.cpp"),
         ("[languages.cpp]\nenvironments = []", "a.test.cpp"),
+        ("[[languages.cpp.environments]]", "a.test.cpp"),
         ("[languages.py]\nlist_attributes = 'x'", "a.test.py"),
     ] {
         assert!(detect(config, path).is_err(), "{config} {path}");
     }
+}
+
+/// Returns the commands to compile and execute a file with each environment.
+fn commands(config: &str, path: &str) -> Vec<(Vec<String>, Vec<String>)> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "").unwrap();
+    let language = detect(config, path.to_str().unwrap()).unwrap();
+    let shorten = |argv: Vec<String>| {
+        let base = display(dir.path());
+        argv.iter()
+            .map(|word| word.replace(&base, "base"))
+            .collect()
+    };
+    let temp = Path::new("temp");
+    language
+        .targets(&path, dir.path())
+        .unwrap()
+        .iter()
+        .map(|target| {
+            let compile = target.compile_command(&path, dir.path(), temp).unwrap();
+            let execute = target.execute_command(&path, dir.path(), temp).unwrap();
+            (shorten(compile.unwrap_or_default()), shorten(execute))
+        })
+        .collect()
+}
+
+#[test]
+fn settings_under_names_of_languages() {
+    for (config, path, expected) in [
+        ("[languages.haskell]\nexecute = 'x'", "a.test.hs", "x"),
+        ("[languages.hs]\nexecute = 'x'", "a.test.hs", "x"),
+        ("[languages.ruby]\nexecute = 'x'", "a.test.rb", "x"),
+        (
+            "[languages.ruby]\nexecute = 'x'\n[languages.rb]\nexecute = 'y'",
+            "a.test.rb",
+            "y",
+        ),
+    ] {
+        assert_eq!(commands(config, path)[0].1, [expected], "{config}");
+    }
+}
+
+#[test]
+fn nim_environments() {
+    let config = "[[languages.nim.environments]]\ncompile_to = 'c'\nNIMFLAGS = ['-d:x y']\n\
+                  [[languages.nim.environments]]\n";
+    let found = commands(config, "a_test.nim");
+    let compile: Vec<_> = found.iter().map(|(compile, _)| compile).collect();
+    assert_eq!(compile.len(), 2);
+    assert_eq!(compile[0][..3], ["nim", "c", "-p:."]);
+    assert!(compile[0].contains(&"-d:x y".to_owned()));
+    assert_eq!(compile[1][..3], ["nim", "cpp", "-p:."]);
+    assert!(compile[1].contains(&"-d:release".to_owned()));
+}
+
+#[test]
+fn java_classes() {
+    let (compile, execute) = commands("", "a/b/C_test.java").remove(0);
+    assert_eq!(compile[..3], ["javac", "-d", "temp"]);
+    assert_eq!(execute.last().unwrap(), "a.b.C_test");
+    let (compile, execute) = commands("", "a.test.java").remove(0);
+    assert_eq!(compile, Vec::<String>::new());
+    assert_eq!(execute.len(), 2);
 }
 
 #[test]
@@ -93,6 +160,9 @@ fn verification_files() {
     };
     assert!(is_verification_file("a.test.cpp", ""));
     assert!(is_verification_file("a_test.nim", ""));
+    assert!(is_verification_file("a_test.java", ""));
+    assert!(is_verification_file("a.test.py", ""));
+    assert!(!is_verification_file("a.test.x.py", ""));
     assert!(!is_verification_file("a.cpp", ""));
     assert!(!is_verification_file("a.test.txt", ""));
     assert!(is_verification_file(

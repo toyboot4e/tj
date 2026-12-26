@@ -1,6 +1,6 @@
 use std::{
-    fs,
-    path::{Path, PathBuf},
+    env, fs,
+    path::{Component, Path, PathBuf},
 };
 
 use serde::Deserialize;
@@ -8,7 +8,7 @@ use thiserror::Error;
 
 use crate::{
     attributes::{self, Attributes},
-    config::{Config, CppEnvironmentConfig, LanguageConfig},
+    config::{Config, EnvironmentConfig, LanguageConfig},
     files, process,
 };
 
@@ -24,6 +24,10 @@ pub enum Error {
     ListAttributes(String),
     #[error("languages.{0}.execute is not specified")]
     NoExecute(String),
+    #[error("CXX is not specified in languages.cpp.environments")]
+    NoCxx,
+    #[error("the class path is invalid")]
+    ClassPath(#[from] env::JoinPathsError),
     #[error("no C++ compilers found")]
     NoCompilers,
     #[error("the compiler printed no dependencies")]
@@ -85,7 +89,7 @@ const SCRIPTS: [(&str, Option<&str>, &str); 7] = [
     (
         "nim",
         Some(
-            "nim cpp -p:. -d:release --hints:off -o:{tempdir}/a.out --nimcache:{tempdir}/nimcache {path}",
+            "nim cpp -p:. -o:{tempdir}/a.out --nimcache:{tempdir}/nimcache -d:release --hints:off {path}",
         ),
         "{tempdir}/a.out",
     ),
@@ -107,6 +111,15 @@ pub enum Language {
     Cpp(Vec<Compiler>),
     /// A binary or an example of a Cargo package.
     Cargo,
+    Nim {
+        environments: Vec<NimEnvironment>,
+        list_dependencies: Option<String>,
+    },
+    /// A class whose package matches its directory. No class can have the name of a `.test.java`
+    /// file, so the source launcher runs those.
+    JavaClass {
+        list_dependencies: Option<String>,
+    },
     Templates {
         compile: Option<String>,
         execute: String,
@@ -120,19 +133,27 @@ pub struct Compiler {
     flags: Vec<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct NimEnvironment {
+    compile_to: String,
+    flags: Vec<String>,
+}
+
 /// One way to build and run a verification file, with the attributes that apply to it.
 pub struct Target<'a> {
     pub attributes: Attributes,
     builder: Builder<'a>,
+    list_dependencies: Option<&'a str>,
 }
 
 enum Builder<'a> {
     Cpp(&'a Compiler),
     Cargo(CargoTarget),
+    Nim(&'a NimEnvironment),
+    JavaClass,
     Templates {
         compile: Option<&'a str>,
         execute: &'a str,
-        list_dependencies: Option<&'a str>,
     },
 }
 
@@ -154,7 +175,11 @@ impl Language {
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default();
-        let is_named = name.contains(".test.") || name.ends_with("_test.nim");
+        let is_named = if extension(path) == Some("py") {
+            name.contains(".test.py")
+        } else {
+            has_test_suffix(path) || name.ends_with("_test.nim") || name.ends_with("_test.java")
+        };
         let is_cargo = || {
             extension(path) == Some("rs")
                 && !config.languages.contains_key("rs")
@@ -174,7 +199,7 @@ impl Language {
     /// compiler.
     pub fn detect(config: &Config, path: &Path) -> Result<Self, Error> {
         let ext = extension(path).ok_or(Error::NoExtension)?;
-        let language = config.languages.get(ext);
+        let language = config.language(ext);
 
         if CPP_EXTENSIONS.contains(&ext) {
             if language.is_some_and(|l| l.compile.is_some() || l.execute.is_some()) {
@@ -193,6 +218,23 @@ impl Language {
         let language = language.cloned().unwrap_or_default();
         if language.list_attributes.is_some() {
             return Err(Error::ListAttributes(ext.to_owned()));
+        }
+        if ext == "nim"
+            && let Some(environments) = &language.environments
+        {
+            return Ok(Self::Nim {
+                environments: environments.iter().map(NimEnvironment::new).collect(),
+                list_dependencies: language.list_dependencies,
+            });
+        }
+        if ext == "java"
+            && !has_test_suffix(path)
+            && language.compile.is_none()
+            && language.execute.is_none()
+        {
+            return Ok(Self::JavaClass {
+                list_dependencies: language.list_dependencies,
+            });
         }
         Ok(Self::Templates {
             compile: language
@@ -220,6 +262,8 @@ impl Language {
                 .collect::<Vec<_>>()
                 .join("; "),
             Self::Cargo => "cargo".to_owned(),
+            Self::Nim { environments, .. } => format!("nim {environments:?}"),
+            Self::JavaClass { .. } => "javac".to_owned(),
             Self::Templates {
                 compile, execute, ..
             } => format!("{compile:?} {execute}"),
@@ -239,6 +283,23 @@ impl Language {
             Self::Cargo => vec![Target {
                 attributes: comments,
                 builder: Builder::Cargo(CargoTarget::find(path)?),
+                list_dependencies: None,
+            }],
+            Self::Nim {
+                environments,
+                list_dependencies,
+            } => environments
+                .iter()
+                .map(|environment| Target {
+                    attributes: comments.clone(),
+                    builder: Builder::Nim(environment),
+                    list_dependencies: list_dependencies.as_deref(),
+                })
+                .collect(),
+            Self::JavaClass { list_dependencies } => vec![Target {
+                attributes: comments,
+                builder: Builder::JavaClass,
+                list_dependencies: list_dependencies.as_deref(),
             }],
             Self::Templates {
                 compile,
@@ -249,8 +310,8 @@ impl Language {
                 builder: Builder::Templates {
                     compile: compile.as_deref(),
                     execute,
-                    list_dependencies: list_dependencies.as_deref(),
                 },
+                list_dependencies: list_dependencies.as_deref(),
             }],
             Self::Cpp(compilers) => compilers
                 .iter()
@@ -263,6 +324,7 @@ impl Language {
                     Ok(Target {
                         attributes,
                         builder: Builder::Cpp(compiler),
+                        list_dependencies: None,
                     })
                 })
                 .collect::<Result<_, Error>>()?,
@@ -290,6 +352,15 @@ impl Target<'_> {
                 Ok(Some(argv))
             }
             Builder::Cargo(target) => Ok(Some(target.build_command())),
+            Builder::Nim(environment) => Ok(Some(environment.command(path, tempdir))),
+            Builder::JavaClass => Ok(Some(vec![
+                "javac".into(),
+                "-d".into(),
+                display(tempdir),
+                "-sourcepath".into(),
+                display(basedir),
+                display(path),
+            ])),
             Builder::Templates { compile, .. } => compile
                 .map(|template| expand(template, path, basedir, tempdir))
                 .transpose(),
@@ -308,7 +379,13 @@ impl Target<'_> {
         tempdir: &Path,
     ) -> Result<Vec<String>, Error> {
         match &self.builder {
-            Builder::Cpp(_) => Ok(vec![executable(tempdir)]),
+            Builder::Cpp(_) | Builder::Nim(_) => Ok(vec![executable(tempdir)]),
+            Builder::JavaClass => Ok(vec![
+                "java".into(),
+                "-cp".into(),
+                class_path(tempdir)?,
+                class_name(path, basedir),
+            ]),
             Builder::Cargo(target) => Ok(vec![target.executable.clone()]),
             Builder::Templates { execute, .. } => expand(execute, path, basedir, tempdir),
         }
@@ -324,6 +401,10 @@ impl Target<'_> {
             let files = files::list(basedir, filter)?;
             Ok(files.iter().map(|file| basedir.join(file)).collect())
         };
+        if let Some(template) = self.list_dependencies {
+            let output = process::output(&expand(template, path, basedir, Path::new(""))?)?;
+            return Ok(output.lines().map(PathBuf::from).collect());
+        }
         match &self.builder {
             Builder::Cpp(compiler) => compiler.dependencies(path, basedir),
             Builder::Cargo(_) => list(&|file| {
@@ -331,15 +412,10 @@ impl Target<'_> {
                     || file.ends_with("Cargo.toml")
                     || file.ends_with("Cargo.lock")
             }),
-            Builder::Templates {
-                list_dependencies: Some(template),
-                ..
-            } => {
-                let output = process::output(&expand(template, path, basedir, Path::new(""))?)?;
-                Ok(output.lines().map(PathBuf::from).collect())
-            }
             // We don't know what the file imports, so any file of the language may matter.
-            Builder::Templates { .. } => list(&|file| extension(file) == extension(path)),
+            Builder::Nim(_) | Builder::JavaClass | Builder::Templates { .. } => {
+                list(&|file| is_same_language(extension(file), extension(path)))
+            }
         }
     }
 
@@ -439,6 +515,49 @@ impl CargoTarget {
     }
 }
 
+impl NimEnvironment {
+    fn new(config: &EnvironmentConfig) -> Self {
+        let default_flags = || vec!["-d:release".into(), "--hints:off".into()];
+        Self {
+            compile_to: config.compile_to.clone().unwrap_or_else(|| "cpp".into()),
+            flags: config.nimflags.clone().unwrap_or_else(default_flags),
+        }
+    }
+
+    fn command(&self, path: &Path, tempdir: &Path) -> Vec<String> {
+        let mut argv = vec![
+            "nim".into(),
+            self.compile_to.clone(),
+            "-p:.".into(),
+            format!("-o:{}", executable(tempdir)),
+            format!("--nimcache:{}", display(&tempdir.join("nimcache"))),
+        ];
+        argv.extend_from_slice(&self.flags);
+        argv.push(display(path));
+        argv
+    }
+}
+
+/// Puts compiled classes before what the user has in `$CLASSPATH`.
+fn class_path(classes: &Path) -> Result<String, env::JoinPathsError> {
+    let inherited = env::var_os("CLASSPATH").unwrap_or_default();
+    let inherited = env::split_paths(&inherited).filter(|path| !path.as_os_str().is_empty());
+    let paths = std::iter::once(classes.to_owned()).chain(inherited);
+    Ok(env::join_paths(paths)?.to_string_lossy().into_owned())
+}
+
+/// Derives the name of a class from its path, as in `a/b/C.java` for `a.b.C`.
+fn class_name(path: &Path, basedir: &Path) -> String {
+    let path = path.strip_prefix(basedir).unwrap_or(path);
+    let names: Vec<_> = path
+        .with_extension("")
+        .components()
+        .filter(|component| *component != Component::CurDir)
+        .map(|component| component.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    names.join(".")
+}
+
 impl Compiler {
     fn base_command(&self, basedir: &Path) -> Vec<String> {
         let mut argv = vec![self.cxx.clone()];
@@ -534,18 +653,19 @@ fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>, Error> {
             })
             .collect()
     };
-    let configured = |environments: &Vec<CppEnvironmentConfig>| {
+    let configured = |environments: &Vec<EnvironmentConfig>| {
         environments
             .iter()
-            .map(|e| Compiler {
-                cxx: e.cxx.clone(),
-                flags: e.cxxflags.clone().unwrap_or_else(|| default_flags(&e.cxx)),
+            .map(|e| {
+                let cxx = e.cxx.clone().ok_or(Error::NoCxx)?;
+                let flags = e.cxxflags.clone().unwrap_or_else(|| default_flags(&cxx));
+                Ok(Compiler { cxx, flags })
             })
-            .collect()
+            .collect::<Result<_, Error>>()
     };
     let compilers: Vec<_> = config
         .and_then(|c| c.environments.as_ref())
-        .map_or_else(installed, configured);
+        .map_or_else(|| Ok(installed()), configured)?;
     if compilers.is_empty() {
         return Err(Error::NoCompilers);
     }
@@ -609,6 +729,18 @@ fn format_word(
 
 fn executable(tempdir: &Path) -> String {
     display(&tempdir.join("a.out"))
+}
+
+/// Tells whether files with the extensions may import each other.
+fn is_same_language(a: Option<&str>, b: Option<&str>) -> bool {
+    let is_ruby = |extension| matches!(extension, Some("rb" | "ruby"));
+    a == b || (is_ruby(a) && is_ruby(b))
+}
+
+/// Tells whether the name is like `a.test.cpp`.
+fn has_test_suffix(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().contains(".test."))
 }
 
 fn extension(path: &Path) -> Option<&str> {

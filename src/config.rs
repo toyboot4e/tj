@@ -27,7 +27,7 @@ pub struct Config {
 
 #[derive(Debug, Default, Clone, Deserialize)]
 pub struct LanguageConfig {
-    pub environments: Option<Vec<CppEnvironmentConfig>>,
+    pub environments: Option<Vec<EnvironmentConfig>>,
     pub compile: Option<String>,
     pub execute: Option<String>,
     pub list_attributes: Option<String>,
@@ -35,15 +35,32 @@ pub struct LanguageConfig {
     pub list_dependencies: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct CppEnvironmentConfig {
+/// How to compile C++ or Nim. Each language reads only its own fields.
+#[derive(Debug, Default, Clone, Deserialize)]
+pub struct EnvironmentConfig {
     #[serde(rename = "CXX")]
-    pub cxx: String,
+    pub cxx: Option<String>,
     #[serde(rename = "CXXFLAGS")]
     pub cxxflags: Option<Vec<String>>,
+    /// The backend of Nim, such as `cpp`.
+    pub compile_to: Option<String>,
+    #[serde(rename = "NIMFLAGS")]
+    pub nimflags: Option<Vec<String>>,
 }
 
 impl Config {
+    /// Finds the settings for an extension. `oj-verify` has some of them under the language's name.
+    #[must_use]
+    pub fn language(&self, extension: &str) -> Option<&LanguageConfig> {
+        let names: &[&str] = match extension {
+            "hs" => &["haskell", "hs"],
+            // `oj-verify` reads `ruby` only for `.ruby` files.
+            "rb" => &["rb", "ruby"],
+            _ => &[extension],
+        };
+        names.iter().find_map(|&name| self.languages.get(name))
+    }
+
     /// Loads the config file. Without an explicit path, a missing default file means an empty config.
     ///
     /// # Errors

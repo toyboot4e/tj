@@ -33,6 +33,28 @@ fn languages() {
 }
 
 #[test]
+#[ignore = "needs a compiler"]
+fn java_packages() {
+    let project = Project::new(&[(
+        "lib/Double.java",
+        "package lib;\n\npublic class Double {\n    public static int of(int x) {\n        \
+         return x * 2;\n    }\n}\n",
+    )]);
+    let url = project.cache_problem();
+    project.write(
+        "test/Double_test.java",
+        &format!(
+            "// verification-helper: PROBLEM {url}\npackage test;\n\nclass Double_test {{\n    \
+             public static void main(String[] args) {{\n        int x = new \
+             java.util.Scanner(System.in).nextInt();\n        \
+             System.out.println(lib.Double.of(x));\n    }}\n}}\n"
+        ),
+    );
+    project.succeed(&["verify"]);
+    assert!(!project.work().join("lib/Double.class").exists());
+}
+
+#[test]
 #[ignore = "clones the repository of Library Checker"]
 fn library_checker() {
     let project = Project::new(&[]);

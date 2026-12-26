@@ -192,13 +192,21 @@ Medians of three runs on an Apple silicon Mac with 10 cores. The programs were b
 
 yukicoder needs an API key: run `tj login yukicoder` or set `$YUKICODER_TOKEN`.
 
-C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. Rust files must be binaries or examples of a Cargo package. `.verify-helper/config.toml` changes how to run them and adds languages:
+C++, Go, Haskell, Java, Nim, Python, Ruby and Rust work out of the box. Rust files must be binaries or examples of a Cargo package. The package of a Java class must match its directory, except in `.test.java` files, which run on their own. `.verify-helper/config.toml` changes how to run them and adds languages:
 
 ```toml
 # The default is every one of g++ and clang++ in $PATH.
 [[languages.cpp.environments]]
 CXX = "g++"
 CXXFLAGS = ["-std=c++20", "-O2"]
+
+[[languages.nim.environments]]
+compile_to = "c"             # default: "cpp"
+NIMFLAGS = ["-d:release"]
+
+# Haskell and Ruby go by their names, as in oj-verify.
+[languages.haskell]
+execute = "stack runghc {path}"
 
 # Any other language, by file extension. `compile` is optional.
 [languages.d]
