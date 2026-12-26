@@ -24,7 +24,7 @@ use rustix::{
 use similar::TextDiff;
 use tj::{
     cli::Cli,
-    demo::{RECORDINGS, command},
+    demo::{RECORDINGS, command, window_width},
 };
 
 use crate::project::{Project, example};
@@ -132,20 +132,34 @@ fn record(name: &str, recording: &str) -> String {
     let home = root.join("home");
     let mut dir = home.clone();
     let mut text = String::new();
-    for command in recording.lines().filter_map(command) {
+    let mut width = 80;
+    for line in recording.lines() {
+        if let Some(columns) = window_width(line) {
+            writeln!(text, "{line}").unwrap();
+            width = columns;
+        }
+        let Some(command) = command(line) else {
+            continue;
+        };
         writeln!(text, "$ {command}").unwrap();
         if let Some(path) = command.strip_prefix("cd ") {
             dir.push(path);
             continue;
         }
-        let output = run_in_terminal(&project, &root, &dir, command);
+        let output = run_in_terminal(&project, &root, &dir, width, command);
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));
     }
     text
 }
 
 /// Runs a command like a user does, and returns the text that stays on the screen.
-fn run_in_terminal(project: &Project, root: &Path, dir: &Path, command: &str) -> String {
+fn run_in_terminal(
+    project: &Project,
+    root: &Path,
+    dir: &Path,
+    width: u16,
+    command: &str,
+) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     grantpt(&terminal).unwrap();
     unlockpt(&terminal).unwrap();
@@ -160,7 +174,7 @@ fn run_in_terminal(project: &Project, root: &Path, dir: &Path, command: &str) ->
     tcsetattr(&side, OptionalActions::Now, &modes).unwrap();
     let window = Winsize {
         ws_row: 16,
-        ws_col: 80,
+        ws_col: width,
         ws_xpixel: 0,
         ws_ypixel: 0,
     };

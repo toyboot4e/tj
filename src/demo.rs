@@ -29,6 +29,19 @@ pub fn command(line: &str) -> Option<&str> {
         .filter(|command| command.starts_with("tj ") || command.starts_with("cd "))
 }
 
+/// Returns the width of the window for the commands after a line of a recording, if it has one.
+///
+/// ```
+/// use tj::demo::window_width;
+/// assert_eq!(window_width("# In a window with 60 columns"), Some(60));
+/// assert_eq!(window_width("$ tj history"), None);
+/// ```
+#[must_use]
+pub fn window_width(line: &str) -> Option<u16> {
+    let width = line.strip_prefix("# In a window with ")?;
+    width.strip_suffix(" columns")?.parse().ok()
+}
+
 /// Makes the commands of a recording stand out from their output.
 #[must_use]
 pub fn highlight(recording: &str) -> String {
