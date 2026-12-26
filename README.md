@@ -443,6 +443,13 @@ The seven files of [`examples`](examples), with their 164 test cases already dow
 
 Means on an Apple M5 with 10 cores and Clang 23. To measure it yourself, run `nix develop --command just bench` in [`tools`](tools).
 
+16 files of a C++ library, on the test cases of Library Checker:
+
+|                   | `oj-verify -j 1` (default) | `oj-verify -j 5` | `tj verify -j 1` | `tj verify -j 5` (default on 10 cores) |
+|-------------------|----------------------------|------------------|------------------|----------------------------------------|
+| No cache          | 327 s                      | 272 s            | 112 s            | 45 s                                   |
+| Test cases cached | 92 s                       | 61 s             | 70 s             | 23 s                                   |
+
 ## Windows
 
 C++ needs `g++` or `clang++` from [MinGW-w64](https://www.mingw-w64.org/). Differences:
