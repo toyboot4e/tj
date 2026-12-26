@@ -38,6 +38,8 @@ const terminal = new Terminal({
   cursorBlink: true,
   fontFamily: "ui-monospace, Menlo, Consolas, monospace",
   fontSize: 14,
+  // What a cleared screen had can still be read by scrolling up.
+  scrollOnEraseInDisplay: true,
   theme: { background: "#16181d", foreground: "#d8dbe2" },
 });
 const fit = new FitAddon();

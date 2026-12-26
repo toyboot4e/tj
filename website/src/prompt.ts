@@ -46,8 +46,9 @@ export class Prompt {
     this.set("");
   }
 
-  /** Replaces the line and submits it. */
+  /** Clears the screen, then replaces the line and submits it. */
   enter(line: string): void {
+    this.press("\x0c");
     this.set(line);
     this.press("\r");
   }
