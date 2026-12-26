@@ -1,0 +1,167 @@
+use std::{
+    collections::BTreeMap,
+    io::{Cursor, Read},
+};
+
+use anyhow::{Context, Result, bail, ensure};
+use scraper::Html;
+use serde::Deserialize;
+use url::Url;
+use zip::ZipArchive;
+
+use super::atcoder::{previous_element, selector, text};
+use crate::{
+    case::{Case, pair_samples},
+    http::Client,
+};
+
+const ORIGIN: &str = "https://yukicoder.me";
+
+/// A problem on [yukicoder](https://yukicoder.me).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Problem {
+    /// `/problems/no/{number}`
+    Number(u32),
+    /// `/problems/{id}`
+    Id(u32),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Language {
+    pub id: String,
+    pub name: String,
+    pub ver: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Info {
+    problem_id: u32,
+}
+
+impl Problem {
+    pub(super) fn from_path(path: &[&str]) -> Option<Self> {
+        match path {
+            ["problems", "no", number] => number.parse().ok().map(Self::Number),
+            ["problems", id] => id.parse().ok().map(Self::Id),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn url(&self) -> String {
+        format!("{ORIGIN}/{}", self.path())
+    }
+
+    fn path(&self) -> String {
+        match self {
+            Self::Number(number) => format!("problems/no/{number}"),
+            Self::Id(id) => format!("problems/{id}"),
+        }
+    }
+
+    pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>> {
+        parse_samples(&client.get_text(&self.url())?)
+    }
+
+    pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>> {
+        ensure!(
+            client.session().yukicoder.is_some(),
+            "yukicoder needs an API key: run `toy-verify login yukicoder` or set $YUKICODER_TOKEN"
+        );
+        parse_zip(&client.get(&format!("{}/testcase.zip", self.url()))?)
+    }
+
+    /// Submits a solution and returns the response of the judge.
+    pub fn submit(&self, client: &Client, language: &str, code: &[u8]) -> Result<String> {
+        let info: Info = client.get_json(&format!("{ORIGIN}/api/v1/{}", self.path()))?;
+        let url = format!("{ORIGIN}/api/v1/problems/{}/submit", info.problem_id);
+        let (content_type, body) = multipart(&[("lang", language.as_bytes()), ("source", code)]);
+        let response = client.post(&Url::parse(&url)?, &content_type, &body)?;
+        let message = String::from_utf8_lossy(&response.body).into_owned();
+        if response.status != 200 {
+            bail!("yukicoder returned {}: {message}", response.status);
+        }
+        Ok(message)
+    }
+}
+
+pub fn languages(client: &Client) -> Result<Vec<Language>> {
+    client.get_json(&format!("{ORIGIN}/api/v1/languages"))
+}
+
+pub fn is_logged_in(client: &Client) -> Result<bool> {
+    let url = Url::parse(&format!("{ORIGIN}/api/v1/authUser"))?;
+    Ok(client.session().yukicoder.is_some() && client.get_once(&url)?.status == 200)
+}
+
+fn parse_samples(html: &str) -> Result<Vec<Case>> {
+    let html = Html::parse_document(html);
+    let blocks = html
+        .select(&selector(".sample pre")?)
+        .filter_map(|pre| {
+            let title = previous_element(pre).filter(|e| e.value().name() == "h6")?;
+            Some((text(title), text(pre)))
+        })
+        .collect::<Vec<_>>();
+    pair_samples(blocks)
+}
+
+/// Reads `test_in/NAME` and `test_out/NAME`. Archives may contain unrelated files as well.
+fn parse_zip(data: &[u8]) -> Result<Vec<Case>> {
+    let mut archive = ZipArchive::new(Cursor::new(data)).context("invalid ZIP file")?;
+    let mut inputs = BTreeMap::new();
+    let mut outputs = BTreeMap::new();
+    for i in 0..archive.len() {
+        let mut file = archive.by_index(i)?;
+        let path = file.name().to_owned();
+        let (files, name) = if let Some(name) = path.strip_prefix("test_in/") {
+            (&mut inputs, name)
+        } else if let Some(name) = path.strip_prefix("test_out/") {
+            (&mut outputs, name)
+        } else {
+            continue;
+        };
+        if !name.is_empty() && !name.contains('/') {
+            let mut content = vec![];
+            file.read_to_end(&mut content)?;
+            files.insert(name.to_owned(), content);
+        }
+    }
+    Ok(inputs
+        .into_iter()
+        .filter_map(|(name, input)| {
+            Some(Case {
+                output: outputs.remove(&name)?,
+                name,
+                input,
+            })
+        })
+        .collect())
+}
+
+fn multipart(fields: &[(&str, &[u8])]) -> (String, Vec<u8>) {
+    let mut boundary = "toy-verify-boundary".to_owned();
+    while fields.iter().any(|(_, value)| {
+        value
+            .windows(boundary.len())
+            .any(|w| w == boundary.as_bytes())
+    }) {
+        boundary.push('x');
+    }
+    let mut body = vec![];
+    for (name, value) in fields {
+        body.extend_from_slice(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n")
+                .as_bytes(),
+        );
+        body.extend_from_slice(value);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,8 +1,19 @@
-//! Verifies competitive programming libraries against online judges.
+//! Command line tools for competitive programming.
 
 pub mod attributes;
+pub mod case;
+pub mod cli;
+pub mod companion;
+pub mod compare;
 pub mod config;
+pub mod dirs;
+pub mod http;
 pub mod judge;
 pub mod language;
+pub mod parallel;
 pub mod process;
+pub mod project;
+pub mod runner;
+pub mod session;
+pub mod style;
 pub mod verify;

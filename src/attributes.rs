@@ -5,11 +5,14 @@ use regex::Regex;
 pub type Attributes = BTreeMap<String, String>;
 
 #[expect(clippy::unwrap_used, reason = "the pattern is a constant")]
-static SPECIAL_COMMENT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:verify|verification)-helper:\s*([0-9A-Z_]+)(?:\s(.*))?$").unwrap()
+static COMMENT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\b(verification-helper|verify-helper|competitive-verifier):\s*(?<key>[A-Z0-9_]+)(\s+(?<value>.*))?$",
+    )
+    .unwrap()
 });
 
-/// Collects `verification-helper: KEY value` comments.
+/// Collects `verification-helper: KEY value` comments. `competitive-verifier:` works as well.
 ///
 /// ```
 /// let source = "// verification-helper: PROBLEM https://judge.yosupo.jp/problem/aplusb";
@@ -20,10 +23,10 @@ static SPECIAL_COMMENT: LazyLock<Regex> = LazyLock::new(|| {
 pub fn from_comments(source: &str) -> Attributes {
     source
         .lines()
-        .filter_map(|line| SPECIAL_COMMENT.captures(line))
-        .map(|c| {
-            let value = c.get(2).map_or("", |m| m.as_str().trim());
-            (c[1].to_owned(), value.to_owned())
+        .filter_map(|line| COMMENT.captures(line.trim_end()))
+        .map(|captures| {
+            let get = |name| captures.name(name).map_or("", |m| m.as_str()).to_owned();
+            (get("key"), get("value"))
         })
         .collect()
 }
@@ -54,31 +57,4 @@ fn unquote(s: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn comments() {
-        let attributes = from_comments(
-            "// verification-helper: PROBLEM https://example.com/a \r\n\
-             # verify-helper: ERROR 1e-6\n\
-             // verification-helper: IGNORE\n\
-             // verification-helper: lowercase ignored\n",
-        );
-        assert_eq!(attributes.len(), 3);
-        assert_eq!(attributes["PROBLEM"], "https://example.com/a");
-        assert_eq!(attributes["ERROR"], "1e-6");
-        assert_eq!(attributes["IGNORE"], "");
-    }
-
-    #[test]
-    fn macros() {
-        let attributes = from_macros(
-            "#define PROBLEM \"https://example.com/a\"\n#define ERROR 1e-6\n#define IGNORE\n#define Q \"\n",
-        );
-        assert_eq!(attributes["PROBLEM"], "https://example.com/a");
-        assert_eq!(attributes["ERROR"], "1e-6");
-        assert_eq!(attributes["IGNORE"], "");
-        assert_eq!(attributes["Q"], "\"");
-    }
-}
+mod tests;

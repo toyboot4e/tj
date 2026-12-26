@@ -1,6 +1,11 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result, bail, ensure};
+
+use serde::Deserialize;
 
 use crate::{
     attributes::{self, Attributes},
@@ -10,9 +15,28 @@ use crate::{
 
 const CPP_EXTENSIONS: [&str; 4] = ["cpp", "hpp", "cc", "h"];
 
+/// Extensions with their default commands to compile and execute.
+const SCRIPTS: [(&str, Option<&str>, &str); 7] = [
+    ("go", None, "go run {path}"),
+    ("hs", None, "runghc {path}"),
+    ("java", None, "java {path}"),
+    (
+        "nim",
+        Some(
+            "nim cpp -p:. -d:release --hints:off -o:{tempdir}/a.out --nimcache:{tempdir}/nimcache {path}",
+        ),
+        "{tempdir}/a.out",
+    ),
+    ("py", None, "env PYTHONPATH={basedir} python3 {path}"),
+    ("rb", None, "ruby {path}"),
+    ("ruby", None, "ruby {path}"),
+];
+
 pub enum Language {
     Cpp(Vec<Compiler>),
-    UserDefined {
+    /// A binary or an example of a Cargo package.
+    Cargo,
+    Templates {
         compile: Option<String>,
         execute: String,
     },
@@ -32,7 +56,8 @@ pub struct Target<'a> {
 
 enum Builder<'a> {
     Cpp(&'a Compiler),
-    UserDefined {
+    Cargo(CargoTarget),
+    Templates {
         compile: Option<&'a str>,
         execute: &'a str,
     },
@@ -41,8 +66,31 @@ enum Builder<'a> {
 impl Language {
     #[must_use]
     pub fn is_supported(config: &Config, path: &Path) -> bool {
-        extension(path)
-            .is_some_and(|e| CPP_EXTENSIONS.contains(&e) || config.languages.contains_key(e))
+        extension(path).is_some_and(|e| {
+            CPP_EXTENSIONS.contains(&e)
+                || e == "rs"
+                || script(e).is_some()
+                || config.languages.contains_key(e)
+        })
+    }
+
+    /// Tells verification files by their names, or by their comments in Rust.
+    #[must_use]
+    pub fn is_verification_file(config: &Config, path: &Path) -> bool {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let is_named = name.contains(".test.") || name.ends_with("_test.nim");
+        let is_cargo = || {
+            extension(path) == Some("rs")
+                && !config.languages.contains_key("rs")
+                && fs::read(path).is_ok_and(|source| {
+                    attributes::from_comments(&String::from_utf8_lossy(&source))
+                        .contains_key("PROBLEM")
+                })
+        };
+        Self::is_supported(config, path) && (is_named || is_cargo())
     }
 
     pub fn detect(config: &Config, path: &Path) -> Result<Self> {
@@ -57,18 +105,26 @@ impl Language {
             return Ok(Self::Cpp(compilers(config.languages.get("cpp"))?));
         }
 
-        let Some(language) = language else {
-            bail!("unsupported language: add [languages.{ext}] to the config file");
-        };
+        if ext == "rs" && language.is_none() {
+            return Ok(Self::Cargo);
+        }
+        let (default_compile, default_execute) = script(ext).unzip();
+        ensure!(
+            language.is_some() || default_execute.is_some(),
+            "unsupported language: add [languages.{ext}] to the config file"
+        );
+        let language = language.cloned().unwrap_or_default();
         ensure!(
             language.list_attributes.is_none(),
             "languages.{ext}.list_attributes is not supported: use `verification-helper:` comments"
         );
-        Ok(Self::UserDefined {
-            compile: language.compile.clone(),
+        Ok(Self::Templates {
+            compile: language
+                .compile
+                .or_else(|| default_compile.flatten().map(str::to_owned)),
             execute: language
                 .execute
-                .clone()
+                .or_else(|| default_execute.map(str::to_owned))
                 .with_context(|| format!("languages.{ext}.execute is not specified"))?,
         })
     }
@@ -80,9 +136,13 @@ impl Language {
         let comments = attributes::from_comments(&String::from_utf8_lossy(&source));
 
         let targets = match self {
-            Self::UserDefined { compile, execute } => vec![Target {
+            Self::Cargo => vec![Target {
                 attributes: comments,
-                builder: Builder::UserDefined {
+                builder: Builder::Cargo(CargoTarget::find(path)?),
+            }],
+            Self::Templates { compile, execute } => vec![Target {
+                attributes: comments,
+                builder: Builder::Templates {
                     compile: compile.as_deref(),
                     execute,
                 },
@@ -114,13 +174,14 @@ impl Target<'_> {
         basedir: &Path,
         tempdir: &Path,
     ) -> Result<Option<Vec<String>>> {
-        match self.builder {
+        match &self.builder {
             Builder::Cpp(compiler) => {
                 let mut argv = compiler.base_command(basedir);
                 argv.extend(["-o".into(), executable(tempdir), display(path)]);
                 Ok(Some(argv))
             }
-            Builder::UserDefined { compile, .. } => compile
+            Builder::Cargo(target) => Ok(Some(target.build_command())),
+            Builder::Templates { compile, .. } => compile
                 .map(|template| expand(template, path, basedir, tempdir))
                 .transpose(),
         }
@@ -132,9 +193,10 @@ impl Target<'_> {
         basedir: &Path,
         tempdir: &Path,
     ) -> Result<Vec<String>> {
-        match self.builder {
+        match &self.builder {
             Builder::Cpp(_) => Ok(vec![executable(tempdir)]),
-            Builder::UserDefined { execute, .. } => expand(execute, path, basedir, tempdir),
+            Builder::Cargo(target) => Ok(vec![target.executable.clone()]),
+            Builder::Templates { execute, .. } => expand(execute, path, basedir, tempdir),
         }
     }
 
@@ -146,6 +208,90 @@ impl Target<'_> {
                 Builder::Cpp(compiler) if compiler.is_gcc() => has("IGNORE_IF_GCC"),
                 _ => false,
             }
+    }
+}
+
+/// The Cargo target whose main source file is a verification file.
+#[derive(Debug)]
+struct CargoTarget {
+    manifest: String,
+    option: &'static str,
+    name: String,
+    executable: String,
+}
+
+#[derive(Deserialize)]
+struct Metadata {
+    packages: Vec<Package>,
+    target_directory: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct Package {
+    manifest_path: String,
+    targets: Vec<MetadataTarget>,
+}
+
+#[derive(Deserialize)]
+struct MetadataTarget {
+    name: String,
+    kind: Vec<String>,
+    src_path: PathBuf,
+}
+
+impl CargoTarget {
+    fn find(path: &Path) -> Result<Self> {
+        let path = path.canonicalize()?;
+        let manifest = path
+            .ancestors()
+            .map(|dir| dir.join("Cargo.toml"))
+            .find(|manifest| manifest.is_file())
+            .context("Cargo.toml not found")?;
+        let metadata = process::output(&[
+            "cargo".into(),
+            "metadata".into(),
+            "--no-deps".into(),
+            "--format-version=1".into(),
+            "--manifest-path".into(),
+            display(&manifest),
+        ])?;
+        Self::from_metadata(&metadata, &path)
+    }
+
+    fn from_metadata(metadata: &str, path: &Path) -> Result<Self> {
+        let metadata: Metadata = serde_json::from_str(metadata)?;
+        for package in metadata.packages {
+            for target in package.targets {
+                let (option, dir) = match target.kind.first().map(String::as_str) {
+                    Some("bin") => ("--bin", "release"),
+                    Some("example") => ("--example", "release/examples"),
+                    _ => continue,
+                };
+                if target.src_path == path {
+                    return Ok(Self {
+                        manifest: package.manifest_path,
+                        option,
+                        executable: display(
+                            &metadata.target_directory.join(dir).join(&target.name),
+                        ),
+                        name: target.name,
+                    });
+                }
+            }
+        }
+        bail!("{} is not a binary or an example", path.display())
+    }
+
+    fn build_command(&self) -> Vec<String> {
+        vec![
+            "cargo".into(),
+            "build".into(),
+            "--release".into(),
+            "--manifest-path".into(),
+            self.manifest.clone(),
+            self.option.into(),
+            self.name.clone(),
+        ]
     }
 }
 
@@ -177,6 +323,13 @@ impl Compiler {
     fn is_gcc(&self) -> bool {
         !self.is_clang() && self.name().contains("g++")
     }
+}
+
+fn script(extension: &str) -> Option<(Option<&'static str>, &'static str)> {
+    SCRIPTS
+        .iter()
+        .find(|(e, ..)| *e == extension)
+        .map(|&(_, compile, execute)| (compile, execute))
 }
 
 fn compilers(config: Option<&LanguageConfig>) -> Result<Vec<Compiler>> {
@@ -271,50 +424,4 @@ fn display(path: &Path) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn expand_template(template: &str) -> Result<Vec<String>> {
-        expand(
-            template,
-            Path::new("a b.test.sh"),
-            Path::new("/base"),
-            Path::new("tmp"),
-        )
-    }
-
-    #[test]
-    fn template() {
-        assert_eq!(
-            expand_template("cc {path} -o '{tempdir}/a.out' {{x}} -I{basedir}").unwrap(),
-            ["cc", "a b.test.sh", "-o", "tmp/a.out", "{x}", "-I/base"]
-        );
-        assert!(expand_template("cc {unknown}").is_err());
-        assert!(expand_template("cc {path").is_err());
-        assert!(expand_template("cc 'x").is_err());
-        assert!(expand_template("").is_err());
-    }
-
-    fn compiler(cxx: &str) -> Compiler {
-        Compiler {
-            cxx: cxx.into(),
-            flags: vec![],
-        }
-    }
-
-    #[test]
-    fn ignore_by_compiler() {
-        let ignored = |cxx: &str, key: &str| {
-            Target {
-                attributes: Attributes::from([(key.into(), String::new())]),
-                builder: Builder::Cpp(&compiler(cxx)),
-            }
-            .is_ignored()
-        };
-        assert!(ignored("/usr/bin/g++-12", "IGNORE_IF_GCC"));
-        assert!(!ignored("/usr/bin/g++-12", "IGNORE_IF_CLANG"));
-        assert!(ignored("clang++", "IGNORE_IF_CLANG"));
-        assert!(!ignored("clang++", "IGNORE_IF_GCC"));
-        assert!(ignored("clang++", "IGNORE"));
-    }
-}
+mod tests;

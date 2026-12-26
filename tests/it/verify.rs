@@ -1,0 +1,115 @@
+use crate::project::Project;
+
+const CONFIG: &str = r#"
+[languages.sh]
+compile = "cp {path} {tempdir}/solution"
+execute = "sh {tempdir}/solution"
+"#;
+const URL: &str = "https://onlinejudge.u-aizu.ac.jp/problems/TEST";
+/// The SHA-256 of `URL`.
+const CACHE: &str = "75fa9e6e7849c512fa774a71cd0a886462601874daade8d4bcceaf5ceb66f766";
+
+/// Creates a project whose cached problem asks for the input doubled.
+fn project(files: &[(&str, &str)]) -> Project {
+    let project = Project::new(files);
+    project.write(".verify-helper/config.toml", CONFIG);
+    project.write(&format!(".verify-helper/cache/{CACHE}/test/a.in"), "21\n");
+    project.write(&format!(".verify-helper/cache/{CACHE}/test/a.out"), "42\n");
+    project
+}
+
+fn solution(factor: u32) -> String {
+    format!("# verification-helper: PROBLEM {URL}\nread -r x\necho $((x * {factor}))\n")
+}
+
+#[test]
+fn reports_each_result() {
+    let project = project(&[
+        ("ok.test.sh", &solution(2)),
+        ("dir with space/ok.test.sh", &solution(2)),
+        ("wrong.test.sh", &solution(3)),
+        ("ignored.test.sh", "# verification-helper: IGNORE\n"),
+        ("no-problem.test.sh", "echo 42\n"),
+        ("library.sh", "exit 1\n"),
+        (".hidden/x.test.sh", "exit 1\n"),
+    ]);
+    let stderr = project.fail(&["verify"]);
+    for message in [
+        "2 verified, 2 failed, 1 ignored, 0 not run",
+        "failed: wrong.test.sh",
+        "PROBLEM is not specified",
+    ] {
+        assert!(stderr.contains(message), "{stderr}");
+    }
+    project.succeed(&["run", "ok.test.sh"]);
+}
+
+#[test]
+fn attributes_change_judging() {
+    let sleep = "# verification-helper: TLE 0.1\nsleep 30\n";
+    let float = "# verification-helper: ERROR 1e-3\nread -r x\necho 42.0001\n";
+    let with_problem = |s: &str| format!("# verification-helper: PROBLEM {URL}\n{s}");
+    let project = project(&[
+        ("slow.test.sh", &with_problem(sleep)),
+        ("float.test.sh", &with_problem(float)),
+        (
+            "bad.test.sh",
+            &with_problem("# verification-helper: ERROR x\n"),
+        ),
+        (
+            "ok.test.sh",
+            "# competitive-verifier: STANDALONE\nread -r x || exit 0; exit 1\n",
+        ),
+        ("ng.test.sh", "# competitive-verifier: STANDALONE\nexit 1\n"),
+    ]);
+    project.succeed(&["verify", "float.test.sh", "ok.test.sh"]);
+    assert!(project.fail(&["verify", "slow.test.sh"]).contains("TLE"));
+    assert!(
+        project
+            .fail(&["verify", "bad.test.sh"])
+            .contains("invalid ERROR")
+    );
+    project.fail(&["verify", "ng.test.sh"]);
+}
+
+#[test]
+fn cplusplus_macros() {
+    let source = format!(
+        "#define PROBLEM \"{URL}\"\n#include \"double.hpp\"\n#include <cstdio>\n\
+         int main() {{ int x; scanf(\"%d\", &x); printf(\"%d\\n\", twice(x)); }}\n"
+    );
+    let ignored = format!("#define IGNORE\n{source}#error ignored\n");
+    let project = project(&[
+        ("lib/double.hpp", "int twice(int x) { return x * 2; }\n"),
+        (
+            "a.test.cpp",
+            &source.replace("double.hpp", "lib/double.hpp"),
+        ),
+        ("ignored.test.cpp", &ignored.replace("#error ignored\n", "")),
+    ]);
+    // Every environment has a C++ compiler under this name if it has a linker.
+    project.write(
+        ".verify-helper/config.toml",
+        "[[languages.cpp.environments]]\nCXX = 'c++'\nCXXFLAGS = ['-std=c++17']\n",
+    );
+    project.succeed(&["verify", "a.test.cpp"]);
+    project.write("lib/double.hpp", "int twice(int x) { return x * 3; }\n");
+    project.fail(&["verify", "a.test.cpp"]);
+}
+
+#[test]
+fn fails_when_timeout_leaves_files() {
+    let project = project(&[("ok.test.sh", &solution(2))]);
+    let stderr = project.fail(&["verify", "--timeout", "0"]);
+    assert!(stderr.contains("not run: ok.test.sh"), "{stderr}");
+}
+
+#[test]
+fn unsupported_problem() {
+    let project = project(&[(
+        "a.test.sh",
+        "# verification-helper: PROBLEM https://example.com\n",
+    )]);
+    let stderr = project.fail(&["verify"]);
+    assert!(stderr.contains("unsupported URL"), "{stderr}");
+}

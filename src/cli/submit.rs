@@ -1,0 +1,161 @@
+use std::{
+    env, fs,
+    io::Write as _,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+use anyhow::{Context, Result, bail, ensure};
+use clap::Args;
+
+use crate::{
+    http::Client,
+    judge::{Problem, yukicoder},
+    process::which,
+    project,
+};
+
+#[derive(Debug, Args)]
+pub(super) struct Submit {
+    /// Source file [default: from the template of the task]
+    file: Option<PathBuf>,
+
+    /// Problem [default: the task of the current directory]
+    #[arg(short, long)]
+    url: Option<String>,
+
+    /// Language ID or a part of its name, for yukicoder
+    #[arg(short, long)]
+    language: Option<String>,
+
+    /// Don't ask for confirmation
+    #[arg(short, long)]
+    yes: bool,
+}
+
+impl Submit {
+    pub(super) fn run(self, client: &Client) -> Result<bool> {
+        let (url, file) = match (self.url, self.file) {
+            (Some(url), Some(file)) => (url, file),
+            (url, file) => {
+                let (root, _, task) = project::current_task()
+                    .context("give both a file and --url outside contest directories")?;
+                let file = file
+                    .or_else(|| {
+                        let directory = task.directory.as_ref()?;
+                        Some(root.join(&directory.path).join(directory.submit.as_ref()?))
+                    })
+                    .context("give a file, as the template doesn't tell which one to submit")?;
+                (url.unwrap_or(task.url), file)
+            }
+        };
+        let problem = Problem::from_url(&url)?;
+        let code = fs::read(&file).with_context(|| format!("failed to read {}", file.display()))?;
+        ensure!(!code.is_empty(), "{} is empty", file.display());
+
+        match &problem {
+            Problem::Yukicoder(problem) => {
+                ensure!(
+                    client.session().yukicoder.is_some(),
+                    "run `toy-verify login yukicoder` first"
+                );
+                let language = find_language(
+                    yukicoder::languages(client)?,
+                    self.language.as_deref().unwrap_or_default(),
+                )?;
+                eprintln!(
+                    "submit {} to {url} as {} ({})",
+                    file.display(),
+                    language.name,
+                    language.ver
+                );
+                if !self.yes && !confirm()? {
+                    return Ok(false);
+                }
+                println!("{}", problem.submit(client, &language.id, &code)?);
+            }
+            // These judges accept submissions only from browsers.
+            Problem::AtCoder(problem) => hand_over(&problem.submit_url(), &file, &code)?,
+            Problem::Aoj(problem) => hand_over(&problem.url(), &file, &code)?,
+            Problem::LibraryChecker(problem) => hand_over(&problem.url(), &file, &code)?,
+        }
+        Ok(true)
+    }
+}
+
+fn find_language(languages: Vec<yukicoder::Language>, query: &str) -> Result<yukicoder::Language> {
+    let query = query.to_lowercase();
+    let mut matches: Vec<_> = languages
+        .into_iter()
+        .filter(|l| l.id == query || l.name.to_lowercase().contains(&query))
+        .collect();
+    if let Some(i) = matches.iter().position(|l| l.id == query) {
+        return Ok(matches.swap_remove(i));
+    }
+    if matches.len() == 1 {
+        return Ok(matches.remove(0));
+    }
+    for language in &matches {
+        eprintln!("{}\t{} ({})", language.id, language.name, language.ver);
+    }
+    bail!("choose one language with --language");
+}
+
+fn confirm() -> Result<bool> {
+    Ok(dialoguer::Confirm::new()
+        .with_prompt("Submit?")
+        .default(false)
+        .interact()?)
+}
+
+/// Copies the code and opens the page to paste it.
+fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<()> {
+    if copy(code)? {
+        eprintln!("copied {} to the clipboard", file.display());
+    } else {
+        eprintln!("warning: no clipboard command found, so copy the code yourself");
+    }
+    println!("{url}");
+    let opener = env::var("BROWSER")
+        .ok()
+        .or_else(|| {
+            ["open", "xdg-open"]
+                .into_iter()
+                .find(|name| which(name).is_some())
+                .map(str::to_owned)
+        })
+        .filter(|opener| !opener.is_empty());
+    if let Some(opener) = opener {
+        let status = Command::new(&opener)
+            .arg(url)
+            .status()
+            .with_context(|| format!("failed to run {opener}"))?;
+        ensure!(status.success(), "{opener} failed: {status}");
+    }
+    Ok(())
+}
+
+fn copy(content: &[u8]) -> Result<bool> {
+    let commands: [&[&str]; 4] = [
+        &["pbcopy"],
+        &["wl-copy"],
+        &["xclip", "-selection", "clipboard"],
+        &["clip.exe"],
+    ];
+    let Some([program, args @ ..]) = commands.into_iter().find(|c| which(c[0]).is_some()) else {
+        return Ok(false);
+    };
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .context("stdin is not captured")?
+        .write_all(content)?;
+    Ok(child.wait()?.success())
+}
+
+#[cfg(test)]
+mod tests;

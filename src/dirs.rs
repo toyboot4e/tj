@@ -1,0 +1,27 @@
+use std::{env, path::PathBuf};
+
+use anyhow::{Context, Result};
+
+const APP: &str = "toy-verify";
+
+/// Holds the config file and templates.
+pub fn config() -> Result<PathBuf> {
+    base("XDG_CONFIG_HOME", ".config")
+}
+
+/// Holds the session file.
+pub fn data() -> Result<PathBuf> {
+    base("XDG_DATA_HOME", ".local/share")
+}
+
+pub fn cache() -> Result<PathBuf> {
+    base("XDG_CACHE_HOME", ".cache")
+}
+
+fn base(variable: &str, fallback: &str) -> Result<PathBuf> {
+    let base = match env::var_os(variable).map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => dir,
+        _ => PathBuf::from(env::var_os("HOME").context("$HOME is not set")?).join(fallback),
+    };
+    Ok(base.join(APP))
+}
