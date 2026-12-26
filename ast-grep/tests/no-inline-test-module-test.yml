@@ -1,0 +1,31 @@
+id: no-inline-test-module
+valid:
+  - |
+    #[cfg(test)]
+    mod tests;
+  - |
+    mod inline {
+        fn f() {}
+    }
+  - |
+    #[cfg(test)]
+    fn helper() {}
+    mod inline {}
+invalid:
+  - |
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn t() {}
+    }
+  - |
+    #[cfg(test)]
+    mod helpers {}
+  - |
+    #[cfg(all(test, unix))]
+    #[allow(dead_code)]
+    mod tests {}
+  - |
+    #[cfg(test)]
+    // A comment.
+    mod tests {}

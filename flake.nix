@@ -23,6 +23,7 @@
         default = pkgs.mkShell {
           packages = with pkgs; [
             actionlint
+            ast-grep
             cargo
             cargo-mutants
             clippy
