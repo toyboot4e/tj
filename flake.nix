@@ -24,6 +24,8 @@
           packages = with pkgs; [
             actionlint
             ast-grep
+            biome
+            bun
             cargo
             cargo-mutants
             clippy
@@ -31,11 +33,11 @@
             hk
             mdsh
             nixfmt
-            python3
             ruff
             rust-analyzer
             rustc
             rustfmt
+            ty
             zizmor
           ];
         };

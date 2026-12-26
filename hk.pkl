@@ -30,6 +30,8 @@ local linters = new Mapping<String, Step> {
   }
   ["ruff"] = Builtins.ruff
   ["ruff-format"] = Builtins.ruff_format
+  ["ty"] = Builtins.ty
+  ["biome"] = Builtins.biome
   ["nixfmt"] = Builtins.nix_fmt
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor

@@ -1,0 +1,6 @@
+[rules]
+all = "error"
+
+[analysis]
+# Only the dev shell of `examples` has them.
+allowed-unresolved-imports = ["onlinejudge_command.**", "onlinejudge_verify.**"]
