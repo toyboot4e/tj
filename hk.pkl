@@ -27,7 +27,7 @@ local linters = new Mapping<String, Step> {
     check = "echo 'move these to tests/it:' {{files}} && false"
   }
   ["readme-help"] = new Step {
-    glob = List("README.md", "src/**/*.rs", "Cargo.toml", "Cargo.lock")
+    glob = List("README.md", "src/**/*.rs", "examples/etiquette/*.rs", "Cargo.toml", "Cargo.lock")
     check = "mdsh --frozen"
     fix = "mdsh"
     stage = List("README.md")

@@ -240,6 +240,26 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 | `tests` | Test cases in the task directories of a contest by default |
 <!-- END mdsh -->
 
+## Etiquette
+
+[`src/etiquette.rs`](src/etiquette.rs) declares how `tj` treats the judges, and every HTTP request follows it. The spacing is for each host, within one run of `tj`.
+
+<!-- `> cargo run -q --example etiquette` -->
+
+<!-- BEGIN mdsh -->
+| Host | Time between requests |
+|---|---|
+| `atcoder.jp` | 1s |
+| `codeforces.com` | 2s |
+| `yukicoder.me` | 1s |
+| `judgeapi.u-aizu.ac.jp` | 1s |
+| `judgedat.u-aizu.ac.jp` | 100ms |
+| Others | 1s |
+
+- While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
+- The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
+<!-- END mdsh -->
+
 ## Status
 
 Not included:

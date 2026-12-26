@@ -1,0 +1,21 @@
+//! Prints the values in `src/etiquette.rs` as Markdown, for README.
+
+use tj::etiquette::{
+    ATCODER_POLL_INTERVAL, CODEFORCES_POLL_INTERVAL, DEFAULT_INTERVAL, HOSTS, POLL_TIMEOUT,
+    USER_AGENT,
+};
+
+fn main() {
+    println!("| Host | Time between requests |\n|---|---|");
+    for host in HOSTS {
+        println!("| `{}` | {:?} |", host.name, host.interval);
+    }
+    println!("| Others | {DEFAULT_INTERVAL:?} |");
+    println!();
+    println!(
+        "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
+         every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
+        POLL_TIMEOUT.as_secs() / 60
+    );
+    println!("- The User-Agent is `{USER_AGENT}`.");
+}
