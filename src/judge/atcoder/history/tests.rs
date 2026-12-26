@@ -29,7 +29,7 @@ fn server(submissions: Vec<PastSubmission>) -> (Client, Arc<Mutex<Vec<i64>>>) {
         let page: Vec<_> = submissions
             .iter()
             .filter(|s| s.epoch_second >= from)
-            .take(PAGE_SIZE)
+            .take(ATCODER_PROBLEMS_PAGE)
             .collect();
         serde_json::to_string(&page).ok()
     });

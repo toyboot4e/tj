@@ -5,16 +5,12 @@ use url::Url;
 
 use super::Error;
 use crate::{
+    etiquette::{ATCODER_PROBLEMS_OVERLAP, ATCODER_PROBLEMS_PAGE},
     files,
     http::{self, Client},
 };
 
 const API: &str = "https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions";
-/// The most submissions in a response.
-const PAGE_SIZE: usize = 500;
-/// How many seconds before the last known submission to look again, as AtCoder Problems can
-/// collect submissions late and AtCoder can judge them again.
-const OVERLAP: i64 = 2 * 24 * 60 * 60;
 
 /// A submission to any contest, as [AtCoder Problems](https://kenkoooo.com/atcoder/) lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,7 +54,8 @@ pub fn history(
         mut submissions,
     } = load(&path, since);
     let last = submissions.iter().map(|s| s.epoch_second).max();
-    let from = last.map_or(start, |last| start.max(last - OVERLAP));
+    let overlap = ATCODER_PROBLEMS_OVERLAP.as_secs().cast_signed();
+    let from = last.map_or(start, |last| start.max(last - overlap));
     submissions.retain(|s| s.epoch_second < from);
     submissions.extend(fetch(client, user, from)?);
     submissions.sort_by_key(|s| (s.epoch_second, s.id));
@@ -96,7 +93,7 @@ fn fetch(client: &Client, user: &str, mut from: i64) -> Result<Vec<PastSubmissio
                 source,
             })?;
         let page: Vec<PastSubmission> = client.get_json(url.as_str())?;
-        let is_last = page.len() < PAGE_SIZE;
+        let is_last = page.len() < ATCODER_PROBLEMS_PAGE;
         // The next page can have more submissions of the same second.
         let next = page.iter().map(|s| s.epoch_second).max();
         submissions.extend(page);

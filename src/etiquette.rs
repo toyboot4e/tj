@@ -12,7 +12,8 @@
 //! | Polling for standings | `tj standings` until it quits: [`ATCODER_STANDINGS_INTERVAL`], [`ATCODER_STANDINGS_TIMEOUT`] |
 //! | Other polling | none |
 //! | Retries | none |
-//! | Cache | `tj verify` downloads the test cases of a problem once and keeps them. `tj history` keeps submissions, and asks AtCoder Problems only for those since two days before the last one |
+//! | Cache | `tj verify` downloads the test cases of a problem once and keeps them |
+//! | AtCoder Problems | only when `tj history` runs: one request for every [`ATCODER_PROBLEMS_PAGE`] submissions, and only for those since [`ATCODER_PROBLEMS_OVERLAP`] before the last one in the cache |
 //! | Identity | [`USER_AGENT`] |
 //! | Git | outside of the client: the problems of Library Checker are cloned once, and pulled at most once per run |
 
@@ -74,6 +75,12 @@ pub const POLL_TIMEOUT: Duration = Duration::from_mins(30);
 pub const ATCODER_STANDINGS_INTERVAL: Duration = Duration::from_mins(1);
 /// How long to keep the standings up to date, in case they are left open.
 pub const ATCODER_STANDINGS_TIMEOUT: Duration = Duration::from_hours(6);
+
+/// The most submissions in a response of AtCoder Problems.
+pub const ATCODER_PROBLEMS_PAGE: usize = 500;
+/// How long before the last known submission to look again, as AtCoder Problems can collect
+/// submissions late and AtCoder can judge them again.
+pub const ATCODER_PROBLEMS_OVERLAP: Duration = Duration::from_hours(48);
 
 /// The name, version and repository of `tj`, from `Cargo.toml`.
 pub const USER_AGENT: &str = concat!(

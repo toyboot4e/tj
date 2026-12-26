@@ -1,8 +1,9 @@
 //! Prints the values in `src/etiquette.rs` as Markdown, for README.
 
 use tj::etiquette::{
-    AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT,
-    CODEFORCES_POLL_INTERVAL, DEFAULT_INTERVAL, HOSTS, POLL_TIMEOUT, USER_AGENT,
+    AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, ATCODER_PROBLEMS_OVERLAP, ATCODER_PROBLEMS_PAGE,
+    ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT, CODEFORCES_POLL_INTERVAL,
+    DEFAULT_INTERVAL, HOSTS, POLL_TIMEOUT, USER_AGENT,
 };
 
 fn main() {
@@ -28,8 +29,10 @@ fn main() {
         ATCODER_STANDINGS_TIMEOUT.as_secs() / 3600
     );
     println!(
-        "- `tj history` keeps the submissions from AtCoder Problems, and asks only for the latest \
-         ones."
+        "- `tj history` sends AtCoder Problems one request for every {ATCODER_PROBLEMS_PAGE} \
+         submissions, so usually one each time you run it. It keeps the submissions, and asks only \
+         for those since {} hours before the last one.",
+        ATCODER_PROBLEMS_OVERLAP.as_secs() / 3600
     );
     println!("- The User-Agent is `{USER_AGENT}`.");
 }

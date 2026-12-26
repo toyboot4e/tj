@@ -100,7 +100,7 @@ tj history                    # show what you solved in the last 4 weeks, or `--
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
 
-`history` gets the submissions from [AtCoder Problems](https://kenkoooo.com/atcoder/), which can lag behind AtCoder. Give it a user to use it without a login.
+`history` gets the submissions from [AtCoder Problems](https://kenkoooo.com/atcoder/), an unofficial service that can lag behind AtCoder. It sends the user name there, and a request each time, so please don't run it in a loop. Give it a user to use it without a login.
 
 ### Codeforces
 
@@ -291,7 +291,7 @@ The defaults are `~/.config` for `$XDG_CONFIG_HOME`, `~/.local/share` for `$XDG_
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
 - `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
-- `tj history` keeps the submissions from AtCoder Problems, and asks only for the latest ones.
+- `tj history` sends AtCoder Problems one request for every 500 submissions, so usually one each time you run it. It keeps the submissions, and asks only for those since 48 hours before the last one.
 - The User-Agent is `tj/0.1.0 (+https://github.com/toyboot4e/tj)`.
 <!-- END mdsh -->
 
