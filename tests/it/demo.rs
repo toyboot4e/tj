@@ -128,7 +128,7 @@ fn browses_recordings() {
     let output = console::strip_ansi_codes(&run("tj demo")).into_owned();
     assert!(output.contains("❯ new "), "{output}");
     assert!(
-        output.contains("│ Create a directory for a contest"),
+        output.contains("┬── Create a directory for a contest"),
         "{output}"
     );
     for command in ["tj demo history", "tj demo < /dev/null"] {
@@ -297,7 +297,7 @@ fn follows_standings_until_quit() {
     ] {
         let output = run(command, "q");
         assert!(output.contains("victor"), "{output}");
-        assert!(!output.contains("^D/^U"), "{output}");
+        assert!(!output.contains("j/k"), "{output}");
     }
 
     // Neither final standings are followed, nor do users without a rating break the colors.
@@ -423,8 +423,8 @@ fn record(name: &str, recording: &str) -> String {
         }
         let is_login = command == "tj login";
         let can_quit = |output: &str| {
-            command.starts_with("tj standings") && output.contains("^D/^U")
-                || command.starts_with("tj test -i") && output.contains("━━")
+            command.starts_with("tj standings") && output.contains("j/k")
+                || command.starts_with("tj test -i") && output.contains("2/3 finished")
                 || is_login && output.contains("REVEL_SESSION: ")
         };
         let keys = if is_login { "secret\r" } else { "q" };
@@ -563,6 +563,11 @@ fn prepare(project: &Project, name: &str) {
                 "read n; echo \"n = $n\" >&2; echo $((n * 2))",
             );
             script(project, "home/slow", "sleep 10");
+            script(
+                project,
+                "home/naive",
+                "read n; [ $n != 0 ] || exit 1; [ $n -lt 1000 ] || exec sleep 30; echo $((n * 2))",
+            );
             let table = (1..=9)
                 .map(|i| (1..=9).map(|j| (i * j).to_string()).collect::<Vec<_>>())
                 .map(|row| row.join(" ") + "\n")

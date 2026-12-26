@@ -137,8 +137,8 @@ impl State {
     /// Returns the verdict or what stands for it, padded to three columns.
     fn label(&self) -> String {
         match self {
-            Self::Waiting => "   ".to_owned(),
-            Self::Running => style::dim("..."),
+            // AtCoder calls this "waiting for judging".
+            Self::Waiting | Self::Running => style::dim("WJ "),
             Self::Done(outcome) => outcome.verdict.paint(&fit(&outcome.verdict.to_string(), 3)),
             Self::Failed(_) => style::paint("1;31", "ERR"),
         }
@@ -213,17 +213,17 @@ impl<'a> View<'a> {
         let frame = Frame {
             title: self.title(),
             headline: self.headline(selected),
-            keys: style::keys(&[
+            keys: &[
                 ("j/k", "case"),
                 ("n/N", "failure"),
-                ("g/G", "ends"),
+                ("q", "quit"),
                 ("space/^B", "page"),
                 ("^D/^U", "half"),
-                ("q", "quit"),
-            ]),
+                ("g/G", "ends"),
+            ],
         };
         let label = |i: usize| format!("{} ", self.states[i].label());
-        self.columns.draw(size, &list, label, frame)
+        self.columns.draw(size, &list, label, &frame)
     }
 
     fn title(&self) -> String {

@@ -2,11 +2,15 @@
 
 use console::{AnsiCodeIterator, Key, measure_text_width, truncate_str};
 
-use super::screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Mouse, ScrollBar, fit, paint_bar};
+use super::screen::{
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Mouse, ScrollBar, fit, fit_keys, paint_bar, titled,
+};
 use crate::style;
 
-/// The lines around the text: the title, the headline of the item and the keys.
+/// The lines around the text: the title, and the borders with the headline of the item and the keys.
 const EXTRA_LINES: usize = 3;
+/// The columns that the borders take with their spaces.
+const BORDERS: usize = 7;
 
 #[derive(Default)]
 pub(super) struct Columns {
@@ -26,10 +30,10 @@ pub(super) struct List<'a> {
 }
 
 /// The lines around both columns.
-pub(super) struct Frame {
+pub(super) struct Frame<'a> {
     pub(super) title: String,
     pub(super) headline: String,
-    pub(super) keys: String,
+    pub(super) keys: &'a [(&'a str, &'a str)],
 }
 
 pub(super) fn page_size(height: usize) -> usize {
@@ -44,8 +48,8 @@ impl List<'_> {
     }
 
     pub(super) fn text_width(&self, window: usize) -> usize {
-        // A line separates the columns, and the scroll bar follows the text, each after a space.
-        window.saturating_sub(self.width(window) + 5).max(1)
+        // Three borders surround the columns, with spaces between them and the text.
+        window.saturating_sub(self.width(window) + BORDERS).max(1)
     }
 }
 
@@ -103,24 +107,27 @@ impl Columns {
         (height, width): (usize, usize),
         list: &List<'_>,
         label: impl Fn(usize) -> String,
-        frame: Frame,
+        frame: &Frame<'_>,
     ) -> Vec<String> {
         let page = page_size(height);
         let list_width = list.width(width);
         let text_width = list.text_width(width);
         let text = &self.lines;
         let top = self.top.min(text.len().saturating_sub(page));
-        // The title and the headline are above the text.
-        self.bar
-            .update((2, list_width + text_width + 4), top, page, text.len());
+        // The title and a border are above the text. The scroll bar is a part of the right border.
+        self.bar.update(
+            (2, list_width + text_width + BORDERS - 1),
+            top,
+            page,
+            text.len(),
+        );
         let bar = self.bar.draw();
 
-        let rows = page + 1;
         let first = list
             .selected
-            .saturating_sub(rows / 2)
-            .min(list.names.len().saturating_sub(rows));
-        let body = (0..rows).map(|row| {
+            .saturating_sub(page / 2)
+            .min(list.names.len().saturating_sub(page));
+        let body = (0..page).map(|row| {
             let i = first + row;
             let name = list.names.get(i).map_or_else(String::new, |&name| {
                 if i == list.selected {
@@ -134,21 +141,26 @@ impl Columns {
                     format!("  {}{name}", label(i))
                 }
             });
-            let text = if row == 0 {
-                frame.headline.clone()
-            } else {
-                let line = text.get(top + row - 1).map_or("", String::as_str);
-                match bar[row - 1] {
-                    ' ' => line.to_owned(),
-                    bar => format!("{} {}", fit(line, text_width), paint_bar(bar)),
-                }
-            };
-            format!("{} {} {text}", fit(&name, list_width), style::dim("│"))
+            let text = text.get(top + row).map_or("", String::as_str);
+            let border = style::dim("│");
+            format!(
+                "{border} {} {border} {} {}",
+                fit(&name, list_width),
+                fit(text, text_width),
+                paint_bar(bar[row])
+            )
         });
 
-        let mut lines = vec![frame.title];
+        let line = |width: usize| "─".repeat(width + 2);
+        let right = titled(&format!("{}╮", line(text_width)), &frame.headline);
+        let bottom = format!("╰{}┴{}╯", line(list_width), line(text_width));
+        let keys = fit_keys(frame.keys, bottom.chars().count().saturating_sub(6));
+        let mut lines = vec![
+            frame.title.clone(),
+            style::dim(&format!("╭{}┬", line(list_width))) + &right,
+        ];
         lines.extend(body);
-        lines.push(frame.keys);
+        lines.push(titled(&bottom, &keys));
         lines.truncate(height);
         lines
             .iter()

@@ -2,7 +2,7 @@
 
 use std::{io, time::Duration};
 
-use console::{Alignment, Key, Term, pad_str, truncate_str};
+use console::{Alignment, Key, Term, measure_text_width, pad_str, truncate_str};
 
 use crate::style;
 
@@ -118,6 +118,29 @@ pub(super) fn fit(text: &str, width: usize) -> String {
     pad_str(&text, width, Alignment::Left, None).into_owned()
 }
 
+/// Draws a border with a text in it, which is cut if it is too long.
+pub(super) fn titled(border: &str, text: &str) -> String {
+    // The text comes after two characters of the border, between spaces.
+    let width = border.chars().count();
+    let text = truncate_str(text, width.saturating_sub(6), "…");
+    let rest = measure_text_width(&text) + 4;
+    if width < rest + 2 || text.is_empty() {
+        return style::dim(border);
+    }
+    let start: String = border.chars().take(2).collect();
+    let end: String = border.chars().skip(rest).collect();
+    format!("{} {text} {}", style::dim(&start), style::dim(&end))
+}
+
+/// Shows the keys that fit in the width, with what they do. The first ones matter most.
+pub(super) fn fit_keys(keys: &[(&str, &str)], width: usize) -> String {
+    let mut count = keys.len();
+    while count > 0 && measure_text_width(&style::keys(&keys[..count])) > width {
+        count -= 1;
+    }
+    style::keys(&keys[..count])
+}
+
 /// Dims the part of a scroll bar without the thumb.
 pub(super) fn paint_bar(bar: char) -> String {
     match bar {
@@ -160,10 +183,10 @@ impl ScrollBar {
         Some((self.top * (self.page - length) / hidden, length))
     }
 
-    /// Returns a character for each line of the page. It is blank if every row fits.
+    /// Returns a character for each line of the page, which looks like a border if every row fits.
     pub(super) fn draw(&self) -> Vec<char> {
         let Some((start, length)) = self.thumb() else {
-            return vec![' '; self.page];
+            return vec!['│'; self.page];
         };
         (0..self.page)
             .map(|i| {

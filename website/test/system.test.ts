@@ -53,25 +53,25 @@ it("shows help", () => {
 it("downloads and tests", () => {
   expect(run(DOWNLOAD).text).toContain("saved 3 cases");
   const accepted = run(DOWNLOAD, "tj test -c 'python3 main.py'");
-  expect(accepted.text).toContain("AC 3/3");
+  expect(accepted.text).toContain("AC × 3");
   expect(accepted.status).toBe(0);
   const wrong = run(DOWNLOAD, "tj test -c 'python3 wrong.py'");
-  expect(wrong.text).toContain("WA 2/3");
+  expect(wrong.text).toContain("AC × 2, WA × 1");
   expect(wrong.text).toContain("-294967296");
   expect(wrong.status).toBe(1);
 });
 
 it("stops slow programs", () => {
   const { text } = run(DOWNLOAD, "tj test -c 'python3 slow.py' --tle 0.2 sample-1");
-  expect(text).toContain("TLE 0/1");
+  expect(text).toContain("TLE × 1");
   expect(text).not.toContain("KeyboardInterrupt");
   // The next program must not see the interrupt.
-  expect(run(DOWNLOAD, "tj test -c 'python3 main.py'").text).toContain("AC 3/3");
+  expect(run(DOWNLOAD, "tj test -c 'python3 main.py'").text).toContain("AC × 3");
 });
 
 it("reports runtime errors", () => {
   const { text } = run(DOWNLOAD, "echo 'print(1 // 0)' > x.py", "tj test -c 'python3 x.py'");
-  expect(text).toContain("RE 0/3");
+  expect(text).toContain("RE × 3");
   expect(text).toContain("ZeroDivisionError");
   expect(text).toContain("exit status: 1");
   expect(text).not.toContain("runner");
@@ -85,7 +85,7 @@ it("reports missing programs", () => {
 
 it("runs scripts", () => {
   const code = "echo '#!/usr/bin/env python3' > a.out && echo 'print(int(input()) * 2)' >> a.out";
-  expect(run(DOWNLOAD, code, "tj test").text).toContain("AC 3/3");
+  expect(run(DOWNLOAD, code, "tj test").text).toContain("AC × 3");
 });
 
 it("creates contests", () => {

@@ -127,15 +127,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1  0.039 s · 2 MB
+✅ AC sample-1  0.040 s · 2 MB
 ✅ AC sample-2  0.040 s · 2 MB
 ✅ AC sample-3  0.039 s · 2 MB
-━━ AC 3/3  max 0.040 s · 2 MB · ./a.out
+━━ AC  AC × 3 · max 0.040 s · 2 MB · ./a.out
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1  0.043 s · 2 MB
-💥 RE sample-2  0.043 s · 2 MB
+✅ AC sample-1  0.021 s · 2 MB
+💥 RE sample-2  0.022 s · 2 MB
 ── input
 0
 ── output
@@ -144,33 +144,33 @@ $ tj test -c ./wrong
 0
 ── note
 exit status: 1
-❌ WA sample-3  0.043 s · 2 MB
+❌ WA sample-3  0.022 s · 2 MB
 ── input
 2000000000
 ── output
 -294967296
 ── expected
 4000000000
-━━ RE 1/3  max 0.043 s · 2 MB · ./wrong
+━━ RE  AC × 1, WA × 1, RE × 1 · max 0.022 s · 2 MB · ./wrong
 
-$ # `-i` browses the results. `n` goes to the next failure, and `q` quits
-$ tj test -i -c ./wrong
-━━ RE 1/3  max 0.005 s · 2 MB · ./wrong
-  AC  sample-1 │ 💥 RE sample-2  0.005 s · 2 MB
-❯ RE  sample-2 │ ── input
-  WA  sample-3 │ 0
-               │ ── output
-               │ ── expected
-               │ 0
-               │ ── note
-               │ exit status: 1
-               │ 
-               │ 
-               │ 
-               │ 
-               │ 
-               │ 
-j/k case  n/N failure  g/G ends  space/^B page  ^D/^U half  q quit
+$ # `-i` browses the results while others still run, which are `WJ`. `n` goes to the next failure
+$ tj test -i -c ./naive
+2/3 finished, 1 failed
+╭────────────────┬── 💥 RE sample-2  0.184 s · 2 MB ───────────────────────────╮
+│   AC  sample-1 │ ── input                                                    │
+│ ❯ RE  sample-2 │ 0                                                           │
+│   WJ  sample-3 │ ── output                                                   │
+│                │ ── expected                                                 │
+│                │ 0                                                           │
+│                │ ── note                                                     │
+│                │ exit status: 1                                              │
+│                │                                                             │
+│                │                                                             │
+│                │                                                             │
+│                │                                                             │
+│                │                                                             │
+│                │                                                             │
+╰─ j/k case  n/N failure  q quit  space/^B page  ^D/^U half  g/G ends ─────────╯
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
@@ -180,11 +180,11 @@ $ tj test -c ./wrong --diff sample-3
 ── diff  - expected  + output
 - 4000000000
 + -294967296
-━━ WA 0/1  max 0.005 s · 2 MB · ./wrong
+━━ WA  WA × 1 · max 0.005 s · 2 MB · ./wrong
 
 $ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ WA sample  0.040 s · 2 MB
+❌ WA sample  0.025 s · 2 MB
 ── input
 9
 ── diff  - expected  + output
@@ -199,28 +199,28 @@ $ tj test -c ./multiply -d table
 + 7 14 21 28 35 42 49 54 63
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-━━ WA 0/1  max 0.040 s · 2 MB · ./multiply
+━━ WA  WA × 1 · max 0.025 s · 2 MB · ./multiply
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1  0.025 s · 2 MB
+✅ AC sample-1  0.024 s · 2 MB
 ── stderr
 n = 3
-✅ AC sample-2  0.025 s · 2 MB
+✅ AC sample-2  0.024 s · 2 MB
 ── stderr
 n = 0
-━━ AC 2/2  max 0.025 s · 2 MB · ./debug
+━━ AC  AC × 2 · max 0.024 s · 2 MB · ./debug
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ TLE sample-1  0.207 s · 2 MB
+⏰ TLE sample-1  0.203 s · 2 MB
 ── input
 3
 ── output
 
 ── expected
 6
-━━ TLE 0/1  max 0.207 s · 2 MB · ./slow
+━━ TLE  TLE × 1 · max 0.203 s · 2 MB · ./slow
 ```
 
 ## submit
@@ -256,14 +256,14 @@ $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 📥 saved hack-000
 
 $ tj test hack-000
-❌ WA hack-000  0.004 s · 2 MB
+❌ WA hack-000  0.006 s · 2 MB
 ── input
 21
 ── output
 43
 ── expected
 42
-━━ WA 0/1  max 0.004 s · 2 MB · ./a.out
+━━ WA  WA × 1 · max 0.006 s · 2 MB · ./a.out
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2
@@ -282,61 +282,61 @@ $ tj generate-output -c ./naive
 $ # In a window with 60 columns
 $ # Narrow windows show whether each task is solved, without the times
 $ tj standings --contest abc300
-● abc300 · updated 0s ago · next in 60s                     
- rank user               points      time perf   A   B   C  
-❯  11 me                    600   33:33+1  806   ✓  +1   ✓
-──────────────────────────────────────────────────────────
-    1 trudy                 600      3:03 1812   ✓   ✓   ✓ ┃
-    2 carol                 600      6:06 1519   ✓   ✓   ✓ ┃
-★   3 alice                 600    9:09+1 1363   ✓  +1   ✓ ┃
-    4 dave                  600     12:12 1253   ✓   ✓   ✓ ┃
-    5 erin                  600     15:15 1165   ✓   ✓   ✓ ┃
-    6 frank                 600     18:18 1091   ✓   ✓   ✓ ┃
-    7 grace                 600   21:21+1 1026   ✓  +1   ✓ │
-    8 heidi                 600     24:24  967   ✓   ✓   ✓ │
-    9 ivan                  600     27:27  911   ✓   ✓   ✓ │
-   10 judy                  600     30:30  858   ✓   ✓   ✓ │
-❯  11 me                    600   33:33+1  806   ✓  +1   ✓ │
-1-11 of 20  j/k page  ^D/^U half  g/G ends  m me  f favorite
+╭─ ● abc300 · updated 0s ago · next in 60s ──────────╮
+│ rank user    │ points      time perf │   A   B   C │
+│❯  11 me      │    600   33:33+1  806 │   ✓  +1   ✓ │
+├──────────────┼───────────────────────┼─────────────┤
+│    1 trudy   │    600      3:03 1812 │   ✓   ✓   ✓ ┃
+│    2 carol   │    600      6:06 1519 │   ✓   ✓   ✓ ┃
+│★   3 alice   │    600    9:09+1 1363 │   ✓  +1   ✓ ┃
+│    4 dave    │    600     12:12 1253 │   ✓   ✓   ✓ ┃
+│    5 erin    │    600     15:15 1165 │   ✓   ✓   ✓ ┃
+│    6 frank   │    600     18:18 1091 │   ✓   ✓   ✓ ┃
+│    7 grace   │    600   21:21+1 1026 │   ✓  +1   ✓ │
+│    8 heidi   │    600     24:24  967 │   ✓   ✓   ✓ │
+│    9 ivan    │    600     27:27  911 │   ✓   ✓   ✓ │
+│   10 judy    │    600     30:30  858 │   ✓   ✓   ✓ │
+│❯  11 me      │    600   33:33+1  806 │   ✓  +1   ✓ │
+╰─ 1-11 of 20  j/k page  m me  f favorites  q quit ──╯
 
 $ # In a window with 120 columns
 $ # Wide windows show when each task was solved, and `+1` is a penalty
 $ tj standings --contest abc300
-● abc300 · updated 0s ago · next in 60s                                                                                 
- rank user               points       time perf         A         B         C                                           
-❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33
-─────────────────────────────────────────────────────────────────────────────
-    1 trudy                 600       3:03 1812      1:01      2:02      3:03 ┃
-    2 carol                 600       6:06 1519      2:02      4:04      6:06 ┃
-★   3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09 ┃
-    4 dave                  600      12:12 1253      4:04      8:08     12:12 ┃
-    5 erin                  600      15:15 1165      5:05     10:10     15:15 ┃
-    6 frank                 600      18:18 1091      6:06     12:12     18:18 ┃
-    7 grace                 600    21:21+1 1026      7:07   14:14+1     21:21 │
-    8 heidi                 600      24:24  967      8:08     16:16     24:24 │
-    9 ivan                  600      27:27  911      9:09     18:18     27:27 │
-   10 judy                  600      30:30  858     10:10     20:20     30:30 │
-❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33 │
-1-11 of 20  j/k page  ^D/^U half  g/G ends  m me  f favorites  q quit                                                   
+╭─ ● abc300 · updated 0s ago · next in 60s ─────────────────────────────╮
+│ rank user    │ points       time perf │         A         B         C │
+│❯  11 me      │    600    33:33+1  806 │     11:11   22:22+1     33:33 │
+├──────────────┼────────────────────────┼───────────────────────────────┤
+│    1 trudy   │    600       3:03 1812 │      1:01      2:02      3:03 ┃
+│    2 carol   │    600       6:06 1519 │      2:02      4:04      6:06 ┃
+│★   3 alice   │    600     9:09+1 1363 │      3:03    6:06+1      9:09 ┃
+│    4 dave    │    600      12:12 1253 │      4:04      8:08     12:12 ┃
+│    5 erin    │    600      15:15 1165 │      5:05     10:10     15:15 ┃
+│    6 frank   │    600      18:18 1091 │      6:06     12:12     18:18 ┃
+│    7 grace   │    600    21:21+1 1026 │      7:07   14:14+1     21:21 │
+│    8 heidi   │    600      24:24  967 │      8:08     16:16     24:24 │
+│    9 ivan    │    600      27:27  911 │      9:09     18:18     27:27 │
+│   10 judy    │    600      30:30  858 │     10:10     20:20     30:30 │
+│❯  11 me      │    600    33:33+1  806 │     11:11   22:22+1     33:33 │
+╰─ 1-11 of 20  j/k page  m me  f favorites  q quit  g/G ends ───────────╯
 
 $ # Starts with only you and your favorites. `f` toggles between them and everyone
 $ tj standings --contest abc300 --favorites
-● abc300 · updated 0s ago · next in 60s                                                                                 
- rank user               points       time perf         A         B         C                                           
-❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33
-─────────────────────────────────────────────────────────────────────────────
-★   3 alice                 600     9:09+1 1363      3:03    6:06+1      9:09  
-❯  11 me                    600    33:33+1  806     11:11   22:22+1     33:33  
-★  14 bob                   300      28:28  644     14:14     28:28       -2?  
-                                                                               
-                                                                               
-                                                                               
-                                                                               
-                                                                               
-                                                                               
-                                                                               
-                                                                               
-1-3 of 3  j/k page  ^D/^U half  g/G ends  m me  f favorites  q quit                                                     
+╭─ ● abc300 · updated 0s ago · next in 60s ─────────────────────────────╮
+│ rank user    │ points       time perf │         A         B         C │
+│❯  11 me      │    600    33:33+1  806 │     11:11   22:22+1     33:33 │
+├──────────────┼────────────────────────┼───────────────────────────────┤
+│★   3 alice   │    600     9:09+1 1363 │      3:03    6:06+1      9:09 │
+│❯  11 me      │    600    33:33+1  806 │     11:11   22:22+1     33:33 │
+│★  14 bob     │    300      28:28  644 │     14:14     28:28       -2? │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+│              │                        │                               │
+╰─ 1-3 of 3  j/k page  m me  f favorites  q quit  g/G ends  ^D/^U half ─╯
 ```
 
 ## history
@@ -386,16 +386,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rDwRXW/a.out double.test.cpp
-✅ AC 1  0.041 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-VBsLC4/a.out double.test.cpp
+✅ AC 1  0.190 s · 1 MB
 ✅ AC 2  0.002 s · 1 MB
 ✅ AC 3  0.002 s · 1 MB
-━━ AC 3/3  max 0.041 s · 1 MB · double.test.cpp
+━━ AC  AC × 3 · max 0.190 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Ag0NRa/a.out double_int.test.cpp
-✅ AC 1  0.106 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-dp0vIR/a.out double_int.test.cpp
+✅ AC 1  0.185 s · 1 MB
 ✅ AC 2  0.002 s · 1 MB
-❌ WA 3  0.002 s · 1 MB
+❌ WA 3  0.001 s · 1 MB
 ── input
 4
 1
@@ -408,7 +408,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Ag0NRa/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA 2/3  max 0.106 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.185 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 failed: double_int.test.cpp
 1 verified, 1 failed, 0 ignored, 0 not run, 0 unchanged

@@ -7,7 +7,7 @@ fn scroll_bars() {
         bar.update((0, 0), top, page, rows);
         bar.draw().into_iter().collect::<String>()
     };
-    assert_eq!(bar(0, 4, 4), "    ");
+    assert_eq!(bar(0, 4, 4), "││││");
     assert_eq!(bar(0, 4, 8), "┃┃││");
     assert_eq!(bar(2, 4, 8), "│┃┃│");
     assert_eq!(bar(4, 4, 8), "││┃┃");

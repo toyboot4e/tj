@@ -3,14 +3,14 @@ $ tj generate-input './gen {seed}' -c ./naive --hack ./a.out
 📥 saved hack-000
 
 $ tj test hack-000
-❌ [1;31mWA[0m hack-000  [2m0.004 s · 2 MB[0m
+❌ [1;31mWA[0m hack-000  [2m0.006 s · 2 MB[0m
 [2m──[0m [1minput[0m
 21
 [2m──[0m [1moutput[0m
 43
 [2m──[0m [1mexpected[0m
 42
-[1;31m━━[0m[1;7;31m WA 0/1 [0m [2mmax 0.004 s · 2 MB · ./a.out[0m
+[1;31m━━[0m[1;7;31m WA [0m [1;31mWA × 1[0m [2m· max 0.006 s · 2 MB · ./a.out[0m
 
 $ # Without `--hack`, saves random inputs
 $ tj generate-input './gen {seed}' -n 2

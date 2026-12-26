@@ -711,7 +711,7 @@ fn summaries_tell_what_was_tested() {
         crate::project::stderr(&project.run(&["verify", "--force"]))
     };
     let stderr = verify(environment);
-    assert!(stderr.contains("━━ AC 1/1  max "), "{stderr}");
+    assert!(stderr.contains("━━ AC  AC × 1 · max "), "{stderr}");
     assert!(stderr.contains(" MB · a.test.cpp"), "{stderr}");
     let path = std::path::Path::new("lib").join("b.test.steps");
     let title = format!(" MB · {}", path.display());

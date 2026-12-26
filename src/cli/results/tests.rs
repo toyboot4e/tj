@@ -54,18 +54,24 @@ fn shows_progress_and_the_first_failure() {
     view.states[0] = State::Running;
     let screen = draw(&mut view, (20, 80));
     assert_eq!(screen[0], "0/3 finished, 0 failed");
-    assert!(screen[1].contains("❯ ... a │ a is running"), "{screen:?}");
+    assert!(screen[1].contains("┬── a is running ─"), "{screen:?}");
+    assert!(screen[2].starts_with("│ ❯ WJ  a │ "), "{screen:?}");
 
     finish(&mut view, 2);
     assert_eq!(view.selected(), 2);
     finish(&mut view, 1);
     let screen = draw(&mut view, (20, 80));
     assert_eq!(screen[0], "2/3 finished, 2 failed");
-    assert!(screen[2].starts_with("❯ WA  b │ ── input"), "{screen:?}");
-    assert!(screen[1].contains("│ ❌ WA b  "), "{screen:?}");
+    assert!(screen[3].starts_with("│ ❯ WA  b │ "), "{screen:?}");
+    assert!(screen[1].contains("┬── ❌ WA b  "), "{screen:?}");
     let text: Vec<_> = screen[2..screen.len() - 1]
         .iter()
-        .map(|line| line.split_once("│ ").unwrap().1)
+        .map(|line| {
+            line.trim_end_matches([' ', '│'])
+                .rsplit_once("│ ")
+                .unwrap_or_default()
+                .1
+        })
         .filter(|line| !line.is_empty())
         .collect();
     let expected = "── input|warn why print 2|── output|2|── expected|1|── stderr|why";
@@ -74,7 +80,10 @@ fn shows_progress_and_the_first_failure() {
 
     finish(&mut view, 0);
     let summary = &draw(&mut view, (20, 80))[0];
-    assert!(summary.starts_with("━━ WA 1/3  max "), "{summary}");
+    assert!(
+        summary.starts_with("━━ WA  AC × 1, WA × 1, RE × 1 · max "),
+        "{summary}"
+    );
     assert!(summary.contains(" MB · stub"), "{summary}");
     assert!(view.is_finished());
     assert!(!view.result().unwrap());
@@ -109,7 +118,7 @@ fn moves_between_cases() {
     }
     // The list scrolls to the chosen case.
     let screen = draw(&mut view, (4, 80));
-    assert!(screen[2].starts_with("❯ AC  e"), "{screen:?}");
+    assert!(screen[2].starts_with("│ ❯ AC  e"), "{screen:?}");
 }
 
 #[test]
@@ -207,11 +216,11 @@ fn list_leaves_room_and_centers_the_chosen_case() {
     let mut view = View::new(&runner, &cases);
     view.chosen = Some(10);
     let screen = draw(&mut view, (13, 80));
-    // Below the title, five cases are above the chosen one and five below it.
-    assert!(screen[6].starts_with("❯     k"), "{screen:?}");
+    // Below the borders, five cases are above the chosen one and four below it.
+    assert!(screen[7].starts_with("│ ❯ WJ  k"), "{screen:?}");
     // The list takes up to half of the window.
-    let line = screen[1].chars().position(|c| c == '│');
-    assert_eq!(line, Some(41), "{screen:?}");
+    let line = screen[1].chars().position(|c| c == '┬');
+    assert_eq!(line, Some(43), "{screen:?}");
 }
 
 #[test]

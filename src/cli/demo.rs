@@ -114,15 +114,15 @@ impl View {
         let frame = Frame {
             title: style::dim("Real output of `tj` on made-up data"),
             headline: about.map_or_default(ToString::to_string),
-            keys: style::keys(&[
+            keys: &[
                 ("j/k", "command"),
-                ("g/G", "ends"),
+                ("q", "quit"),
                 ("space/^B", "page"),
                 ("^D/^U", "half"),
-                ("q", "quit"),
-            ]),
+                ("g/G", "ends"),
+            ],
         };
-        self.columns.draw(size, &list, |_| String::new(), frame)
+        self.columns.draw(size, &list, |_| String::new(), &frame)
     }
 }
 

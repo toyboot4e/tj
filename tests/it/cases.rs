@@ -24,7 +24,7 @@ fn tests_solutions() {
     let project = project();
     project.succeed(&["test", "-c", "stub multiply 2"]);
     let stderr = project.fail(&["t", "-c", "stub square", "-j", "2"]);
-    assert!(stderr.contains("━━ WA 1/2  max "), "{stderr}");
+    assert!(stderr.contains("━━ WA  AC × 1, WA × 1 · max "), "{stderr}");
     assert!(stderr.contains(" MB · stub square"), "{stderr}");
     project.succeed(&["test", "-c", "stub square", "b"]);
     let stderr = project.fail(&["test", "-c", "stub square", "c"]);

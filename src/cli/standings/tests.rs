@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use console::Key;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, ScrollBar, Status, Title, View, cells, header,
-    mark_rank, paint, rating_color, text,
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Layout, Phase, ScrollBar, Status, Title, View, mark_rank,
+    paint, rating_color, text,
 };
 use crate::{
     cli::screen::{Action, Mouse},
@@ -71,23 +71,36 @@ fn formats_row() {
         ),
         (true, ["4", "me", "300.50", "10:05+1", "✓", "+1", "-2?"]),
     ] {
-        let line = text(&cells(&standings, &standings.rows[3], is_compact));
-        assert_eq!(line.split_whitespace().collect::<Vec<_>>(), expected);
+        let line = text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[3]));
+        assert_eq!(
+            line.replace('│', " ")
+                .split_whitespace()
+                .collect::<Vec<_>>(),
+            expected
+        );
     }
 }
 
 #[test]
 fn shows_performances() {
     let mut standings = standings();
-    assert!(!header(&standings, false).contains("perf"));
+    assert!(
+        !Layout::new(&standings, false)
+            .header(&standings)
+            .contains("perf")
+    );
     standings.rows[3].performance = Some(987);
     for is_compact in [false, true] {
-        let header = header(&standings, is_compact);
+        let header = Layout::new(&standings, is_compact).header(&standings);
         let end = header.find("perf").unwrap() + 4;
-        assert!(text(&cells(&standings, &standings.rows[3], is_compact))[..end].ends_with(" 987"));
+        assert!(
+            text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[3]))[..end]
+                .ends_with(" 987")
+        );
         // The columns stay aligned for users without one.
-        let blank = text(&cells(&standings, &standings.rows[0], is_compact));
-        assert_eq!(blank.len(), header.len());
+        let blank =
+            text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[0]));
+        assert_eq!(blank.chars().count(), header.chars().count());
     }
 }
 
@@ -106,7 +119,7 @@ fn rating_colors() {
 #[test]
 fn painting_keeps_text() {
     let standings = standings();
-    let mut cells = cells(&standings, &standings.rows[3], false);
+    let mut cells = Layout::new(&standings, false).cells(&standings, &standings.rows[3]);
     let plain = text(&cells);
     for code in ["", "1"] {
         let painted = paint(&cells, code);
@@ -183,11 +196,11 @@ fn fits_window() {
         .chars()
         .count();
     let row = console::strip_ansi_codes(&screen[5]);
-    assert_eq!(row.chars().count(), table + 2);
+    assert_eq!(row.chars().count(), table);
     standings.rows.clear();
     let screen = draw(&mut view, &standings, (6, 80));
     assert!(screen[2].contains("not in the standings"));
-    assert!(screen[5].starts_with("0-0 of 0"));
+    assert!(console::strip_ansi_codes(&screen[5]).starts_with("╰─ 0-0 of 0 "));
 }
 
 #[test]
@@ -238,15 +251,18 @@ fn uses_the_whole_window() {
         bar: ScrollBar::default(),
     };
     let standings = standings();
-    let table = header(&standings, false).chars().count();
-    for (width, is_compact) in [(table + 2, false), (table + 1, true)] {
+    let table = Layout::new(&standings, false)
+        .header(&standings)
+        .chars()
+        .count();
+    for (width, is_compact) in [(table + 3, false), (table + 2, true)] {
         let screen = draw(&mut view, &standings, (6, width));
         assert_eq!(screen[2].contains('✓'), is_compact, "{width}");
     }
 
-    // The bar is after a space, and its neighbors count too.
+    // The bar is the right border, and its neighbors count too.
     draw(&mut view, &standings, (7, 200));
-    for (column, is_hit) in [(table, true), (table + 2, true), (table + 3, false)] {
+    for (column, is_hit) in [(table + 1, true), (table + 3, true), (table + 4, false)] {
         let mouse = Mouse {
             action: Action::Press,
             row: 5,

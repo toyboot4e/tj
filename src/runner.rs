@@ -68,6 +68,14 @@ impl fmt::Display for Verdict {
 }
 
 impl Verdict {
+    const ALL: [Self; 5] = [
+        Self::Accepted,
+        Self::WrongAnswer,
+        Self::RuntimeError,
+        Self::TimeLimitExceeded,
+        Self::MemoryLimitExceeded,
+    ];
+
     /// Makes a text bold, and colors it by whether the solution is accepted.
     #[must_use]
     pub fn paint(self, text: &str) -> String {
@@ -479,16 +487,20 @@ fn display(path: &Path) -> String {
 
 /// Sums up the test cases in one line, which looks different from [`Outcome::headline`].
 ///
-/// It has the first verdict other than AC, if any, the number of accepted test cases, the longest
-/// time, the peak memory usage, and the title unless it is empty. The title is last, as it can be a
-/// long path.
+/// Like on AtCoder, it has the first verdict other than AC, if any, and how many test cases have each
+/// verdict. The longest time, the peak memory usage and the title follow, unless it is empty. The
+/// title is last, as it can be a long path.
 #[must_use]
 pub fn summary(title: &str, results: &[Measurements]) -> String {
-    let accepted = results.iter().filter(|r| r.is_accepted()).count();
     let verdict = results
         .iter()
         .find(|r| !r.is_accepted())
         .map_or(Verdict::Accepted, |r| r.verdict);
+    let counts = Verdict::ALL.iter().filter_map(|&verdict| {
+        let count = results.iter().filter(|r| r.verdict == verdict).count();
+        (count > 0).then(|| verdict.paint(&format!("{verdict} × {count}")))
+    });
+    let counts = counts.collect::<Vec<_>>().join(", ");
     let title = if title.is_empty() {
         String::new()
     } else {
@@ -496,9 +508,10 @@ pub fn summary(title: &str, results: &[Measurements]) -> String {
     };
     let slowest = results.iter().map(|r| r.elapsed).max().unwrap_or_default();
     let heaviest = results.iter().map(|r| r.memory).max().unwrap_or_default();
-    let badge = verdict.badge(&format!(" {verdict} {accepted}/{} ", results.len()));
-    let rest = style::dim(&format!("max {}{title}", measured(slowest, heaviest)));
-    format!("{}{badge} {rest}", verdict.paint("━━"))
+    let line = verdict.paint("━━");
+    let badge = verdict.badge(&format!(" {verdict} "));
+    let rest = style::dim(&format!("· max {}{title}", measured(slowest, heaviest)));
+    format!("{line}{badge} {counts} {rest}")
 }
 
 fn measured(elapsed: Duration, memory: u64) -> String {

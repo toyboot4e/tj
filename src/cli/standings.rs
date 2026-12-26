@@ -6,13 +6,13 @@ use std::{
 };
 
 use clap::Args;
-use console::{Key, Term};
+use console::{Key, Term, truncate_str};
 
 use super::{
     Error,
     screen::{
-        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Screen, ScrollBar, TICK, fit, is_quit,
-        paint_bar, read_inputs,
+        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Screen, ScrollBar, TICK, fit, fit_keys,
+        is_quit, paint_bar, read_inputs, titled,
     },
     watch::atcoder_contest,
 };
@@ -27,22 +27,20 @@ use crate::{
     parallel, style,
 };
 
-/// The columns of a user name, which can have up to 16 characters on AtCoder.
-const USER_WIDTH: usize = 16;
-
 /// How long to highlight that the standings are new.
 const HIGHLIGHT: Duration = Duration::from_secs(3);
 
-/// The lines around the rows: the title, the header, the user's own row, a rule and the keys.
+/// The lines around the rows: the borders with the title and the keys, the header, the user's own
+/// row and a line.
 const EXTRA_LINES: usize = 5;
 
 const KEYS: [(&str, &str); 6] = [
     ("j/k", "page"),
-    ("^D/^U", "half"),
-    ("g/G", "ends"),
     ("m", "me"),
     ("f", "favorites"),
     ("q", "quit"),
+    ("g/G", "ends"),
+    ("^D/^U", "half"),
 ];
 
 /// Texts with their codes for the terminal, which make up a row.
@@ -134,9 +132,13 @@ impl ShowStandings {
             if let Some(problem) = problem {
                 eprintln!("{problem}");
             }
-            println!("{}", header(&standings, false));
+            let layout = Layout::new(&standings, false);
+            println!("{}", layout.header(&standings).replace('│', " "));
             for row in view.rows(&standings, &account) {
-                let cells = cells(&standings, row, false);
+                let mut cells = layout.cells(&standings, row);
+                for (text, _) in &mut cells {
+                    *text = text.replace('│', " ");
+                }
                 if console::colors_enabled() {
                     println!("{}", paint(&cells, ""));
                 } else {
@@ -345,14 +347,19 @@ impl View {
         let page = page_size(height);
         let top = self.top.min(rows.len().saturating_sub(page));
         let end = (top + page).min(rows.len());
-        // The scroll bar follows the table, after a space.
-        let max_width = width.saturating_sub(2);
-        let is_compact = header(standings, false).chars().count() > max_width;
-        let table_width = max_width.min(header(standings, is_compact).chars().count());
+        // The borders take three columns, with a space before the right one.
+        let max_width = width.saturating_sub(3);
+        let mut layout = Layout::new(standings, false);
+        if layout.header(standings).chars().count() > max_width {
+            layout.is_compact = true;
+        }
+        let header = layout.header(standings);
+        let table_width = max_width.min(header.chars().count());
+        let border = style::dim("│");
+        let framed = |text: &str, end: &str| format!("{border}{} {end}", fit(text, table_width));
         let paint = |row: &Row| {
-            let mut cells = cells(standings, row, is_compact);
-            let is_mine = is_mine(row, account);
-            let mark = if is_mine {
+            let mut cells = layout.cells(standings, row);
+            let mark = if is_mine(row, account) {
                 Some(("❯", "36"))
             } else {
                 is_fav(row, account).then_some(("★", "33"))
@@ -360,34 +367,46 @@ impl View {
             if let Some((symbol, color)) = mark {
                 mark_rank(&mut cells, symbol, color);
             }
-            fit(
-                &paint(&cells, if mark.is_some() { "1" } else { "" }),
-                table_width,
-            )
+            paint(&cells, if mark.is_some() { "1" } else { "" })
+        };
+        // Lines between the rows join those between the columns.
+        let line = |[start, middle, end]: [&str; 3]| {
+            let columns = header.chars().take(table_width);
+            let line = columns.map(|c| if c == '│' { middle } else { "─" });
+            format!("{start}{}─{end}", line.collect::<String>())
         };
 
         let mine = standings.rows.iter().find(|row| is_mine(row, account));
+        let mine = mine.map_or_else(|| " you are not in the standings yet".to_owned(), paint);
         let mut lines = vec![
-            (title.paint)(&fit(&title.text, width)),
-            style::dim(&fit(&header(standings, is_compact), width)),
-            mine.map_or_else(|| fit("you are not in the standings yet", width), paint),
+            titled(&line(["╭", "┬", "╮"]), &(title.paint)(&title.text)),
+            framed(&style::dim(&header), &border),
+            framed(&mine, &border),
+            style::dim(&line(["├", "┼", "┤"])),
         ];
-        lines.push(style::dim(&"─".repeat(table_width)));
-        let position = (lines.len(), table_width + 1);
+        // The scroll bar is a part of the right border.
+        let position = (lines.len(), table_width + 2);
         self.bar.update(position, top, page, rows.len());
         let bar = self.bar.draw();
+        let blank: String = header
+            .chars()
+            .map(|c| if c == '│' { c } else { ' ' })
+            .collect();
         lines.extend((0..page).map(|i| {
             let row = rows.get(top + i);
-            let text = row.map_or_else(|| fit("", table_width), |row| paint(row));
-            format!("{text} {}", paint_bar(bar[i]))
+            let text = row.map_or_else(|| style::dim(&blank), |row| paint(row));
+            framed(&text, &paint_bar(bar[i]))
         }));
         let first = (top + 1).min(end);
-        lines.push(fit(
-            &format!("{first}-{end} of {}  {}", rows.len(), style::keys(&KEYS)),
-            width,
-        ));
+        let position = format!("{first}-{end} of {}", rows.len());
+        let keys = fit_keys(&KEYS, (table_width + 3).saturating_sub(position.len() + 8));
+        let bottom = line(["╰", "┴", "╯"]);
+        lines.push(titled(&bottom, &format!("{position}  {keys}")));
         lines.truncate(height);
         lines
+            .iter()
+            .map(|line| truncate_str(line, width, "").into_owned())
+            .collect()
     }
 }
 
@@ -439,70 +458,90 @@ const fn rating_color(rating: i32) -> &'static str {
     }
 }
 
-/// Returns how wide the column of the total time is.
-const fn time_width(is_compact: bool) -> usize {
-    if is_compact { 9 } else { 10 }
+/// Which columns the table has. Lines separate the users, the totals and the tasks.
+struct Layout {
+    /// Leaves out the times of the tasks.
+    is_compact: bool,
+    user_width: usize,
+    points_width: usize,
+    has_performances: bool,
 }
 
-/// Returns how wide the column of a task is.
-const fn cell_width(is_compact: bool) -> usize {
-    if is_compact { 3 } else { 9 }
-}
-
-fn has_performances(standings: &Standings) -> bool {
-    standings.rows.iter().any(|row| row.performance.is_some())
-}
-
-fn header(standings: &Standings, is_compact: bool) -> String {
-    let width = time_width(is_compact);
-    let mut line = format!(
-        "{:>5} {:USER_WIDTH$} {:>8} {:>width$}",
-        "rank", "user", "points", "time"
-    );
-    if has_performances(standings) {
-        line.push_str(" perf");
+impl Layout {
+    fn new(standings: &Standings, is_compact: bool) -> Self {
+        let names = standings.rows.iter().map(|row| row.user.chars().count());
+        let widths = standings.rows.iter().map(|row| points(row.total).len());
+        Self {
+            is_compact,
+            user_width: names.max().unwrap_or_default().max("user".len()),
+            points_width: widths.max().unwrap_or_default().max("points".len()),
+            has_performances: standings.rows.iter().any(|row| row.performance.is_some()),
+        }
     }
-    let width = cell_width(is_compact);
-    let tasks = standings.tasks.iter();
-    line.extend(tasks.map(|task| format!(" {:>width$}", task.label)));
-    line
-}
 
-/// Formats a row, without the times of the tasks if it is compact.
-fn cells(standings: &Standings, row: &Row, is_compact: bool) -> Cells {
-    let plain = |text| (text, String::new());
-    let mut cells = vec![
-        plain(format!("{:>5} ", row.rank)),
-        (
-            row.user.clone(),
-            rating_color(standings.rating_then(row)).to_owned(),
-        ),
-        plain(" ".repeat(USER_WIDTH.saturating_sub(row.user.chars().count()))),
-        plain(format!(" {:>8} ", points(row.total))),
-    ];
-    let width = time_width(is_compact);
-    cells.extend(paint_result(&format!(
-        "{:>width$}",
-        result(row.total, false)
-    )));
-    if has_performances(standings) {
-        let text = row.performance.map(|performance| performance.to_string());
-        let color = row.performance.map_or("", rating_color);
-        cells.push((
-            format!(" {:>4}", text.unwrap_or_default()),
-            color.to_owned(),
-        ));
+    const fn time_width(&self) -> usize {
+        if self.is_compact { 9 } else { 10 }
     }
-    let width = cell_width(is_compact);
-    for task in &standings.tasks {
-        let score = row.tasks.get(&task.id);
-        let cell = score.map(|&score| result(score, is_compact));
+
+    const fn cell_width(&self) -> usize {
+        if self.is_compact { 3 } else { 9 }
+    }
+
+    fn header(&self, standings: &Standings) -> String {
+        let (user, points, time) = (self.user_width, self.points_width, self.time_width());
+        let mut line = format!(
+            "{:>5} {:user$} │ {:>points$} {:>time$}",
+            "rank", "user", "points", "time"
+        );
+        if self.has_performances {
+            line.push_str(" perf");
+        }
+        line.push_str(" │");
+        let width = self.cell_width();
+        let tasks = standings.tasks.iter();
+        line.extend(tasks.map(|task| format!(" {:>width$}", task.label)));
+        line
+    }
+
+    fn cells(&self, standings: &Standings, row: &Row) -> Cells {
+        let plain = |text| (text, String::new());
+        let separator = || (" │".to_owned(), "2".to_owned());
+        let width = self.points_width;
+        let mut cells = vec![
+            plain(format!("{:>5} ", row.rank)),
+            (
+                row.user.clone(),
+                rating_color(standings.rating_then(row)).to_owned(),
+            ),
+            plain(" ".repeat(self.user_width.saturating_sub(row.user.chars().count()))),
+            separator(),
+            plain(format!(" {:>width$} ", points(row.total))),
+        ];
+        let width = self.time_width();
         cells.extend(paint_result(&format!(
-            " {:>width$}",
-            cell.unwrap_or_default()
+            "{:>width$}",
+            result(row.total, false)
         )));
+        if self.has_performances {
+            let text = row.performance.map(|performance| performance.to_string());
+            let color = row.performance.map_or("", rating_color);
+            cells.push((
+                format!(" {:>4}", text.unwrap_or_default()),
+                color.to_owned(),
+            ));
+        }
+        cells.push(separator());
+        let width = self.cell_width();
+        for task in &standings.tasks {
+            let score = row.tasks.get(&task.id);
+            let cell = score.map(|&score| result(score, self.is_compact));
+            cells.extend(paint_result(&format!(
+                " {:>width$}",
+                cell.unwrap_or_default()
+            )));
+        }
+        cells
     }
-    cells
 }
 
 /// Colors what [`result`] returns by whether it is solved and the wrong submissions.
