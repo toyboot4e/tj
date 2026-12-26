@@ -68,7 +68,7 @@ impl Problem {
     pub(super) fn system_cases(&self, client: &Client) -> Result<Vec<Case>> {
         ensure!(
             client.session().yukicoder.is_some(),
-            "yukicoder needs an API key: run `toy-verify login yukicoder` or set $YUKICODER_TOKEN"
+            "yukicoder needs an API key: run `tj login yukicoder` or set $YUKICODER_TOKEN"
         );
         parse_zip(&client.get(&format!("{}/testcase.zip", self.url()))?)
     }
@@ -142,7 +142,7 @@ fn parse_zip(data: &[u8]) -> Result<Vec<Case>> {
 }
 
 fn multipart(fields: &[(&str, &[u8])]) -> (String, Vec<u8>) {
-    let mut boundary = "toy-verify-boundary".to_owned();
+    let mut boundary = "tj-boundary".to_owned();
     while fields.iter().any(|(_, value)| {
         value
             .windows(boundary.len())

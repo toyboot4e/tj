@@ -53,7 +53,7 @@ fn rejects_malformed_credentials() {
 #[test]
 fn logs_out_of_each_service() {
     let project = Project::new(&[]);
-    let path = project.path("home/.local/share/toy-verify/session.json");
+    let path = project.path("home/.local/share/tj/session.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, r#"{"atcoder": "a", "yukicoder": "y"}"#).unwrap();
     let read = || std::fs::read_to_string(&path).unwrap();
@@ -74,6 +74,6 @@ fn config_dir_follows_absolute_xdg_paths() {
             .unwrap();
         String::from_utf8(output.stdout).unwrap()
     };
-    assert_eq!(config_dir("/xdg"), "/xdg/toy-verify\n");
-    assert!(config_dir("relative").ends_with("home/.config/toy-verify\n"));
+    assert_eq!(config_dir("/xdg"), "/xdg/tj\n");
+    assert!(config_dir("relative").ends_with("home/.config/tj\n"));
 }

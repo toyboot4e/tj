@@ -43,7 +43,7 @@ impl Project {
     }
 
     pub(super) fn command_in(&self, dir: &Path, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_toy-verify"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tj"));
         command
             .args(args)
             .current_dir(dir)

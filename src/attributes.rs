@@ -16,7 +16,7 @@ static COMMENT: LazyLock<Regex> = LazyLock::new(|| {
 ///
 /// ```
 /// let source = "// verification-helper: PROBLEM https://judge.yosupo.jp/problem/aplusb";
-/// let attributes = toy_verify::attributes::from_comments(source);
+/// let attributes = tj::attributes::from_comments(source);
 /// assert_eq!(attributes["PROBLEM"], "https://judge.yosupo.jp/problem/aplusb");
 /// ```
 #[must_use]
@@ -34,7 +34,7 @@ pub fn from_comments(source: &str) -> Attributes {
 /// Parses the output of `$CXX -dM -E`.
 ///
 /// ```
-/// let attributes = toy_verify::attributes::from_macros("#define ERROR \"1e-6\"\n");
+/// let attributes = tj::attributes::from_macros("#define ERROR \"1e-6\"\n");
 /// assert_eq!(attributes["ERROR"], "1e-6");
 /// ```
 #[must_use]

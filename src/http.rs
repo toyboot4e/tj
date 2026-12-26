@@ -9,7 +9,7 @@ use crate::session::Session;
 const BODY_LIMIT: u64 = 1 << 30;
 const MAX_REDIRECTS: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(120);
-const USER_AGENT: &str = concat!("toy-verify/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("tj/", env!("CARGO_PKG_VERSION"));
 
 /// An HTTP client that attaches the credentials for each judge.
 pub struct Client {

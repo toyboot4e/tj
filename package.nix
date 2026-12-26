@@ -37,13 +37,13 @@ rustPlatform.buildRustPackage {
   __darwinAllowLocalNetworking = true;
 
   postInstall = ''
-    wrapProgram $out/bin/toy-verify \
+    wrapProgram $out/bin/tj \
       --suffix PATH : ${lib.makeBinPath [ git ]}
   '';
 
   meta = {
     inherit (cargoToml.package) description;
     license = lib.licenses.cc0;
-    mainProgram = "toy-verify";
+    mainProgram = "tj";
   };
 }

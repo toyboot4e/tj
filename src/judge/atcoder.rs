@@ -61,13 +61,13 @@ impl Problem {
     pub(super) fn samples(&self, client: &Client) -> Result<Vec<Case>> {
         let html = client
             .get_text(&self.url())
-            .context("failed to get the problem; running contests need `toy-verify login`")?;
+            .context("failed to get the problem; running contests need `tj login`")?;
         parse_samples(&html)
     }
 }
 
 /// ```
-/// use toy_verify::judge::atcoder::contest_url;
+/// use tj::judge::atcoder::contest_url;
 /// assert_eq!(contest_url("abc300"), "https://atcoder.jp/contests/abc300");
 /// ```
 #[must_use]
@@ -92,7 +92,7 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>> {
     ensure!(is_id(contest), "invalid contest ID: {contest}");
     let html = client
         .get_text(&format!("{}/tasks", contest_url(contest)))
-        .context("failed to get the tasks; running contests need `toy-verify login`")?;
+        .context("failed to get the tasks; running contests need `tj login`")?;
     let tasks = parse_tasks(&html)?;
     ensure!(!tasks.is_empty(), "contest {contest} has no tasks");
     Ok(tasks)

@@ -48,7 +48,7 @@ impl Format {
     }
 
     /// ```
-    /// let format = toy_verify::case::Format::new("%e/%s.txt")?;
+    /// let format = tj::case::Format::new("%e/%s.txt")?;
     /// assert_eq!(format.path("random_01", "in"), "in/random_01.txt");
     /// # anyhow::Ok(())
     /// ```

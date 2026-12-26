@@ -45,15 +45,12 @@ fn zip_archive() {
 
 #[test]
 fn multipart_body() {
-    let (content_type, body) = multipart(&[("lang", b"cpp"), ("source", b"toy-verify-boundary")]);
-    assert_eq!(
-        content_type,
-        "multipart/form-data; boundary=toy-verify-boundaryx"
-    );
+    let (content_type, body) = multipart(&[("lang", b"cpp"), ("source", b"tj-boundary")]);
+    assert_eq!(content_type, "multipart/form-data; boundary=tj-boundaryx");
     assert_eq!(
         String::from_utf8(body).unwrap(),
-        "--toy-verify-boundaryx\r\nContent-Disposition: form-data; name=\"lang\"\r\n\r\ncpp\r\n\
-         --toy-verify-boundaryx\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\n\
-         toy-verify-boundary\r\n--toy-verify-boundaryx--\r\n"
+        "--tj-boundaryx\r\nContent-Disposition: form-data; name=\"lang\"\r\n\r\ncpp\r\n\
+         --tj-boundaryx\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\n\
+         tj-boundary\r\n--tj-boundaryx--\r\n"
     );
 }

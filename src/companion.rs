@@ -48,7 +48,7 @@ impl Default for Batch {
 
 impl Problem {
     /// ```
-    /// let problem: toy_verify::companion::Problem = serde_json::from_str(
+    /// let problem: tj::companion::Problem = serde_json::from_str(
     ///     r#"{"name": "A. Two / Sum", "url": "https://example.com", "tests": []}"#,
     /// )?;
     /// assert_eq!(problem.directory(), "A-Two-Sum");

@@ -39,7 +39,7 @@ pub enum Kind {
 
 impl Problem {
     /// ```
-    /// use toy_verify::judge::Problem;
+    /// use tj::judge::Problem;
     ///
     /// let problem = Problem::from_url("https://atcoder.jp/contests/abc300/tasks/abc300_a")?;
     /// assert!(matches!(problem, Problem::AtCoder(_)));

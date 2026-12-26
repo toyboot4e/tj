@@ -21,7 +21,7 @@ pub struct Comparator {
 
 impl Comparator {
     /// ```
-    /// use toy_verify::compare::Comparator;
+    /// use tj::compare::Comparator;
     ///
     /// let exact = Comparator::default();
     /// assert!(exact.matches(b"1 2\r\n", b"1 2\n"));

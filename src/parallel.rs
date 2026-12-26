@@ -9,7 +9,7 @@ use std::{
 /// Applies `f` to every item on up to `jobs` threads, keeping the order of the results.
 ///
 /// ```
-/// assert_eq!(toy_verify::parallel::map(&[1, 2, 3], 2, |x| x * 2), [2, 4, 6]);
+/// assert_eq!(tj::parallel::map(&[1, 2, 3], 2, |x| x * 2), [2, 4, 6]);
 /// ```
 pub fn map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let next = AtomicUsize::new(0);

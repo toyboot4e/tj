@@ -57,7 +57,7 @@ impl Submit {
             Problem::Yukicoder(problem) => {
                 ensure!(
                     client.session().yukicoder.is_some(),
-                    "run `toy-verify login yukicoder` first"
+                    "run `tj login yukicoder` first"
                 );
                 let language = find_language(
                     yukicoder::languages(client)?,

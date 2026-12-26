@@ -2,7 +2,7 @@ use std::{env, path::PathBuf};
 
 use anyhow::{Context, Result};
 
-const APP: &str = "toy-verify";
+const APP: &str = "tj";
 
 /// Holds the config file and templates.
 pub fn config() -> Result<PathBuf> {

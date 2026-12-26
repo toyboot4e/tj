@@ -87,7 +87,7 @@ impl Project {
 /// Fills in a format string such as `{ContestID}-{tasklabel}`.
 ///
 /// ```
-/// use toy_verify::{judge::atcoder::Contest, project::format_name};
+/// use tj::{judge::atcoder::Contest, project::format_name};
 ///
 /// let contest = Contest {
 ///     id: "abc300".into(),
