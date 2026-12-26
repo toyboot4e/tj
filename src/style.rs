@@ -1,5 +1,7 @@
-fn paint(code: &str, text: &str) -> String {
-    if console::colors_enabled_stderr() {
+/// Applies codes for the terminal, such as `1;31`, unless there are none.
+#[must_use]
+pub fn paint(code: &str, text: &str) -> String {
+    if !code.is_empty() && !text.is_empty() && console::colors_enabled_stderr() {
         format!("\x1b[{code}m{text}\x1b[0m")
     } else {
         text.to_owned()

@@ -31,6 +31,9 @@ const HIGHLIGHT: Duration = Duration::from_secs(3);
 /// The lines around the rows: the title, the header, the user's own row and the keys.
 const EXTRA_LINES: usize = 4;
 
+/// Where the user name starts in a row.
+const USER_START: usize = 6;
+
 #[derive(Debug, Args)]
 pub(super) struct ShowStandings {
     /// Users to treat like your favorites on AtCoder
@@ -118,7 +121,15 @@ impl ShowStandings {
             }
             println!("{}", header(&standings, false));
             for row in view.rows(&standings, &account) {
-                println!("{}", line(&standings, row, false));
+                let text = line(&standings, row, false);
+                if console::colors_enabled() {
+                    println!(
+                        "{}",
+                        paint_row(&text, &row.user, standings.rating_then(row), "")
+                    );
+                } else {
+                    println!("{text}");
+                }
             }
             return Ok(());
         }
@@ -321,13 +332,14 @@ impl View {
         let table_width = max_width.min(header(standings, is_compact).chars().count());
         let paint = |row: &Row| {
             let text = fit(&line(standings, row, is_compact), table_width);
-            if is_mine(row, account) {
-                style::green(&text)
+            let code = if is_mine(row, account) {
+                "32"
             } else if is_fav(row, account) && !self.only_favorites {
-                style::bold(&text)
+                "1"
             } else {
-                text
-            }
+                ""
+            };
+            paint_row(&text, &row.user, standings.rating_then(row), code)
         };
 
         let mine = standings.rows.iter().find(|row| is_mine(row, account));
@@ -362,6 +374,42 @@ fn is_mine(row: &Row, account: &Account) -> bool {
 
 fn is_fav(row: &Row, account: &Account) -> bool {
     account.favorites.contains(&row.user)
+}
+
+/// Applies a code to a formatted row, and the color of the rating to the user name.
+fn paint_row(text: &str, user: &str, rating: i32, code: &str) -> String {
+    let (rank, rest) = text.split_at(text.len().min(USER_START));
+    let (user, rest) = rest.split_at(rest.len().min(user.len()));
+    let color = rating_color(rating);
+    let user_code = match (code, color) {
+        ("", _) => color.to_owned(),
+        (_, "") => code.to_owned(),
+        _ => format!("{code};{color}"),
+    };
+    [
+        style::paint(code, rank),
+        style::paint(&user_code, user),
+        style::paint(code, rest),
+    ]
+    .concat()
+}
+
+/// Returns the code of the color that AtCoder gives to a rating, or an empty one for its black.
+///
+/// The shades are lighter than on AtCoder, whose blue and brown are hard to read on black.
+const fn rating_color(rating: i32) -> &'static str {
+    match rating {
+        2800.. => "38;5;196",
+        2400.. => "38;5;208",
+        2000.. => "38;5;178",
+        1600.. => "38;5;33",
+        1200.. => "38;5;37",
+        800.. => "38;5;34",
+        400.. => "38;5;130",
+        1.. => "38;5;244",
+        -1 => "38;5;133",
+        _ => "",
+    }
 }
 
 /// Returns how wide the column of the total time is.

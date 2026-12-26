@@ -463,7 +463,8 @@ fn standings() -> String {
             total = (total.0 + 100 * i, minutes, total.2 + penalty);
         }
         serde_json::json!({
-            "Rank": rank, "UserScreenName": user, "IsRated": true, "TaskResults": results,
+            "Rank": rank, "UserScreenName": user, "IsRated": true,
+            "Rating": (3000 - 200 * rank).max(0), "TaskResults": results,
             "TotalResult": score(total.0, total.1, total.2),
         })
     });

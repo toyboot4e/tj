@@ -2,7 +2,10 @@ use std::time::{Duration, Instant};
 
 use console::Key;
 
-use super::{CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, View, header, line};
+use super::{
+    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Phase, Status, Title, USER_START, View, header, line,
+    paint_row, rating_color,
+};
 use crate::judge::atcoder::{Account, Standings};
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
@@ -82,6 +85,29 @@ fn shows_performances() {
         let blank = line(&standings, &standings.rows[0], is_compact);
         assert_eq!(blank.len(), header.len());
     }
+}
+
+#[test]
+fn rating_colors() {
+    // The lowest rating of each color on AtCoder.
+    let limits = [-1, 0, 1, 400, 800, 1200, 1600, 2000, 2400, 2800];
+    for pair in limits.windows(2) {
+        assert_ne!(rating_color(pair[0]), rating_color(pair[1]), "{pair:?}");
+        assert_eq!(rating_color(pair[0]), rating_color(pair[1] - 1), "{pair:?}");
+    }
+    assert_eq!(rating_color(0), "");
+    assert_eq!(rating_color(4000), rating_color(2800));
+}
+
+#[test]
+fn painting_keeps_text() {
+    let standings = standings();
+    let text = line(&standings, &standings.rows[3], false);
+    for length in [0, 3, 6, 7, text.len()] {
+        let painted = paint_row(&text[..length], "me", 1300, "32");
+        assert_eq!(console::strip_ansi_codes(&painted), text[..length]);
+    }
+    assert_eq!(&text[USER_START..USER_START + 3], "me ");
 }
 
 #[test]

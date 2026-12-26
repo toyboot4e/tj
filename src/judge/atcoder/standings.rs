@@ -21,6 +21,15 @@ pub struct Standings {
     pub rows: Vec<Row>,
 }
 
+impl Standings {
+    /// Returns the rating that a user had when the contest took place.
+    #[must_use]
+    pub fn rating_then(&self, row: &Row) -> i32 {
+        let old = row.old_rating.filter(|_| self.is_final);
+        old.unwrap_or(row.rating)
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Task {
     #[serde(rename = "Assignment")]
@@ -35,6 +44,12 @@ pub struct Row {
     pub rank: u32,
     #[serde(rename = "UserScreenName")]
     pub user: String,
+    /// The current rating, 0 without a rated contest, or -1 for administrators.
+    #[serde(default, rename = "Rating")]
+    pub rating: i32,
+    /// The rating before the contest, which is known once the standings are final.
+    #[serde(default, rename = "OldRating")]
+    pub old_rating: Option<i32>,
     /// Whether the contest counts for the rating of the user.
     #[serde(default, rename = "IsRated")]
     pub is_rated: bool,

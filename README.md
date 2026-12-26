@@ -103,7 +103,7 @@ tj history                    # show what you solved in the last 4 weeks, or `--
 
 AtCoder accepts logins and submissions only from browsers, so `login` asks for a session cookie, and you paste the code yourself after `submit`.
 
-`standings` predicts the performances (`perf`) in rated contests from the current ranks, like [ac-predictor](https://greasyfork.org/scripts/369954). It gets the past performances of the participants from `data.ac-predictor.com`, the unofficial server of ac-predictor, and sends only the contest ID there.
+`standings` colors the users by their rating, that before the contest if the results are final. It predicts the performances (`perf`) in rated contests from the current ranks, like [ac-predictor](https://greasyfork.org/scripts/369954). It gets the past performances of the participants from `data.ac-predictor.com`, the unofficial server of ac-predictor, and sends only the contest ID there.
 
 `history` gets the submissions from [AtCoder Problems](https://kenkoooo.com/atcoder/), an unofficial service that can lag behind AtCoder. It sends the user name there, and a request each time, so please don't run it in a loop. Give it a user to use it without a login.
 

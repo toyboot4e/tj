@@ -1,4 +1,4 @@
-use super::parse_account;
+use super::{Standings, parse_account};
 
 fn page(script: &str) -> String {
     format!(
@@ -22,4 +22,22 @@ fn unknown_page() {
     assert!(parse_account(&page("")).is_err());
     assert!(parse_account(&page("var favs = [")).is_err());
     assert!(parse_account("<script>var favs = [];</script>").is_err());
+}
+
+#[test]
+fn ratings() {
+    let rating = |is_final: bool, old: Option<i32>| {
+        let standings: Standings = serde_json::from_value(serde_json::json!({
+            "Fixed": is_final, "TaskInfo": [], "StandingsData": [{
+                "Rank": 1, "UserScreenName": "a", "Rating": 1300, "OldRating": old,
+                "TaskResults": {}, "TotalResult": {"Score": 0, "Elapsed": 0, "Penalty": 0},
+            }],
+        }))
+        .unwrap();
+        standings.rating_then(&standings.rows[0])
+    };
+    assert_eq!(rating(false, Some(700)), 1300);
+    assert_eq!(rating(true, Some(700)), 700);
+    assert_eq!(rating(true, Some(0)), 0);
+    assert_eq!(rating(true, None), 1300);
 }
