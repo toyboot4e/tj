@@ -12,22 +12,20 @@ use crate::{
     case::{DEFAULT_FORMAT, Format},
     dirs,
     http::Client,
-    judge::{
-        Kind, Problem,
-        atcoder::{self, Contest},
-    },
+    judge::{ContestId, Kind, Problem, atcoder, codeforces},
     project::{self, Directory, Project, Task, Template, format_name},
 };
 
 /// `config.toml` in the config directory.
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-struct Settings {
+pub(super) struct Settings {
     contest_dirname_format: String,
     task_dirname_format: String,
     test_dirname_format: String,
     task_choice: Choice,
     template: Option<String>,
+    pub(super) codeforces_handle: Option<String>,
 }
 
 impl Default for Settings {
@@ -38,12 +36,13 @@ impl Default for Settings {
             test_dirname_format: "tests".to_owned(),
             task_choice: Choice::Inquire,
             template: None,
+            codeforces_handle: None,
         }
     }
 }
 
 impl Settings {
-    fn load() -> Result<Self> {
+    pub(super) fn load() -> Result<Self> {
         let path = dirs::config()?.join("config.toml");
         if !path.exists() {
             return Ok(Self::default());
@@ -95,6 +94,7 @@ struct TaskOptions {
 
 #[derive(Debug, Args)]
 pub(super) struct New {
+    /// Contest ID or URL, such as abc300 or 1900
     contest: String,
 
     /// Format of the contest directory, such as `{ContestID}`
@@ -115,8 +115,7 @@ impl New {
     pub(super) fn run(self, client: &Client) -> Result<()> {
         let settings = Settings::load()?;
         let template = self.options.template(&settings)?;
-        let contest = atcoder::contest(client, &self.contest)?;
-        let tasks = atcoder::tasks(client, &self.contest)?;
+        let (contest, tasks) = ContestId::parse(&self.contest)?.fetch(client)?;
 
         let format = self
             .contest_dirname_format
@@ -179,6 +178,13 @@ impl TaskOptions {
             // Save every time, in case a later task fails.
             project.save(root)?;
         }
+        if project.contest.url.starts_with("https://codeforces.com/") && !self.no_tests {
+            eprintln!(
+                "to get samples, run `tj listen` in {} and click Competitive Companion on the \
+                 contest page",
+                root.display()
+            );
+        }
         Ok(())
     }
 
@@ -211,8 +217,11 @@ impl TaskOptions {
             .and_then(Template::test_dir)
             .unwrap_or(&settings.test_dirname_format);
         let test_dir = (!self.no_tests).then(|| format(test_dir)).transpose()?;
-        if let Some(test_dir) = &test_dir {
-            let result = Problem::from_url(&task.url)?.download(
+        let problem = Problem::from_url(&task.url)?;
+        // `listen` fills these in.
+        let has_samples = !matches!(problem, Problem::Codeforces(_));
+        if let Some(test_dir) = test_dir.as_ref().filter(|_| has_samples) {
+            let result = problem.download(
                 client,
                 Kind::Sample,
                 &dir.join(test_dir),
@@ -278,7 +287,7 @@ pub(super) struct ShowContest {
 impl ShowContest {
     pub(super) fn run(self, client: &Client) -> Result<()> {
         let contest = match self.contest {
-            Some(id) => atcoder::contest(client, &id)?,
+            Some(id) => ContestId::parse(&id)?.info(client)?,
             None => Project::find(&env::current_dir()?)?.1.contest,
         };
         println!("{}\t{}\t{}", contest.id, contest.title, contest.url);
@@ -297,7 +306,10 @@ pub(super) struct ShowTask {
 impl ShowTask {
     pub(super) fn run(self, client: &Client) -> Result<()> {
         let task = match (self.contest, self.task) {
-            (Some(contest), Some(id)) => find_task(client, &contest, &id)?.1,
+            (Some(contest), Some(id)) => {
+                let tasks = ContestId::parse(&contest)?.fetch(client)?.1;
+                find_task(tasks, &contest, &id)?.1
+            }
             _ => project::current_task()?.2,
         };
         show_task(&task);
@@ -314,7 +326,9 @@ pub(super) struct ShowTasks {
 impl ShowTasks {
     pub(super) fn run(self, client: &Client) -> Result<()> {
         let tasks = match self.contest {
-            Some(id) => atcoder::tasks(client, &id)?
+            Some(id) => ContestId::parse(&id)?
+                .fetch(client)?
+                .1
                 .into_iter()
                 .map(Into::into)
                 .collect(),
@@ -337,17 +351,17 @@ pub(super) struct ShowUrl {
 
 impl ShowUrl {
     pub(super) fn run(self) -> Result<()> {
-        ensure!(atcoder::is_id(&self.contest), "invalid contest ID");
-        let url = match self.task {
-            Some(task) => {
+        let contest = ContestId::parse(&self.contest)?;
+        let url = match (contest, self.task) {
+            (contest, None) => contest.url(),
+            (ContestId::AtCoder(contest), Some(task)) => {
                 ensure!(atcoder::is_id(&task), "invalid task ID");
-                atcoder::Problem {
-                    contest: self.contest,
-                    task,
-                }
-                .url()
+                atcoder::Problem { contest, task }.url()
             }
-            None => atcoder::contest_url(&self.contest),
+            (ContestId::Codeforces(contest), Some(index)) => {
+                ensure!(atcoder::is_id(&index), "invalid problem index");
+                codeforces::Problem { contest, index }.url()
+            }
         };
         println!("{url}");
         Ok(())
@@ -364,20 +378,26 @@ pub(super) struct ShowFormat {
 
 impl ShowFormat {
     pub(super) fn run(self, client: &Client) -> Result<()> {
-        let contest: Contest = atcoder::contest(client, &self.contest)?;
-        let task = self
-            .task
-            .map(|id| find_task(client, &self.contest, &id))
-            .transpose()?;
+        let id = ContestId::parse(&self.contest)?;
+        let (contest, task) = match self.task {
+            Some(task) => {
+                let (contest, tasks) = id.fetch(client)?;
+                (contest, Some(find_task(tasks, &self.contest, &task)?))
+            }
+            None => (id.info(client)?, None),
+        };
         let task = task.as_ref().map(|(index, task)| (*index, task));
         println!("{}", format_name(&self.format, &contest, task)?);
         Ok(())
     }
 }
 
-fn find_task(client: &Client, contest: &str, id: &str) -> Result<(usize, Task)> {
-    let tasks = atcoder::tasks(client, contest)?;
-    match tasks.into_iter().enumerate().find(|(_, t)| t.id == id) {
+fn find_task(tasks: Vec<atcoder::Task>, contest: &str, id: &str) -> Result<(usize, Task)> {
+    match tasks
+        .into_iter()
+        .enumerate()
+        .find(|(_, t)| t.id == id || t.label == id)
+    {
         Some((index, task)) => Ok((index, task.into())),
         None => bail!("task {id} not found in {contest}"),
     }

@@ -1,0 +1,110 @@
+use super::*;
+
+fn problem(path: &str) -> Option<Problem> {
+    Problem::from_path(&path.split('/').collect::<Vec<_>>())
+}
+
+#[test]
+fn urls() {
+    let expected = problem("contest/1900/problem/A").unwrap();
+    assert_eq!(
+        expected.url(),
+        "https://codeforces.com/contest/1900/problem/A"
+    );
+    assert_eq!(
+        expected.submit_url(),
+        "https://codeforces.com/contest/1900/submit?submittedProblemIndex=A"
+    );
+    assert_eq!(problem("problemset/problem/1900/a"), Some(expected.clone()));
+    let gym = problem("gym/1900/problem/A").unwrap();
+    assert_ne!(gym, expected);
+    assert_eq!(gym.url(), "https://codeforces.com/gym/1900/problem/A");
+    for path in [
+        "contest/1900",
+        "contest/x/problem/A",
+        "contest/1900/problem/A?",
+        "contest/1900/problem/",
+        "blog/entry/1",
+    ] {
+        assert_eq!(problem(path), None, "{path}");
+    }
+}
+
+#[test]
+fn contests() {
+    let body = br#"{"status": "OK", "result": {"contest": {"id": 1900, "name": "Round"},
+        "problems": [{"index": "F1", "name": "Easy"}], "rows": []}}"#;
+    let id = ContestId::from_path(&["contest", "1900"]).unwrap();
+    let (contest, tasks) = id.with_problems(parse(body).unwrap());
+    assert_eq!((&*contest.id, &*contest.title), ("1900", "Round"));
+    assert_eq!(contest.url, "https://codeforces.com/contest/1900");
+    assert_eq!((&*tasks[0].id, &*tasks[0].label), ("1900F1", "F1"));
+    assert_eq!(
+        tasks[0].url,
+        "https://codeforces.com/contest/1900/problem/F1"
+    );
+}
+
+#[test]
+fn api_errors() {
+    let error = parse::<Standings>(br#"{"status": "FAILED", "comment": "not found"}"#);
+    assert_eq!(error.err().unwrap().to_string(), "not found");
+    assert!(parse::<Standings>(b"<html>").is_err());
+}
+
+fn submission(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> Submission {
+    let verdict = verdict.map_or_else(String::new, |v| format!(r#""verdict": "{v}","#));
+    let body = format!(
+        r#"{{"id": {id}, "contestId": 1900, "problem": {{"index": "{index}", "name": "Water"}},
+            {verdict} "programmingLanguage": "C++20", "testset": "{testset}",
+            "passedTestCount": 2, "timeConsumedMillis": 15, "memoryConsumedBytes": 2097152}}"#
+    );
+    serde_json::from_str(&body).unwrap()
+}
+
+#[test]
+fn verdicts() {
+    for (verdict, testset, is_judged, expected) in [
+        (None, "TESTS", false, "judging on test 3"),
+        (Some("TESTING"), "TESTS", false, "judging on test 3"),
+        (Some("OK"), "TESTS", true, "accepted (15 ms, 2 MB)"),
+        (
+            Some("OK"),
+            "PRETESTS",
+            true,
+            "pretests passed (15 ms, 2 MB)",
+        ),
+        (
+            Some("WRONG_ANSWER"),
+            "TESTS",
+            true,
+            "wrong answer on test 3 (15 ms, 2 MB)",
+        ),
+        (
+            Some("COMPILATION_ERROR"),
+            "TESTS",
+            true,
+            "compilation error",
+        ),
+    ] {
+        let submission = submission(1, "A", verdict, testset);
+        assert_eq!(submission.is_judged(), is_judged, "{expected}");
+        assert_eq!(submission.is_accepted(), verdict == Some("OK"));
+        assert_eq!(
+            submission.to_string(),
+            format!("1900A Water (C++20): {expected}")
+        );
+    }
+}
+
+#[test]
+fn selects_new_submission_to_problem() {
+    let problem = problem("contest/1900/problem/A").unwrap();
+    let submissions: Vec<_> = [(4, "B"), (3, "A"), (2, "A")]
+        .map(|(id, index)| submission(id, index, Some("OK"), "TESTS"))
+        .into();
+    let id = |newer_than| select(submissions.clone(), newer_than).map(|s| s.id);
+    assert_eq!(id(None), Some(4));
+    assert_eq!(id(Some((&problem, 2))), Some(3));
+    assert_eq!(id(Some((&problem, 3))), None);
+}

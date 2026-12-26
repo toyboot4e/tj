@@ -63,3 +63,23 @@ fn creates_contests() {
     assert!(add.success());
     project.read("abc300/b/tests/sample-1.in");
 }
+
+#[test]
+#[ignore = "accesses judges"]
+fn codeforces() {
+    let project = Project::new(&[]);
+    project.succeed(&["new", "1900", "--choice", "all"]);
+    assert!(project.work().join("1900/f").is_dir());
+    let tasks = project.succeed(&["tasks", "1900"]);
+    let expected = "1900A\tA\tCover in Water\thttps://codeforces.com/contest/1900/problem/A\n";
+    assert!(tasks.starts_with(expected), "{tasks}");
+
+    let output = project.run(&["watch", "tourist"]);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains(" ms, ") || stdout.contains("error"),
+        "{stdout}"
+    );
+    let stderr = project.fail(&["watch", "no such user"]);
+    assert!(stderr.contains("handle"), "{stderr}");
+}

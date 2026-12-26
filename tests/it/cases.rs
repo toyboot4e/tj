@@ -98,9 +98,8 @@ fn interactive_judge() {
     project.fail(&["t/i", "sh judge.sh", "-c", "sh square.sh"]);
 }
 
-#[test]
-fn receives_problems_from_browser() {
-    let project = Project::new(&[]);
+/// Runs `listen` and sends problems like Competitive Companion does.
+fn listen(project: &Project, problems: &[(&str, &str)]) {
     let mut listener = project
         .command_in(&project.work(), &["listen", "--port", "0"])
         .stderr(Stdio::piped())
@@ -110,9 +109,10 @@ fn receives_problems_from_browser() {
     let mut line = String::new();
     stderr.read_line(&mut line).unwrap();
     let port: u16 = line.trim().rsplit(' ').next().unwrap().parse().unwrap();
-    for name in ["A. One", "B. Two"] {
+    let size = problems.len();
+    for (name, url) in problems {
         let body = format!(
-            r#"{{"name": "{name}", "url": "https://codeforces.com", "batch": {{"size": 2}},
+            r#"{{"name": "{name}", "url": "{url}", "batch": {{"size": {size}}},
                 "tests": [{{"input": "1\n", "output": "2\n"}}]}}"#
         );
         let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -127,8 +127,45 @@ fn receives_problems_from_browser() {
         assert!(response.starts_with("HTTP/1.1 200"), "{response}");
     }
     assert!(listener.wait().unwrap().success());
+}
+
+#[test]
+fn receives_problems_from_browser() {
+    let project = Project::new(&[]);
+    let url = "https://codeforces.com/contest/1900/problem/A";
+    listen(
+        &project,
+        &[("A. One", url), ("B. Two", "https://example.com")],
+    );
     assert_eq!(project.read("A-One/test/sample-1.in"), "1\n");
     assert_eq!(project.read("B-Two/test/sample-1.out"), "2\n");
+}
+
+#[test]
+fn receives_samples_of_current_contest() {
+    let contest = r#"{"contest": {"id": "1900", "title": "Round", "url": "u"}, "tasks": [
+        {"id": "1900A", "label": "A", "title": "One",
+         "url": "https://codeforces.com/contest/1900/problem/A",
+         "directory": {"path": "a", "testdir": "tests"}}]}"#;
+    let project = Project::new(&[("contest.acc.json", contest)]);
+    listen(
+        &project,
+        &[
+            ("A. One", "https://codeforces.com/problemset/problem/1900/A"),
+            ("B. Two", "https://codeforces.com/contest/1900/problem/B"),
+        ],
+    );
+    assert_eq!(project.read("a/tests/sample-1.in"), "1\n");
+    assert_eq!(project.read("B-Two/test/sample-1.in"), "1\n");
+}
+
+#[test]
+fn codeforces_needs_browser() {
+    let url = "https://codeforces.com/contest/1900/problem/A";
+    let stderr = Project::new(&[]).fail(&["download", url]);
+    assert!(stderr.contains("use `tj listen`"), "{stderr}");
+    let stderr = Project::new(&[]).fail(&["new", "https://codeforces.com/gym/100001"]);
+    assert!(stderr.contains("use `tj listen`"), "{stderr}");
 }
 
 #[test]

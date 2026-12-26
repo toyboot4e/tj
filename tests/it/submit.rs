@@ -46,6 +46,13 @@ fn hands_code_over_to_browser() {
         "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a\n"
     );
 
+    let url = "https://codeforces.com/problemset/problem/1900/A";
+    assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
+    assert_eq!(
+        read("opened"),
+        "https://codeforces.com/contest/1900/submit?submittedProblemIndex=A\n"
+    );
+
     let url = "https://judge.yosupo.jp/problem/aplusb";
     assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
     assert_eq!(read("opened"), format!("{url}\n"));

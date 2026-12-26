@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use url::Url;
 
@@ -17,6 +17,7 @@ use crate::{
 
 pub mod aoj;
 pub mod atcoder;
+pub mod codeforces;
 pub mod library_checker;
 pub mod yukicoder;
 
@@ -27,8 +28,80 @@ const DOWNLOAD_INTERVAL: Duration = Duration::from_secs(2);
 pub enum Problem {
     AtCoder(atcoder::Problem),
     Aoj(aoj::Problem),
+    Codeforces(codeforces::Problem),
     Yukicoder(yukicoder::Problem),
     LibraryChecker(library_checker::Problem),
+}
+
+/// A contest on a judge that has contest pages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContestId {
+    AtCoder(String),
+    Codeforces(codeforces::ContestId),
+}
+
+impl ContestId {
+    /// Parses a URL or an ID. Numbers are contests on Codeforces.
+    ///
+    /// ```
+    /// use tj::judge::ContestId;
+    ///
+    /// for (name, url) in [
+    ///     ("abc300", "https://atcoder.jp/contests/abc300"),
+    ///     ("1900", "https://codeforces.com/contest/1900"),
+    ///     ("https://codeforces.com/gym/100001/problem/A", "https://codeforces.com/gym/100001"),
+    /// ] {
+    ///     assert_eq!(ContestId::parse(name)?.url(), url);
+    /// }
+    /// assert!(ContestId::parse("https://example.com/contest/1900").is_err());
+    /// # anyhow::Ok(())
+    /// ```
+    pub fn parse(name: &str) -> Result<Self> {
+        if let Ok(id) = name.parse() {
+            return Ok(Self::Codeforces(codeforces::ContestId {
+                id,
+                is_gym: false,
+            }));
+        }
+        if atcoder::is_id(name) {
+            return Ok(Self::AtCoder(name.to_owned()));
+        }
+        let url = Url::parse(name).with_context(|| format!("invalid contest: {name}"))?;
+        let path: Vec<_> = url.path_segments().into_iter().flatten().collect();
+        let contest = match (url.host_str().unwrap_or_default(), &*path) {
+            ("atcoder.jp", ["contests", id, ..]) if atcoder::is_id(id) => {
+                Some(Self::AtCoder((*id).to_owned()))
+            }
+            ("codeforces.com" | "www.codeforces.com" | "mirror.codeforces.com", path) => {
+                codeforces::ContestId::from_path(path).map(Self::Codeforces)
+            }
+            _ => None,
+        };
+        contest.with_context(|| format!("unsupported contest: {name}"))
+    }
+
+    #[must_use]
+    pub fn url(&self) -> String {
+        match self {
+            Self::AtCoder(id) => atcoder::contest_url(id),
+            Self::Codeforces(id) => id.url(),
+        }
+    }
+
+    /// Gets a contest without its tasks, which may be hidden before it starts.
+    pub fn info(&self, client: &Client) -> Result<atcoder::Contest> {
+        match self {
+            Self::AtCoder(id) => atcoder::contest(client, id),
+            Self::Codeforces(id) => Ok(id.fetch(client)?.0),
+        }
+    }
+
+    pub fn fetch(&self, client: &Client) -> Result<(atcoder::Contest, Vec<atcoder::Task>)> {
+        match self {
+            Self::AtCoder(id) => Ok((atcoder::contest(client, id)?, atcoder::tasks(client, id)?)),
+            Self::Codeforces(id) => id.fetch(client),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +137,9 @@ impl Problem {
             "judge.u-aizu.ac.jp" | "onlinejudge.u-aizu.ac.jp" => {
                 aoj::Problem::from_url(&parsed, &path).map(Self::Aoj)
             }
+            "codeforces.com" | "www.codeforces.com" | "mirror.codeforces.com" => {
+                codeforces::Problem::from_path(&path).map(Self::Codeforces)
+            }
             "yukicoder.me" => yukicoder::Problem::from_path(&path).map(Self::Yukicoder),
             "judge.yosupo.jp" | "old.yosupo.jp" => {
                 library_checker::Problem::from_path(&path).map(Self::LibraryChecker)
@@ -85,6 +161,12 @@ impl Problem {
             }
             (Self::Aoj(problem), Kind::Sample) => problem.samples(client)?,
             (Self::Aoj(problem), Kind::System) => problem.system_cases(client)?,
+            (Self::Codeforces(_), Kind::Sample) => {
+                bail!("Codeforces shows problems only to browsers: use `tj listen` instead")
+            }
+            (Self::Codeforces(_), Kind::System) => {
+                bail!("Codeforces doesn't publish its system test cases")
+            }
             (Self::Yukicoder(problem), Kind::Sample) => problem.samples(client)?,
             (Self::Yukicoder(problem), Kind::System) => problem.system_cases(client)?,
             (Self::LibraryChecker(problem), _) => return problem.generate(kind, dir, format),

@@ -28,6 +28,10 @@ fn shows_urls_offline() {
         project.succeed(&["url", "abc300"]),
         "https://atcoder.jp/contests/abc300\n"
     );
+    assert_eq!(
+        project.succeed(&["url", "1900", "A"]),
+        "https://codeforces.com/contest/1900/problem/A\n"
+    );
     project.fail(&["url", "../x"]);
 }
 

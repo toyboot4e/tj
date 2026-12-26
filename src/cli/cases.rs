@@ -1,4 +1,5 @@
 use std::{
+    env,
     fs::{self, File},
     io::Write as _,
     path::{Path, PathBuf},
@@ -19,6 +20,7 @@ use crate::{
     http::Client,
     judge::{Kind, Problem},
     parallel, process,
+    project::Project,
     runner::{self, Display, Runner},
 };
 
@@ -84,7 +86,7 @@ pub(super) struct Listen {
     #[arg(short, long, default_value_t = companion::DEFAULT_PORT)]
     port: u16,
 
-    /// Directory of test cases, in the directory of each problem
+    /// Directory of test cases, in the directory of each problem outside of contests
     #[arg(short, long, default_value = "test")]
     directory: PathBuf,
 }
@@ -92,8 +94,19 @@ pub(super) struct Listen {
 impl Listen {
     pub(super) fn run(self) -> Result<()> {
         let format = Format::new(DEFAULT_FORMAT)?;
+        // Samples of the current contest go to the directories of its tasks.
+        let project = Project::find(&env::current_dir()?).ok();
         companion::receive(self.port, |problem| {
-            let dir = Path::new(&problem.directory()).join(&self.directory);
+            let dir = project
+                .as_ref()
+                .and_then(|(root, project)| {
+                    let url = Problem::from_url(&problem.url).ok()?;
+                    let (_, directory) = project.task_for(&url)?;
+                    let tests = directory.testdir.as_ref().map(PathBuf::from);
+                    let tests = tests.unwrap_or_else(|| self.directory.clone());
+                    Some(root.join(&directory.path).join(tests))
+                })
+                .unwrap_or_else(|| Path::new(&problem.directory()).join(&self.directory));
             for case in problem.cases() {
                 format.write(&dir, &case)?;
             }

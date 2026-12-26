@@ -10,7 +10,10 @@ use anyhow::{Context, Result, bail, ensure};
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 
-use crate::judge::atcoder::{self, Contest};
+use crate::judge::{
+    Problem,
+    atcoder::{self, Contest},
+};
 
 const PROJECT_FILE: &str = "contest.acc.json";
 const TEMPLATE_FILE: &str = "template.json";
@@ -71,6 +74,15 @@ impl Project {
         let json = serde_json::to_string_pretty(self)?;
         fs::write(root.join(PROJECT_FILE), json + "\n")
             .with_context(|| format!("failed to write {PROJECT_FILE}"))
+    }
+
+    /// Finds the added task for a problem.
+    #[must_use]
+    pub fn task_for(&self, problem: &Problem) -> Option<(&Task, &Directory)> {
+        self.tasks.iter().find_map(|task| {
+            let is_same = Problem::from_url(&task.url).is_ok_and(|p| p == *problem);
+            Some((task, task.directory.as_ref().filter(|_| is_same)?))
+        })
     }
 
     /// Finds the task whose directory contains the path.

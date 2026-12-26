@@ -14,6 +14,7 @@ mod cases;
 mod contest;
 mod submit;
 mod verify;
+mod watch;
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -45,6 +46,10 @@ enum Command {
     #[command(visible_alias = "s")]
     Submit(submit::Submit),
 
+    /// Wait for the verdict on the latest submission to Codeforces
+    #[command(visible_alias = "w")]
+    Watch(watch::Watch),
+
     /// Save a session cookie (AtCoder) or an API key (yukicoder)
     Login(account::Login),
     /// Delete saved credentials
@@ -52,7 +57,7 @@ enum Command {
     /// Check whether the saved credentials work
     Session,
 
-    /// Create a directory for a contest of AtCoder
+    /// Create a directory for a contest of AtCoder or Codeforces
     #[command(visible_alias = "n")]
     New(contest::New),
     /// Add tasks to the current contest directory
@@ -104,6 +109,7 @@ impl Cli {
             Command::GenerateInput(args) => args.run(),
             Command::GenerateOutput(args) => args.run().map(|()| true),
             Command::Submit(args) => args.run(&client()?),
+            Command::Watch(args) => args.run(&client()?),
             Command::Login(args) => args.run(),
             Command::Logout(args) => args.run().map(|()| true),
             Command::Session => account::show_session(&client()?),

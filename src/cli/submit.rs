@@ -8,9 +8,10 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 
+use super::{contest::Settings, watch::watch};
 use crate::{
     http::Client,
-    judge::{Problem, yukicoder},
+    judge::{Problem, codeforces, yukicoder},
     process::which,
     project,
 };
@@ -27,6 +28,10 @@ pub(super) struct Submit {
     /// Language ID or a part of its name, for yukicoder
     #[arg(short, long)]
     language: Option<String>,
+
+    /// Don't wait for the verdict on Codeforces
+    #[arg(long)]
+    no_watch: bool,
 
     /// Don't ask for confirmation
     #[arg(short, long)]
@@ -76,6 +81,19 @@ impl Submit {
             }
             // These judges accept submissions only from browsers.
             Problem::AtCoder(problem) => hand_over(&problem.submit_url(), &file, &code)?,
+            Problem::Codeforces(problem) => {
+                let handle = Settings::load()?.codeforces_handle;
+                let Some(handle) = handle.filter(|_| !self.no_watch) else {
+                    hand_over(&problem.submit_url(), &file, &code)?;
+                    return Ok(true);
+                };
+                let latest = codeforces::submissions(client, &handle)?
+                    .first()
+                    .map_or(0, |submission| submission.id);
+                hand_over(&problem.submit_url(), &file, &code)?;
+                eprintln!("waiting for a submission by {handle}");
+                return watch(client, &handle, Some((problem, latest)));
+            }
             Problem::Aoj(problem) => hand_over(&problem.url(), &file, &code)?,
             Problem::LibraryChecker(problem) => hand_over(&problem.url(), &file, &code)?,
         }
