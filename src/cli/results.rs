@@ -56,6 +56,7 @@ struct View<'a> {
 }
 
 /// Runs the test cases and shows them until the user quits, which stops those that still run.
+/// Then prints the summary.
 ///
 /// Returns whether every test case is accepted.
 pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> {
@@ -101,6 +102,7 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
             }
         }
         drop(capture);
+        eprintln!("{}", view.title());
         if !view.is_finished() {
             process::kill_children_and_exit(1);
         }

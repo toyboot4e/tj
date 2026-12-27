@@ -92,16 +92,16 @@ impl Verify {
             timeout: self.timeout,
             force: self.force,
         };
-        let is_interactive = self.interactive && !paths.is_empty();
-        if is_interactive && io::stdout().is_terminal() && io::stdin().is_terminal() {
-            return view::show(&config, client, &paths, options);
-        }
         let args = env::args_os().skip(1);
         let args = args.map(|arg| arg.to_string_lossy().into_owned());
         let command: Vec<_> = iter::once("tj".to_owned()).chain(args).collect();
         let command = process::join(&command).unwrap_or_else(|_| "tj verify".to_owned());
         // Shells can expand a pattern to many files.
         let command = truncate_str(&command, COMMAND_WIDTH, "…");
+        let is_interactive = self.interactive && !paths.is_empty();
+        if is_interactive && io::stdout().is_terminal() && io::stdin().is_terminal() {
+            return view::show(&config, client, &paths, options, &command);
+        }
         let summary = verify::run(
             &config,
             client,

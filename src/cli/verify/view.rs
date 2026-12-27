@@ -171,7 +171,8 @@ struct View<'a> {
     message: String,
 }
 
-/// Verifies files and shows them until the user quits, which stops the programs that still run.
+/// Verifies files and shows them until the user quits, which stops the programs that still run. Then
+/// prints the summary for the command.
 ///
 /// Returns whether every file passed.
 pub(super) fn show(
@@ -179,6 +180,7 @@ pub(super) fn show(
     client: &Client,
     paths: &[PathBuf],
     options: Options,
+    command: &str,
 ) -> Result<bool, Error> {
     let mut view = View::new(paths);
     let capture = Capture::new().map_err(Error::Terminal)?;
@@ -221,10 +223,14 @@ pub(super) fn show(
             }
         }
         drop(capture);
+        // The summary goes to stderr.
+        drop(messages);
         if !view.is_finished() && !worker.is_finished() {
+            view.summary().show(command);
             process::kill_children_and_exit(1);
         }
         let summary = worker.join().unwrap_or_else(|panic| resume_unwind(panic))?;
+        summary.show(command);
         result.map_err(Error::Terminal)?;
         Ok(summary.succeeded())
     })
