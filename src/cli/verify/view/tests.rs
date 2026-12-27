@@ -112,7 +112,7 @@ fn moves_in_the_tree() {
     let mut view = View::new(&paths);
     run(&mut view, 0, "a.x", &["print 1", "print 1"]);
     run(&mut view, 1, "b.x", &["print 2", "print 1", "print 2"]);
-    let outcomes = [Outcome::Verified, Outcome::Failed, Outcome::Failed];
+    let outcomes = [Outcome::Verified, Outcome::Failed, Outcome::CompileError];
     finish(&mut view, &outcomes);
     view.update(3, Change::Finish(Outcome::Unchanged));
     let char = Key::Char;
@@ -254,6 +254,7 @@ fn explains_files_without_output() {
         (Outcome::Ignored, "💡 a.x is ignored", ""),
         (Outcome::Verified, "✅ a.x passed", ""),
         (Outcome::Failed, "❌ a.x failed", ""),
+        (Outcome::CompileError, "❌ CE a.x ", "CE  a.x"),
     ] {
         let mut view = View::new(&paths);
         finish(&mut view, &[outcome]);

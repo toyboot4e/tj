@@ -244,7 +244,10 @@ impl<'a> File<'a> {
     }
 
     const fn is_failure(&self) -> bool {
-        matches!(self.progress, Progress::Finished(Outcome::Failed))
+        matches!(
+            self.progress,
+            Progress::Finished(Outcome::Failed | Outcome::CompileError)
+        )
     }
 
     /// Returns the indices of the test cases that failed.
@@ -267,6 +270,7 @@ impl<'a> File<'a> {
             Progress::Finished(Outcome::Unchanged) => style::green("AC "),
             Progress::Finished(Outcome::Ignored) => style::dim("-  "),
             Progress::Finished(Outcome::Skipped) => style::red("-  "),
+            Progress::Finished(Outcome::CompileError) => format!("{} ", style::compile_error()),
             Progress::Finished(Outcome::Failed) => self.failures().next().map_or_else(
                 || style::paint("1;31", "ERR"),
                 |i| self.cases[i].state.label(),
@@ -284,6 +288,9 @@ impl<'a> File<'a> {
             Progress::Finished(Outcome::Unchanged) => "passed before",
             Progress::Finished(Outcome::Ignored) => "is ignored",
             Progress::Finished(Outcome::Failed) => "failed",
+            Progress::Finished(Outcome::CompileError) => {
+                return format!("{} {} {path}", style::BAD, style::compile_error());
+            }
             Progress::Finished(Outcome::Skipped) => "did not run",
         };
         let emoji = match self.progress {

@@ -109,6 +109,37 @@ fn cplusplus_macros() {
 }
 
 #[test]
+fn compile_errors_have_a_verdict() {
+    let project = project(&[
+        ("wrong.test.steps", &solution(3)),
+        ("broken.test.x", &solution(2)),
+        // The attributes come from the preprocessor, which fails first.
+        ("missing.test.cpp", "#include \"missing.hpp\"\n"),
+        ("no-compiler.test.y", &solution(2)),
+    ]);
+    let config = format!(
+        "{CONFIG}[languages.x]\ncompile = 'stub warn why exit 1'\nexecute = 'stub'\n\
+         [languages.y]\ncompile = '/no/such/compiler'\nexecute = 'stub'\n\
+         [[languages.cpp.environments]]\nCXX = 'c++'\n"
+    );
+    project.write(".verify-helper/config.toml", &config);
+    let stderr = project.fail(&["verify"]);
+    for message in [
+        "\nCE broken.test.x: ",
+        "\nCE missing.test.cpp: ",
+        "\nerror: no-compiler.test.y: ",
+        "\nerror: wrong.test.steps: ",
+        "\nfailed: broken.test.x CE\n",
+        "\nfailed: missing.test.cpp CE\n",
+        "\nfailed: no-compiler.test.y\n",
+        "\nfailed: wrong.test.steps\n",
+        "0 verified, 4 failed",
+    ] {
+        assert!(stderr.contains(message), "{message}: {stderr}");
+    }
+}
+
+#[test]
 fn fails_when_timeout_leaves_files() {
     let project = project(&[("ok.test.steps", &solution(2))]);
     let stderr = project.fail(&["verify", "--timeout", "0"]);

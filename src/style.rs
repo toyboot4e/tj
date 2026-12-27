@@ -40,6 +40,12 @@ pub fn error() -> String {
     paint("1;31", "error:")
 }
 
+/// The verdict of code that doesn't compile, in the color that AtCoder gives it, for stderr.
+#[must_use]
+pub fn compile_error() -> String {
+    paint("1;33", "CE")
+}
+
 /// Emoji that tell how something is, each with two columns.
 pub const GOOD: &str = "✅";
 pub const BAD: &str = "❌";

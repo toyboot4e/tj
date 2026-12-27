@@ -59,6 +59,8 @@ pub enum Error {
     TimedOut,
     #[error("the program failed: {0}")]
     Failed(ExitStatus),
+    #[error(transparent)]
+    Compile(process::Error),
     #[error("the solution is not accepted")]
     NotAccepted,
     #[error(transparent)]
@@ -73,6 +75,17 @@ pub enum Error {
     Process(#[from] process::Error),
     #[error(transparent)]
     File(#[from] files::Error),
+}
+
+impl Error {
+    const fn is_compile_error(&self) -> bool {
+        use process::Error::Failed;
+        matches!(
+            self,
+            // Without comments, the attributes come from the preprocessor.
+            Self::Compile(Failed { .. }) | Self::Language(language::Error::Process(Failed { .. }))
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -191,6 +204,8 @@ pub enum Outcome {
     Unchanged,
     Ignored,
     Failed,
+    /// It failed, as it doesn't compile.
+    CompileError,
     /// It is left out because of the timeout.
     Skipped,
 }
@@ -203,6 +218,8 @@ pub struct Summary {
     pub unchanged: Vec<PathBuf>,
     pub ignored: Vec<PathBuf>,
     pub failed: Vec<PathBuf>,
+    /// Those of the failed files that don't compile.
+    pub compile_errors: BTreeSet<PathBuf>,
     /// Files left out because of the timeout.
     pub skipped: Vec<PathBuf>,
 }
@@ -216,6 +233,10 @@ impl FromIterator<(PathBuf, Outcome)> for Summary {
                 Outcome::Unchanged => &mut summary.unchanged,
                 Outcome::Ignored => &mut summary.ignored,
                 Outcome::Failed => &mut summary.failed,
+                Outcome::CompileError => {
+                    summary.compile_errors.insert(path.clone());
+                    &mut summary.failed
+                }
                 Outcome::Skipped => &mut summary.skipped,
             };
             paths.push(path);
@@ -242,11 +263,12 @@ impl Summary {
         }
         for (label, paths) in [("failed", &self.failed), ("not run", &self.skipped)] {
             for path in paths {
-                eprintln!(
-                    "{} {}",
-                    style::paint("1;31", &format!("{label}:")),
-                    path.display()
-                );
+                let label = style::paint("1;31", &format!("{label}:"));
+                if self.compile_errors.contains(path) {
+                    eprintln!("{label} {} {}", path.display(), style::compile_error());
+                } else {
+                    eprintln!("{label} {}", path.display());
+                }
             }
         }
         eprintln!("{}", self.counts());
@@ -405,16 +427,21 @@ impl Verifier<'_> {
                 Outcome::Ignored
             }
             Err(e) => {
+                let (label, outcome) = if e.is_compile_error() {
+                    (style::compile_error(), Outcome::CompileError)
+                } else {
+                    (style::error(), Outcome::Failed)
+                };
                 reporter.log(&format!(
                     "{} {}: {}\n",
-                    style::error(),
+                    label,
                     path.display(),
                     style::code_stderr(&Chain(&e).to_string())
                 ));
                 if env::var_os("GITHUB_ACTIONS").is_some() {
                     println!("::error file={}::failed to verify", path.display());
                 }
-                Outcome::Failed
+                outcome
             }
         }
     }
@@ -549,7 +576,7 @@ impl Verifier<'_> {
             },
         );
         let problem = problem?;
-        compiled?;
+        compiled.map_err(Error::Compile)?;
         runner.command = target.execute_command(path, self.basedir, build.path())?;
 
         if is_standalone {
