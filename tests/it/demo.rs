@@ -250,6 +250,10 @@ fn browses_verified_files() {
         "q",
         |output| console::strip_ansi_codes(output).contains("1 verified, 1 failed"),
     );
+    let hidden = output.find("\x1b[?25l").unwrap();
+    let shown = output.rfind("\x1b[?25h").unwrap();
+    assert!(hidden < output.find('╭').unwrap(), "{output}");
+    assert!(output.rfind('╯').unwrap() < shown, "{output}");
     let output = console::strip_ansi_codes(&output).into_owned();
     assert!(output.contains("❯     WA  a.in"), "{output}");
     let (screen, rest) = output.split_once("━━ summary: tj verify -i ━━").unwrap();

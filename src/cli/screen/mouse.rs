@@ -1,4 +1,5 @@
-//! Lets the terminal report the mouse, and hides what the user types. On Windows, this does nothing.
+//! Lets the terminal report the mouse, and hides the cursor and what the user types. On Windows, this
+//! only hides the cursor.
 
 use std::io;
 
@@ -13,31 +14,31 @@ mod modes {
 
     use rustix::termios::{LocalModes, OptionalActions, Termios, tcgetattr, tcsetattr};
 
-    /// Reports of presses, releases and drags, with coordinates of any size.
-    const ENABLE: &str = "\x1b[?1002h\x1b[?1006h";
-    const DISABLE: &str = "\x1b[?1006l\x1b[?1002l";
+    /// Hides the cursor, and reports presses, releases and drags, with coordinates of any size.
+    const ENABLE: &str = "\x1b[?25l\x1b[?1002h\x1b[?1006h";
+    const DISABLE: &str = "\x1b[?1006l\x1b[?1002l\x1b[?25h";
 
-    /// The modes to restore, and whether the mouse is reported. This is global, as an interrupt has to
+    /// The modes to restore, and whether a view fills the terminal. This is global, as an interrupt has to
     /// restore them too.
     static SAVED: Mutex<Option<(Termios, bool)>> = Mutex::new(None);
 
-    pub(super) fn enable(has_mouse: bool) -> io::Result<()> {
+    pub(super) fn enable(is_view: bool) -> io::Result<()> {
         let saved = tcgetattr(io::stdin())?;
         // Without this, input that arrives between two reads would show on the screen.
         let mut modes = saved.clone();
         modes
             .local_modes
             .remove(LocalModes::ECHO | LocalModes::ICANON);
-        *SAVED.lock().unwrap_or_else(PoisonError::into_inner) = Some((saved, has_mouse));
+        *SAVED.lock().unwrap_or_else(PoisonError::into_inner) = Some((saved, is_view));
         tcsetattr(io::stdin(), OptionalActions::Drain, &modes)?;
-        if has_mouse { write(ENABLE) } else { Ok(()) }
+        if is_view { write(ENABLE) } else { Ok(()) }
     }
 
     pub(super) fn disable() {
         let saved = SAVED.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some((saved, has_mouse)) = saved {
+        if let Some((saved, is_view)) = saved {
             // There is nothing left to do if the terminal is gone.
-            if has_mouse {
+            if is_view {
                 let _ = write(DISABLE);
             }
             // The shell must not get the input that nobody has read.
@@ -54,25 +55,37 @@ mod modes {
 
 #[cfg(not(unix))]
 mod modes {
-    use std::io;
+    use std::{
+        io,
+        sync::atomic::{AtomicBool, Ordering},
+    };
 
-    #[expect(clippy::unnecessary_wraps, reason = "it can fail on other systems")]
-    pub(super) const fn enable(_has_mouse: bool) -> io::Result<()> {
+    use console::Term;
+
+    /// Whether to show the cursor again. This is global, as an interrupt has to do it too.
+    static IS_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+    pub(super) fn enable(is_view: bool) -> io::Result<()> {
+        if is_view {
+            IS_HIDDEN.store(true, Ordering::Relaxed);
+            Term::stdout().hide_cursor()?;
+        }
         Ok(())
     }
 
-    #[expect(
-        clippy::missing_const_for_fn,
-        reason = "it cannot be const on other systems"
-    )]
-    pub(super) fn disable() {}
+    pub(super) fn disable() {
+        if IS_HIDDEN.swap(false, Ordering::Relaxed) {
+            // There is nothing left to do if the terminal is gone.
+            let _ = Term::stdout().show_cursor();
+        }
+    }
 }
 
 /// Hides what the user types until this is dropped.
 pub(in crate::cli) struct Capture(());
 
 impl Capture {
-    /// Makes the terminal report the mouse too.
+    /// Makes the terminal report the mouse and hide the cursor too.
     pub(in crate::cli) fn new() -> io::Result<Self> {
         Self::with(true)
     }
@@ -81,10 +94,10 @@ impl Capture {
         Self::with(false)
     }
 
-    fn with(has_mouse: bool) -> io::Result<Self> {
+    fn with(is_view: bool) -> io::Result<Self> {
         // This also cleans up if only a part of it works.
         let capture = Self(());
-        modes::enable(has_mouse)?;
+        modes::enable(is_view)?;
         Ok(capture)
     }
 }
