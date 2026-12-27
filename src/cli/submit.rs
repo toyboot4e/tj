@@ -1,8 +1,6 @@
 use std::{
-    env,
-    io::{self, IsTerminal as _, Write as _},
+    io::{self, IsTerminal as _},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
 };
 
 use clap::Args;
@@ -14,34 +12,13 @@ use super::{
     watch::{watch, watch_atcoder},
 };
 use crate::{
+    desktop::{Browser, Clipboard},
     error::Chain,
     files,
     http::Client,
     judge::{self, Problem, atcoder, codeforces, yukicoder},
-    process::which,
     project, style,
 };
-
-/// Commands that copy stdin. WSL finds the ones of Windows too.
-const CLIPBOARDS: &[&[&str]] = &[
-    &["pbcopy"],
-    &["wl-copy"],
-    &["xclip", "-selection", "clipboard"],
-    // `clip.exe` garbles UTF-8.
-    &[
-        "powershell.exe",
-        "-NoProfile",
-        "-Command",
-        "Set-Clipboard ([IO.StreamReader]::new([Console]::OpenStandardInput()).ReadToEnd())",
-    ],
-];
-
-/// Commands that open a URL in the browser.
-const OPENERS: &[&[&str]] = &[
-    &["open"],
-    &["xdg-open"],
-    &["rundll32.exe", "url.dll,FileProtocolHandler"],
-];
 
 /// What the names of languages on AtCoder contain, by the extension of files.
 const ATCODER_LANGUAGES: &[(&str, &str)] = &[
@@ -310,13 +287,17 @@ fn confirm() -> Result<bool, Error> {
 
 /// Copies the code and opens the page to paste it.
 fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
-    if copy(code)? {
-        eprintln!("📋 copied {} to the clipboard", file.display());
-    } else {
-        eprintln!(
+    match Clipboard::find().map(|clipboard| clipboard.copy(code)) {
+        Some(Ok(())) => eprintln!("📋 copied {} to the clipboard", file.display()),
+        Some(Err(e)) => eprintln!(
+            "{} {}, so copy the code yourself",
+            style::warning(),
+            Chain(&e)
+        ),
+        None => eprintln!(
             "{} no clipboard command found, so copy the code yourself",
             style::warning()
-        );
+        ),
     }
     eprintln!("🚀 submit it at:");
     if console::colors_enabled() {
@@ -324,88 +305,10 @@ fn hand_over(url: &str, file: &Path, code: &[u8]) -> Result<(), Error> {
     } else {
         println!("{url}");
     }
-    if let Some([program, args @ ..]) = opener().as_deref() {
-        let status = Command::new(program)
-            .args(args)
-            .arg(url)
-            .status()
-            .map_err(|source| Error::Start {
-                program: program.clone(),
-                source,
-            })?;
-        if !status.success() {
-            return Err(Error::Failed {
-                program: program.clone(),
-                status,
-            });
-        }
+    if let Some(browser) = Browser::find() {
+        browser.open(url)?;
     }
     Ok(())
-}
-
-fn copy(content: &[u8]) -> Result<bool, Error> {
-    let command = clipboard();
-    let Some([program, args @ ..]) = command.as_deref() else {
-        return Ok(false);
-    };
-    let run = || {
-        let mut child = Command::new(program)
-            .args(args)
-            .stdin(Stdio::piped())
-            .spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(content)?;
-        }
-        child.wait()
-    };
-    let status = run().map_err(|source| Error::Start {
-        program: program.clone(),
-        source,
-    })?;
-    Ok(status.success())
-}
-
-/// Finds the command that copies stdin.
-pub(super) fn clipboard() -> Option<Vec<String>> {
-    find_command(CLIPBOARDS)
-}
-
-/// Finds the command that opens a URL. An empty `$BROWSER` means none.
-pub(super) fn opener() -> Option<Vec<String>> {
-    env::var("BROWSER").map_or_else(
-        |_| find_command(OPENERS),
-        |browser| (!browser.is_empty()).then(|| vec![browser]),
-    )
-}
-
-/// Returns the name of the browser that a command of [`opener`] opens, if the system tells.
-pub(super) fn browser_name(opener: &str) -> Option<String> {
-    const SCRIPT: &str = "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace\
-        .URLForApplicationToOpenURL($.NSURL.URLWithString('https://atcoder.jp')).path.js";
-    let argv: &[&str] = match opener {
-        "open" => &["osascript", "-l", "JavaScript", "-e", SCRIPT],
-        "xdg-open" => &["xdg-settings", "get", "default-web-browser"],
-        _ => return None,
-    };
-    let output = Command::new(argv[0])
-        .args(&argv[1..])
-        .stdin(Stdio::null())
-        .output()
-        .ok()
-        .filter(|output| output.status.success())?;
-    // Such as `/Applications/Firefox.app` or `firefox.desktop`.
-    let text = String::from_utf8(output.stdout).ok()?;
-    let name = text.trim().rsplit('/').next()?;
-    let name = name
-        .strip_suffix(".app")
-        .or_else(|| name.strip_suffix(".desktop"))?;
-    (!name.is_empty()).then(|| name.to_owned())
-}
-
-/// Finds the first command that is installed.
-fn find_command(commands: &[&[&str]]) -> Option<Vec<String>> {
-    let command = commands.iter().find(|c| which(c[0]).is_some())?;
-    Some(command.iter().map(|&word| word.to_owned()).collect())
 }
 
 #[cfg(test)]

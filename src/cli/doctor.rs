@@ -6,10 +6,10 @@ use super::{
     Error,
     contest::{Settings, templates_dir},
     current_dir,
-    submit::{browser_name, clipboard, opener},
 };
 use crate::{
     config::Config,
+    desktop::{Browser, Clipboard},
     error::Chain,
     http::{self, Client},
     judge::{Problem, atcoder, yukicoder},
@@ -229,16 +229,19 @@ fn check_programs() {
     } else {
         note("no git (the test cases of Library Checker need it)");
     }
-    match clipboard().as_deref() {
-        Some([program, ..]) => good(format_args!("clipboard: {program} (for `tj submit`)")),
-        _ => note("no clipboard command (`tj submit` can't copy the code)"),
+    match Clipboard::find() {
+        Some(clipboard) => good(format_args!(
+            "clipboard: {} (for `tj submit`)",
+            clipboard.name()
+        )),
+        None => note("no clipboard command (`tj submit` can't copy the code)"),
     }
-    match opener().as_deref() {
-        Some([program, ..]) => {
-            let name = browser_name(program).unwrap_or_else(|| program.clone());
-            good(format_args!("browser: {name} (for `tj submit`)"));
-        }
-        _ => note("no command to open the browser (`tj submit` only shows the URL)"),
+    match Browser::find() {
+        Some(browser) => good(format_args!(
+            "browser: {} (for `tj submit`)",
+            browser.name()
+        )),
+        None => note("no command to open the browser (`tj submit` only shows the URL)"),
     }
 }
 

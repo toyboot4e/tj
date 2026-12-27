@@ -2,7 +2,7 @@ use std::{
     env, io,
     num::ParseFloatError,
     path::PathBuf,
-    process::{ExitCode, ExitStatus},
+    process::ExitCode,
     time::{Duration, SystemTime, TryFromFloatSecsError},
 };
 
@@ -13,7 +13,7 @@ use clap::{
 use thiserror::Error;
 
 use crate::{
-    case, companion, config,
+    case, companion, config, desktop,
     error::Chain,
     files,
     http::{self, Client},
@@ -82,16 +82,14 @@ pub enum Error {
     NotUtf8(PathBuf),
     #[error("choose one language with --language")]
     AmbiguousLanguage,
-    #[error("failed to run {program}")]
-    Start { program: String, source: io::Error },
-    #[error("{program} failed: {status}")]
-    Failed { program: String, status: ExitStatus },
     #[error("give a handle, or set codeforces_handle in config.toml")]
     NoHandle,
     #[error("failed to use the terminal")]
     Terminal(#[source] io::Error),
     #[error("give a contest of AtCoder with --contest")]
     NoContest,
+    #[error(transparent)]
+    Desktop(#[from] desktop::Error),
     #[error(transparent)]
     UnknownHome(#[from] UnknownHome),
     #[error(transparent)]

@@ -7,6 +7,7 @@ pub mod companion;
 pub mod compare;
 pub mod config;
 pub mod demo;
+pub mod desktop;
 pub mod error;
 pub mod etiquette;
 pub mod files;

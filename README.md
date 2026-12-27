@@ -146,7 +146,7 @@ tj history                    # show what you solved in the last 4 weeks, or `--
 
 - `doctor` checks your setup, and fails if any of it is broken.
 - `login` asks for a session cookie, as AtCoder accepts passwords only from browsers.
-- `submit` asks before it sends anything, unless you pass `--yes`. AtCoder [plans](https://atcoder.jp/posts/1457) to take submissions without a CAPTCHA only in rated contests that are running. If it asks for one, or you are not logged in, `submit` copies the code and opens the submission page instead.
+- `submit` asks before it sends anything, unless you pass `--yes`. AtCoder [plans](https://atcoder.jp/posts/1457) to take submissions without a CAPTCHA only in rated contests that are running. If it asks for one, or you are not logged in, `submit` copies the code and opens the submission page instead. To copy, Linux needs `wl-copy` on Wayland, and `xclip` or `xsel` on X11.
 - `submit` and `watch` list your latest submissions to the contest, and update them until the last one has its verdict. If the output isn't a terminal, they print only that one.
 - The extension decides the language of the submission. If several match, such as for C++, `submit` asks. `--language` or `atcoder_languages` in `config.toml` chooses one by its ID or a part of its name.
 - `tj submit a/main.cpp` finds the task from the path, so it works in the contest directory too.
