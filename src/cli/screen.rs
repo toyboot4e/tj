@@ -9,6 +9,8 @@ use crate::style;
 pub(super) use messages::Messages;
 pub(super) use mouse::{Action, Capture, Input, Mouse, release};
 
+#[cfg(unix)]
+mod keys;
 mod messages;
 mod mouse;
 
@@ -20,8 +22,11 @@ const WHEEL: usize = 3;
 
 pub(super) const CTRL_B: char = '\x02';
 pub(super) const CTRL_D: char = '\x04';
+pub(super) const CTRL_E: char = '\x05';
 pub(super) const CTRL_F: char = '\x06';
+pub(super) const CTRL_Q: char = '\x11';
 pub(super) const CTRL_U: char = '\x15';
+pub(super) const CTRL_Y: char = '\x19';
 
 pub(super) const fn is_quit(key: &Key) -> bool {
     matches!(key, Key::Char('q') | Key::Escape | Key::CtrlC)

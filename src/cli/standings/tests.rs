@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use console::Key;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Cells, Layout, Phase, ScrollBar, Status, Table, Title, View,
-    mark_rank, paint, rating_color,
+    CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Cells, Layout, Phase, ScrollBar,
+    Status, Table, Title, View, mark_rank, paint, rating_color,
 };
 use crate::{
     cli::screen::{Action, Mouse},
@@ -162,6 +162,10 @@ fn scrolls() {
         (Key::Char(CTRL_U), first),
         (Key::Char(CTRL_F), last),
         (Key::Char(CTRL_B), first),
+        (Key::Char(CTRL_E), middle),
+        (Key::Char(CTRL_Y), first),
+        (Key::Char(CTRL_E), middle),
+        (Key::Char(CTRL_Q), first),
         (Key::Char('m'), last),
         (Key::Home, first),
         (Key::End, last),

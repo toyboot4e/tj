@@ -3,7 +3,8 @@
 use console::{AnsiCodeIterator, Key, measure_text_width, truncate_str};
 
 use super::screen::{
-    CTRL_B, CTRL_D, CTRL_F, CTRL_U, Mouse, ScrollBar, fit, fit_keys, paint_bar, titled,
+    CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Mouse, ScrollBar, fit, fit_keys,
+    paint_bar, titled,
 };
 use crate::style;
 
@@ -80,6 +81,8 @@ impl Columns {
             Key::PageUp | Key::Char(CTRL_B) => top.saturating_sub(page),
             Key::Char(CTRL_D) => top + half,
             Key::Char(CTRL_U) => top.saturating_sub(half),
+            Key::Char(CTRL_E) => top + 1,
+            Key::Char(CTRL_Y | CTRL_Q) => top.saturating_sub(1),
             _ => return None,
         };
         self.top = top.min(end);

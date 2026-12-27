@@ -15,8 +15,11 @@ mod modes {
     use rustix::termios::{LocalModes, OptionalActions, Termios, tcgetattr, tcsetattr};
 
     /// Reports presses, releases and drags on the other screen, with coordinates of any size.
-    const ENABLE: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h";
-    const DISABLE: &str = "\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l";
+    ///
+    /// The last one asks for every key as a sequence with its text, as Shift+Space is the same as Space
+    /// otherwise. Terminals without the keyboard protocol of Kitty ignore it.
+    const ENABLE: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h\x1b[>25u";
+    const DISABLE: &str = "\x1b[<u\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l";
 
     /// The modes to restore, and whether a view fills the terminal. This is global, as an interrupt has to
     /// restore them too.
@@ -143,12 +146,19 @@ pub(in crate::cli) enum Input {
 }
 
 /// Reads until there is a key or something that the mouse does.
+#[cfg(unix)]
+pub(super) fn read(_: &Term) -> io::Result<Input> {
+    read_with(super::keys::read)
+}
+
+/// Reads until there is a key.
+#[cfg(not(unix))]
 pub(super) fn read(term: &Term) -> io::Result<Input> {
     read_with(|| term.read_key())
 }
 
-/// `console` doesn't know reports such as `\x1b[<0;35;10M`: it returns the start as an unknown
-/// sequence, and the rest as single keys.
+/// Reports such as `\x1b[<0;35;10M` are unknown sequences. If a part of one arrives late, it comes as
+/// single keys.
 pub(super) fn read_with(mut read_key: impl FnMut() -> io::Result<Key>) -> io::Result<Input> {
     loop {
         let start = match read_key()? {

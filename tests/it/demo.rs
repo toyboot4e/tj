@@ -266,27 +266,29 @@ fn browses_verified_files() {
     assert!(!output.contains("noise\n"), "{output}");
 }
 
-#[test]
-fn mouse_moves_scroll_bar() {
+/// Shows a wrong answer to a long input in a window with 16 lines, and returns what the terminal shows
+/// after some input.
+fn show_long_case(input: &str) -> String {
     let project = Project::new(&[]);
     prepare(&project, "");
-    let input = "line\n".repeat(200);
-    write(&project, "home/test/a.in", &input);
+    write(&project, "home/test/a.in", &"line\n".repeat(200));
     write(&project, "home/test/a.out", "");
     script(&project, "home/a.out", "echo wrong");
     let root = project.path("").canonicalize().unwrap();
-    let show = |mouse: &str| {
-        let dir = root.join("home");
-        let keys = format!("{mouse}q");
-        let command = "tj test -i";
-        // The window has 16 lines, so the text is in the lines from 3 to 15.
-        run_in_terminal(&project, &root, &dir, 80, command, &keys, |output| {
-            output.contains("━━")
-        })
-    };
-    let is_top = |output: &str| console::strip_ansi_codes(output).contains("── input");
-    let is_end = |output: &str| console::strip_ansi_codes(output).contains("│ wrong");
+    let dir = root.join("home");
+    let output = run_in_terminal(&project, &root, &dir, 80, "tj test -i", input, |output| {
+        output.contains("━━")
+    });
+    console::strip_ansi_codes(&output).into_owned()
+}
+
+#[test]
+fn mouse_moves_scroll_bar() {
+    let show = |mouse: &str| show_long_case(&format!("{mouse}q"));
+    let is_top = |output: &str| output.contains("── input");
+    let is_end = |output: &str| output.contains("│ wrong");
     assert!(is_top(&show("")));
+    // The text is in the lines from 3 to 15.
     let click = "\x1b[<0;80;15M\x1b[<0;80;15m";
     assert!(is_end(&show(click)));
     // Nothing moves after the release.
@@ -295,6 +297,24 @@ fn mouse_moves_scroll_bar() {
     let output = show(hold);
     assert!(!is_top(&output) && !is_end(&output), "{output}");
     assert!(is_top(&show(&format!("{hold}\x1b[<32;10;1M"))));
+}
+
+#[test]
+fn keys_scroll_text() {
+    for (keys, is_top) in [
+        ("\x05", false),
+        ("\x05\x19", true),
+        ("\x05\x11", true),
+        // Space, Shift+Space and Ctrl+E in terminals with the protocol of Kitty.
+        ("\x1b[32;;32u", false),
+        ("\x1b[32;;32u\x1b[32;2;32u", true),
+        ("\x1b[101;5u", false),
+    ] {
+        for quit in ["q", "\x1b[113;;113u"] {
+            let output = show_long_case(&format!("{keys}{quit}"));
+            assert_eq!(output.contains("── input"), is_top, "{keys:?}: {output}");
+        }
+    }
 }
 
 #[test]

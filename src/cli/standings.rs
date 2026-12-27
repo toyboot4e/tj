@@ -11,8 +11,8 @@ use console::{Key, Term, strip_ansi_codes, truncate_str};
 use super::{
     Error,
     screen::{
-        CTRL_B, CTRL_D, CTRL_F, CTRL_U, Capture, Input, Screen, ScrollBar, TICK, fit, fit_keys,
-        is_quit, paint_bar, read_inputs, titled,
+        CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Capture, Input, Screen, ScrollBar,
+        TICK, fit, fit_keys, is_quit, paint_bar, read_inputs, titled,
     },
     watch::atcoder_contest,
 };
@@ -316,6 +316,8 @@ impl View {
             }
             Key::Char(CTRL_D) => top + half,
             Key::Char(CTRL_U) => top.saturating_sub(half),
+            Key::Char(CTRL_E) => top + 1,
+            Key::Char(CTRL_Y | CTRL_Q) => top.saturating_sub(1),
             Key::Home | Key::Char('g') => 0,
             Key::End | Key::Char('G') => last,
             Key::Char('m') => rows

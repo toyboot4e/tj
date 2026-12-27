@@ -5,7 +5,7 @@ use console::measure_text_width;
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
-    cli::screen::{CTRL_B, CTRL_D, CTRL_F, CTRL_U},
+    cli::screen::{CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y},
     testing::stub,
 };
 
@@ -141,6 +141,10 @@ fn scrolls_text() {
         (Key::Char(CTRL_U), 30),
         (Key::Char(CTRL_B), 20),
         (Key::PageUp, 10),
+        (Key::Char(CTRL_E), 11),
+        (Key::Char(CTRL_E), 12),
+        (Key::Char(CTRL_Y), 11),
+        (Key::Char(CTRL_Q), 10),
     ] {
         view.press(&key, 10);
         assert_eq!(view.columns.top, expected, "{key:?}");
