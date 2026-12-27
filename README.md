@@ -184,6 +184,8 @@ System test cases of yukicoder and submitting there need an API key, from `tj lo
 
 - `tj test` runs them in parallel on half of the CPUs, up to 8. Use `-j 1` if a time is close to the limit.
 - `tj test -i` browses the results: <kbd>j</kbd>/<kbd>k</kbd> choose a test case, <kbd>n</kbd>/<kbd>N</kbd> jump between failures, <kbd>d</kbd> switches between both outputs and their diff, <kbd>Space</kbd>/<kbd>Ctrl</kbd>+<kbd>B</kbd> scroll and <kbd>q</kbd> quits.
+- Interactive views leave the terminal as it was when you quit. `tj test -i` and `tj verify -i` then print the summary.
+- Verdicts have the colors of AtCoder: green for `AC` and yellow for the others.
 - The mouse scrolls there and in `tj standings`, except on Windows. Hold <kbd>Shift</kbd>, or <kbd>Option</kbd> in some terminals, to select text.
 
 ### Finding a failing case
@@ -235,6 +237,8 @@ tj verify -i                  # browse the files and their test cases while they
 Files and test cases run in parallel on half of the CPUs, up to 8, with the output in order.
 
 `tj verify -i` starts at the first failure. It has the keys of `tj test -i`, and <kbd>l</kbd>/<kbd>h</kbd> show and hide the test cases of a file, and <kbd>J</kbd>/<kbd>K</kbd> choose a file. A file shows the result of every test case and the first failure, and <kbd>d</kbd> switches to the diff there too. Quitting stops what still runs.
+
+A file that doesn't compile gets `CE`. Languages without a separate step to compile, such as Go by default, get `RE` instead.
 
 AtCoder problems are tested only with samples.
 

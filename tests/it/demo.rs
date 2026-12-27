@@ -526,6 +526,7 @@ fn record(name: &str, recording: &str) -> String {
         let can_quit = |output: &str| {
             command.starts_with("tj standings") && output.contains("j/k")
                 || command.starts_with("tj test -i") && output.contains("2/3 finished")
+                || command == "tj verify -i" && output.contains("(1 passed before)")
                 || is_login && output.contains("REVEL_SESSION: ")
         };
         let keys = if is_login { "secret\r" } else { "q" };

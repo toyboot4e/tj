@@ -387,16 +387,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-bqjsR5/a.out double.test.cpp
-✅ AC 1.in  0.026 s · 1 MB
-✅ AC 2.in  0.027 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-sseqX3/a.out double.test.cpp
+✅ AC 1.in  0.189 s · 1 MB
+✅ AC 2.in  0.189 s · 1 MB
 ✅ AC 3.in  0.002 s · 1 MB
-━━ AC  AC × 3 · max 0.027 s · 1 MB · double.test.cpp
+━━ AC  AC × 3 · max 0.189 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-pcpYgh/a.out double_int.test.cpp
-✅ AC 1.in  0.026 s · 1 MB
-✅ AC 2.in  0.026 s · 1 MB
-❌ WA 3.in  0.027 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-Ux5JSi/a.out double_int.test.cpp
+✅ AC 1.in  0.188 s · 1 MB
+✅ AC 2.in  0.188 s · 1 MB
+❌ WA 3.in  0.188 s · 1 MB
 ── input
 4
 1
@@ -409,7 +409,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-pcpYgh/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.027 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.188 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp
@@ -418,7 +418,7 @@ failed: double_int.test.cpp
 $ # Runs the failed file again, but not the one that passed, as nothing it depends on changed
 $ tj verify
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-hWjTv8/a.out double_int.test.cpp
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-jn2t4E/a.out double_int.test.cpp
 ✅ AC 1.in  0.025 s · 1 MB
 ✅ AC 2.in  0.025 s · 1 MB
 ❌ WA 3.in  0.025 s · 1 MB
@@ -439,6 +439,26 @@ error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp
 1 verified (1 passed before), 1 failed, 0 ignored, 0 not run
+
+$ # In a window with 100 columns
+$ # Shows the files with their test cases while they run, starting at the first failure
+$ tj verify -i
+1 verified (1 passed before), 1 failed, 0 ignored, 0 not run
+╭───────────────────────────────┬── ❌ WA 3.in  0.029 s · 1 MB ────────────────────────────────────╮
+│     AC  double.test.cpp       │ ── input                                                         ┃
+│   ▾ WA  double_int.test.cpp   │ 4                                                                ┃
+│       AC  1.in                │ 1                                                                ┃
+│       AC  2.in                │ 5                                                                ┃
+│ ❯     WA  3.in                │ 2000000000                                                       ┃
+│                               │ 7                                                                ┃
+│                               │ ── output                                                        ┃
+│                               │ 2                                                                ┃
+│                               │ 10                                                               ┃
+│                               │ -294967296                                                       ┃
+│                               │ 14                                                               │
+│                               │ ── expected                                                      │
+│                               │ 2                                                                │
+╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
 ```
 
 ## languages
