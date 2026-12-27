@@ -155,6 +155,9 @@ it("handles shell syntax", () => {
 it("shows recordings of interactive commands", () => {
   expect(run("cat recordings/test-interactive.ansi").text).toContain("j/k case");
   expect(run("cat recordings/standings.ansi").text).toContain("f favorites");
+  const submit = run("cat recordings/submit.ansi").text;
+  expect(submit).toContain("$ tj submit");
+  expect(submit).toContain("$ tj watch");
   expect(run("cat recordings/login.ansi").text).toContain("REVEL_SESSION: ******");
   expect(run("cat recordings/test-reactive.ansi").text).toContain("judge: exit status: 0");
 });
