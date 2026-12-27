@@ -1,5 +1,6 @@
 use std::{
     fs::{self, File},
+    process::Stdio,
     thread,
     time::{Duration, Instant},
 };
@@ -99,6 +100,8 @@ fn shows_progress_while_waiting() {
         let log = project.work().join("log");
         let mut tj = project
             .offline(args, &[(url, page)])
+            // On a terminal, as in Nix builds, it would draw a table there instead.
+            .stdout(Stdio::null())
             .stderr(File::create(&log).unwrap())
             .spawn()
             .unwrap();
