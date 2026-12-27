@@ -42,6 +42,10 @@ Competitive programming tools in one binary
 
 Targets the features of [`oj`](https://github.com/online-judge-tools/oj), [`oj-verify`](https://github.com/online-judge-tools/verification-helper), [`acc`](https://github.com/Tatamo/atcoder-cli), [`aclogin`](https://github.com/key-moon/aclogin) and [`acac-cli`](https://github.com/RyosukeDTomita/acac-cli). Also supports contests of Codeforces.
 
+- ⚡ Fast: runs files and test cases in parallel, and skips library files that passed and didn't change.
+- 📦 Portable: a single binary for Linux, macOS and Windows, with CI on all three.
+- 🔧 Actively maintained.
+
 > [!WARNING]
 > Not mature yet: anything may change without notice, and some features have never been tested against the real judges.
 
