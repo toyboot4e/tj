@@ -72,12 +72,18 @@ hooks {
   ["pre-commit"] {
     steps = linters
   }
-  // This is too slow for each commit. CI runs Clippy on Windows itself.
+  // These are too slow for each commit. CI runs Clippy on Windows itself.
   ["pre-push"] {
     steps {
       ["clippy-windows"] = new Step {
         glob = rustFiles
         check = "nix run .#clippy-windows -- --quiet --all-targets -- -D warnings"
+      }
+      // Nix builds have a terminal and a sandbox, so tests can fail only there.
+      ["nix-tests"] = new Step {
+        glob = List("**/*.rs", "Cargo.toml", "Cargo.lock", "demo/**", "tests/**", "flake.nix", "flake.lock", "nix/package.nix")
+        check =
+          "nix build --no-link --print-build-logs .#checks.$(nix eval --raw --impure --expr builtins.currentSystem).tests"
       }
     }
   }
