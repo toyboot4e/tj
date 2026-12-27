@@ -266,6 +266,83 @@ fn browses_verified_files() {
     assert!(!output.contains("noise\n"), "{output}");
 }
 
+#[test]
+fn compilers_see_the_terminal_when_alone() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let code = "[ -t 2 ] && echo to a terminal || echo to a pipe; cp \"$1\" \"$2\"";
+    script(&project, "bin/compiler", code);
+    let url = project.cache_problem();
+    let solution = format!("# verification-helper: PROBLEM {url}\nmultiply 2\n");
+    project.write("ok.test.steps", &solution);
+    let config = "[languages.steps]\ncompile = 'compiler {path} {tempdir}/solution'\n\
+                  execute = 'stub run {tempdir}/solution'\n";
+    project.write(".verify-helper/config.toml", config);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("work");
+    for (jobs, expected) in [(1, "to a terminal\n"), (2, "to a pipe\n")] {
+        let command = format!("tj verify --force --jobs {jobs}");
+        let output = record_terminal(&project, &root, &dir, 100, &command, "", |_| false);
+        assert!(output.contains(expected), "{output}");
+        assert!(output.contains("1 verified"), "{output}");
+    }
+}
+
+#[test]
+fn shows_messages_of_programs_while_verifying() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let url = project.cache_problem();
+    let solution = format!("# verification-helper: PROBLEM {url}\nsleep 20\n");
+    project.write("slow.test.steps", &solution);
+    let config = "[languages.steps]\nexecute = 'stub run {path}'\n\
+                  list_dependencies = 'stub warn noise print {path}'\n";
+    project.write(".verify-helper/config.toml", config);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("work");
+    let command = "tj verify -i; echo status $?";
+    let message = "0/1 files finished, 0 failed · noise";
+    let output = record_terminal(&project, &root, &dir, 100, command, "q", |output| {
+        let output = console::strip_ansi_codes(output);
+        output.contains(message) || output.contains("0 verified, 1 failed")
+    });
+    let output = console::strip_ansi_codes(&output).into_owned();
+    assert!(output.contains(message), "{output}");
+    assert!(
+        output.contains("┬── slow.test.steps is running"),
+        "{output}"
+    );
+    let summary = "0 verified, 0 failed, 0 ignored, 1 not run\nstatus 1\n";
+    assert!(output.ends_with(summary), "{output}");
+}
+
+#[test]
+fn moves_between_files_with_output_of_compilers() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    script(&project, "bin/compiler", "echo compiled; cp \"$1\" \"$2\"");
+    let url = project.cache_problem();
+    let solution = format!("# verification-helper: PROBLEM {url}\nmultiply 2\n");
+    project.write("a.test.steps", &solution);
+    project.write("b.test.steps", &solution);
+    let config = "[languages.steps]\ncompile = 'compiler {path} {tempdir}/solution'\n\
+                  execute = 'stub run {tempdir}/solution'\n";
+    project.write(".verify-helper/config.toml", config);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("work");
+    let command = "tj verify -i --jobs 1";
+    let shows = |output: &str, text: &str| console::strip_ansi_codes(output).contains(text);
+    let second = "┬── ✅ b.test.steps passed";
+    let steps: [Step<'_>; 2] = [
+        ("j", &|output| shows(output, "2 verified, 0 failed")),
+        ("q", &|output| shows(output, second)),
+    ];
+    let output = record_steps(&project, &root, &dir, 100, command, &steps);
+    let output = console::strip_ansi_codes(&output).into_owned();
+    assert!(output.contains("│ compiled "), "{output}");
+    assert!(output.contains(second), "{output}");
+}
+
 /// Shows a wrong answer to a long input in a window with 16 lines, and returns what the terminal shows
 /// after some input.
 fn show_long_case(input: &str) -> String {
@@ -365,6 +442,29 @@ fn colors_progress_by_failures() {
         output.contains("\x1b[31m1/2 finished, 1 failed"),
         "{output}"
     );
+}
+
+#[test]
+fn colors_progress_of_files_by_failures() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let url = project.cache_problem();
+    for (name, step) in [("wrong", "print 1"), ("slow", "sleep 30")] {
+        let solution = format!("# verification-helper: PROBLEM {url}\n{step}\n");
+        project.write(&format!("{name}.test.steps"), &solution);
+    }
+    let config = "[languages.steps]\nexecute = 'stub run {path}'\n";
+    project.write(".verify-helper/config.toml", config);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("work");
+    let command = "tj verify -i --jobs 2";
+    let output = record_terminal(&project, &root, &dir, 100, command, "q", |output| {
+        output.contains("1/2 files finished")
+    });
+    let none = "\x1b[2K0/2 files finished, 0 failed";
+    assert!(output.contains(none), "{output}");
+    let one = "\x1b[31m1/2 files finished, 1 failed";
+    assert!(output.contains(one), "{output}");
 }
 
 #[test]
@@ -635,6 +735,21 @@ fn record_terminal(
     keys: &str,
     is_ready: impl Fn(&str) -> bool,
 ) -> String {
+    record_steps(project, root, dir, width, command, &[(keys, &is_ready)])
+}
+
+/// Keys, and whether the output so far is ready for them.
+type Step<'a> = (&'a str, &'a dyn Fn(&str) -> bool);
+
+/// Does the same as [`record_terminal`], but takes several steps, one after another.
+fn record_steps(
+    project: &Project,
+    root: &Path,
+    dir: &Path,
+    width: u16,
+    command: &str,
+    steps: &[Step<'_>],
+) -> String {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
     // A child that holds this side would never see the terminal close, and outlive killed tests.
     fcntl_setfd(&terminal, FdFlags::CLOEXEC).unwrap();
@@ -682,15 +797,15 @@ fn record_terminal(
     });
 
     let mut terminal = File::from(terminal);
-    let mut has_pressed = false;
+    let mut steps = steps.iter().peekable();
     let mut output = vec![];
     let mut buffer = [0; 4096];
     // Linux reports the end as an error.
     while let Ok(count @ 1..) = terminal.read(&mut buffer) {
         output.extend_from_slice(&buffer[..count]);
-        if !has_pressed && is_ready(&String::from_utf8_lossy(&output)) {
+        let text = String::from_utf8_lossy(&output);
+        if let Some((keys, _)) = steps.next_if(|(_, is_ready)| is_ready(&text)) {
             terminal.write_all(keys.as_bytes()).unwrap();
-            has_pressed = true;
         }
     }
     closer.join().unwrap();

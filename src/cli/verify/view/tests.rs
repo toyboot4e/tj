@@ -170,13 +170,80 @@ fn keeps_what_the_user_looks_at() {
     run(&mut view, 0, "a.x", &["print 2"]);
     assert_eq!(view.selected(), (1, Some(0)));
     view.press(&Key::Char('d'), 7);
+    assert_eq!(view.columns.top, 3);
     let key = view.key;
     let screen = draw(&mut view, (10, 100)).join("\n");
     assert!(screen.contains(" d outputs "), "{screen}");
     assert_ne!(view.key, key);
     // Another test case starts from its top.
-    view.press(&Key::Char('j'), 7);
-    assert_eq!((view.selected(), view.columns.top), ((1, Some(1)), 0));
+    for key in ['j', 'n'] {
+        view.chosen = Some((1, Some(0)));
+        view.columns.top = 3;
+        view.press(&Key::Char(key), 7);
+        assert_eq!((view.selected(), view.columns.top), ((1, Some(1)), 0));
+    }
+}
+
+#[test]
+fn counts_finished_cases_of_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(&["a.x"]);
+    let mut view = View::new(&paths);
+    view.chosen = Some((0, None));
+    view.update(0, Change::Start);
+    let runner = Runner {
+        command: stub("run-stdin"),
+        ..Runner::default()
+    };
+    let cases = cases(dir.path(), &["print 1", "print 1"]);
+    let suite = Change::Suite(Box::new(runner.clone()), cases.clone());
+    view.update(0, suite);
+    let mut headlines = vec![draw(&mut view, (10, 100)).remove(1)];
+    for (i, case) in cases.iter().enumerate() {
+        view.update(0, Change::StartCase(i));
+        let state = Box::new(State::run(&runner, case));
+        view.update(0, Change::FinishCase(i, state));
+        headlines.push(draw(&mut view, (10, 100)).remove(1));
+    }
+    view.update(0, Change::Finish(Outcome::Verified));
+    headlines.push(draw(&mut view, (10, 100)).remove(1));
+    let expected = [
+        "┬── a.x is running · 0/2 cases ─",
+        "┬── a.x is running · 1/2 cases ─",
+        "┬── a.x is running · 2 cases ─",
+        "┬── ✅ a.x passed · 2 cases ─",
+    ];
+    for (headline, expected) in headlines.iter().zip(expected) {
+        assert!(headline.contains(expected), "{expected}: {headline}");
+    }
+}
+
+#[test]
+fn text_of_a_file_follows_its_test_cases() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(&["a.x"]);
+    let runner = Runner {
+        command: stub("run-stdin"),
+        ..Runner::default()
+    };
+    let cases = cases(dir.path(), &["print 1"]);
+    // Several things can happen before the screen is drawn again.
+    for draws_between in [true, false] {
+        let mut view = View::new(&paths);
+        view.chosen = Some((0, None));
+        let screen = draw(&mut view, (10, 100)).join("\n");
+        assert!(!screen.contains("a.in"), "{screen}");
+        let suite = Change::Suite(Box::new(runner.clone()), cases.clone());
+        view.update(0, suite);
+        if draws_between {
+            let screen = draw(&mut view, (10, 100)).join("\n");
+            assert!(screen.contains("│ WJ  a.in "), "{screen}");
+        }
+        let state = Box::new(State::run(&runner, &cases[0]));
+        view.update(0, Change::FinishCase(0, state));
+        let screen = draw(&mut view, (10, 100)).join("\n");
+        assert!(screen.contains("│ AC  a.in "), "{screen}");
+    }
 }
 
 #[test]
@@ -277,12 +344,38 @@ fn keeps_only_the_start_of_long_outputs() {
     assert_eq!(view.kept, SHORT_LIMIT + 1);
     assert!(!view.files[0].cases[0].is_cut);
 
+    // Short outputs of accepted solutions stay whole.
     let mut view = View::new(&paths);
-    view.kept = TOTAL_LIMIT;
-    run(&mut view, 0, "a.x", &[&long]);
-    assert_eq!(stdout(&view), SHORT_LIMIT);
+    view.chosen = Some((0, Some(0)));
+    run(&mut view, 0, "a.x", &["print 1"]);
     let lines = view.columns.lines.join("\n");
-    assert!(lines.contains("only the start of each output"), "{lines}");
+    assert!(!lines.contains("only the start"), "{lines}");
+
+    for (length, is_cut) in [(SHORT_LIMIT, false), (SHORT_LIMIT + 1, true)] {
+        let mut view = View::new(&paths);
+        view.kept = TOTAL_LIMIT;
+        let input = format!("write {}", "x".repeat(length));
+        run(&mut view, 0, "a.x", &[&input]);
+        assert_eq!(stdout(&view), SHORT_LIMIT);
+        let lines = view.columns.lines.join("\n");
+        let has_note = lines.contains("only the start of each output");
+        assert_eq!(has_note, is_cut, "{length}: {lines}");
+    }
+}
+
+#[test]
+fn keeps_only_the_start_of_long_logs() {
+    let paths = paths(&["a.x"]);
+    let mut view = View::new(&paths);
+    let mut has_note = |text: String| {
+        view.update(0, Change::Log(text));
+        draw(&mut view, (10, 100));
+        let last = view.columns.lines.last().unwrap();
+        (last.contains("(the rest"), view.files[0].log.len())
+    };
+    assert_eq!(has_note("x".repeat(TEXT_LIMIT)), (false, TEXT_LIMIT));
+    assert_eq!(has_note("x".into()), (true, TEXT_LIMIT + 1));
+    assert_eq!(has_note("x".into()), (true, TEXT_LIMIT + 1));
 }
 
 #[test]
@@ -315,6 +408,15 @@ fn fits_window() {
         let fits = |line: &String| measure_text_width(line) <= size.1;
         assert!(screen.iter().all(fits), "{size:?}: {screen:?}");
     }
+}
+
+#[test]
+fn names_of_files_take_up_to_half_of_the_window() {
+    let paths = paths(&["library/data-structure/segment_tree.test.x"]);
+    let mut view = View::new(&paths);
+    let screen = draw(&mut view, (10, 60));
+    let row = "│ ❯   WJ  …e/segment_tree.test.x │";
+    assert!(screen[2].starts_with(row), "{screen:?}");
 }
 
 #[test]
