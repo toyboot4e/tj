@@ -1,13 +1,29 @@
 $ cd abc300
 
-$ # Submits during a contest. Later, AtCoder wants a CAPTCHA, so you paste the code
-$ tj submit a/main.cpp
+$ # In a window with 60 columns
+$ # Builds the code, and submits it to a running contest once it passes the samples
+$ # The last line changes until the verdict
+$ tj submit a/main.cpp --test
+[2m$ c++ -O2 -I /home/me/abc300 -o /home/me/tmp/.tmpMFSUrc/a.out a/main.cpp[0m
+✅ [1;32mAC[0m sample-1.in  [2m0.023 s · 1 MB[0m
+✅ [1;32mAC[0m sample-2.in  [2m0.023 s · 1 MB[0m
+✅ [1;32mAC[0m sample-3.in  [2m0.023 s · 1 MB[0m
+[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 3[0m [2m· max 0.023 s · 1 MB · abc300 A[0m
+submit a/main.cpp as C++23 (GCC 14.2.0) to:
+]8;;https://atcoder.jp/contests/abc300/tasks/abc300_a\[4mhttps://atcoder.jp/contests/abc300/tasks/abc300_a[0m]8;;\
+🚀 submitted
+[1mWJ[0m  21:04:10  A - N-choice question      [2mC++23 (GCC 14.2.0)[0m
+[1A[J[1m2/3[0m  21:04:10  A - N-choice question  [1m━━━━━━━━━[0m[2m─────[0m  [2mC++23…[0m
+[1A[J[1;32mAC[0m  21:04:10  A - N-choice question  1 ms  3520 KB  [2mC++23 (…[0m
+
+$ # AtCoder wants a CAPTCHA after contests, so you paste the code in the browser
+$ tj submit a/main.cpp -u https://atcoder.jp/contests/abc299/tasks/abc299_a
 💡 AtCoder asks for a CAPTCHA now, so submit in the browser
 📋 copied a/main.cpp to the clipboard
 🚀 submit it at:
-]8;;https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a\[4mhttps://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a[0m]8;;\
+]8;;https://atcoder.jp/contests/abc299/submit?taskScreenName=abc299_a\[4mhttps://atcoder.jp/contests/abc299/submit?taskScreenName=abc299_a[0m]8;;\
 
-$ # Waits for the verdict on your latest submission, and lists the others
-$ tj watch
-[1;33mWA[0m  21:02:35  A - N-choice question  1 ms  3520 KB  [2mC++23 (GCC 14.2.0)[0m
-[1;32mAC[0m  21:04:10  A - N-choice question  1 ms  3520 KB  [2mC++23 (GCC 14.2.0)[0m
+$ # Lists your submissions, and waits if the last one has no verdict yet
+$ tj watch -c abc299
+[1;33mWA[0m  21:07:21  A - N-choice question  1 ms  3520 KB  [2mC++23 (…[0m
+[1;32mAC[0m  21:09:48  A - N-choice question  1 ms  3520 KB  [2mC++23 (…[0m

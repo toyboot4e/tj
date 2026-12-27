@@ -26,10 +26,14 @@ function part(recording: string, text: string): string {
   if (found === undefined) {
     throw new Error(`no recording has ${text}`);
   }
-  return found
-    .trimEnd()
-    .split("\n")
-    .filter((line) => !line.startsWith("$ # In a window"))
-    .map((line) => (/^\$ (# |tj )/.test(line) ? `\x1b[1;36m${line}\x1b[0m\n` : `${line}\n`))
-    .join("");
+  return (
+    found
+      .trimEnd()
+      .split("\n")
+      // Lines that replace others start with escape sequences. Here they show each step instead.
+      .map((line) => line.replace(/^.\[\d+A.\[J/, ""))
+      .filter((line) => !line.startsWith("$ # In a window"))
+      .map((line) => (/^\$ (# |tj )/.test(line) ? `\x1b[1;36m${line}\x1b[0m\n` : `${line}\n`))
+      .join("")
+  );
 }

@@ -1,4 +1,4 @@
-use std::{string::FromUtf8Error, time::Duration};
+use std::{string::FromUtf8Error, thread, time::Duration};
 
 use serde::de::DeserializeOwned;
 use thiserror::Error;
@@ -19,6 +19,8 @@ mod limiter;
 const BODY_LIMIT: u64 = 1 << 30;
 const MAX_REDIRECTS: usize = 5;
 const TIMEOUT: Duration = Duration::from_secs(120);
+/// The longest wait of clients without a server.
+const FAKE_WAIT: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -49,6 +51,7 @@ pub struct Client {
     agent: ureq::Agent,
     session: Session,
     limiter: Limiter,
+    is_fake: bool,
 }
 
 pub struct Response {
@@ -79,6 +82,7 @@ impl Client {
             agent,
             session,
             limiter,
+            is_fake: false,
         }
     }
 
@@ -123,6 +127,7 @@ impl Client {
             agent,
             session,
             limiter: Limiter::new(|_| Duration::ZERO),
+            is_fake: true,
         }
     }
 
@@ -135,6 +140,15 @@ impl Client {
     #[must_use]
     pub const fn session(&self) -> &Session {
         &self.session
+    }
+
+    /// Waits before looking at a page again. Only [`Client::fake`] makes it short, as no server minds.
+    pub fn wait(&self, interval: Duration) {
+        thread::sleep(if self.is_fake {
+            interval.min(FAKE_WAIT)
+        } else {
+            interval
+        });
     }
 
     /// Fetches a page, following redirects.

@@ -228,17 +228,33 @@ $ tj test -c ./slow --tle 0.2 sample-1
 ```console
 $ cd abc300
 
-$ # Submits during a contest. Later, AtCoder wants a CAPTCHA, so you paste the code
-$ tj submit a/main.cpp
+$ # In a window with 60 columns
+$ # Builds the code, and submits it to a running contest once it passes the samples
+$ # The last line changes until the verdict
+$ tj submit a/main.cpp --test
+$ c++ -O2 -I /home/me/abc300 -o /home/me/tmp/.tmpMFSUrc/a.out a/main.cpp
+✅ AC sample-1.in  0.023 s · 1 MB
+✅ AC sample-2.in  0.023 s · 1 MB
+✅ AC sample-3.in  0.023 s · 1 MB
+━━ AC  AC × 3 · max 0.023 s · 1 MB · abc300 A
+submit a/main.cpp as C++23 (GCC 14.2.0) to:
+https://atcoder.jp/contests/abc300/tasks/abc300_a
+🚀 submitted
+WJ  21:04:10  A - N-choice question      C++23 (GCC 14.2.0)
+2/3  21:04:10  A - N-choice question  ━━━━━━━━━─────  C++23…
+AC  21:04:10  A - N-choice question  1 ms  3520 KB  C++23 (…
+
+$ # AtCoder wants a CAPTCHA after contests, so you paste the code in the browser
+$ tj submit a/main.cpp -u https://atcoder.jp/contests/abc299/tasks/abc299_a
 💡 AtCoder asks for a CAPTCHA now, so submit in the browser
 📋 copied a/main.cpp to the clipboard
 🚀 submit it at:
-https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
+https://atcoder.jp/contests/abc299/submit?taskScreenName=abc299_a
 
-$ # Waits for the verdict on your latest submission, and lists the others
-$ tj watch
-WA  21:02:35  A - N-choice question  1 ms  3520 KB  C++23 (GCC 14.2.0)
-AC  21:04:10  A - N-choice question  1 ms  3520 KB  C++23 (GCC 14.2.0)
+$ # Lists your submissions, and waits if the last one has no verdict yet
+$ tj watch -c abc299
+WA  21:07:21  A - N-choice question  1 ms  3520 KB  C++23 (…
+AC  21:09:48  A - N-choice question  1 ms  3520 KB  C++23 (…
 ```
 
 ## test-reactive

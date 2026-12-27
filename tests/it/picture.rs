@@ -8,7 +8,7 @@
 use std::{fmt::Write as _, mem};
 
 use console::{AnsiCodeIterator, measure_text_width};
-use tj::demo::{command, highlight, is_comment};
+use tj::demo::{command, highlight, is_comment, replacing};
 
 const COLUMN: usize = 9;
 const LINE: usize = 20;
@@ -24,6 +24,8 @@ const START: usize = 600;
 const KEY: usize = 45;
 const ROW: usize = 70;
 const PAUSE: usize = 900;
+/// Milliseconds for which a line stays before another replaces it.
+const CHANGE: usize = 900;
 /// Milliseconds after which every picture starts over, and the least for which it stays finished.
 const CYCLE: usize = 14_000;
 const HOLD: usize = 7_000;
@@ -105,6 +107,46 @@ fn palette(color: usize) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
+struct Row {
+    number: usize,
+    /// The name of its animation.
+    name: String,
+    /// When it appears.
+    start: usize,
+    /// When another row replaces it.
+    end: Option<usize>,
+    body: String,
+}
+
+impl Row {
+    fn draw(&self, body: &mut String, keyframes: &mut String) {
+        let name = &self.name;
+        if self.start == 0 {
+            body.push_str("<g>\n");
+        } else {
+            let start = percent(self.start);
+            write!(
+                keyframes,
+                "@keyframes {name} {{ 0% {{ opacity: 0 }} {start} {{ opacity: 1 }} "
+            )
+            .unwrap();
+            // Without animations, only the last one shows.
+            let hidden = self.end.map_or("", |end| {
+                write!(keyframes, "{} {{ opacity: 0 }} ", percent(end)).unwrap();
+                "opacity:0;"
+            });
+            keyframes.push_str("}\n");
+            writeln!(
+                body,
+                r#"<g class="loop" style="{hidden}animation-name:{name}">"#
+            )
+            .unwrap();
+        }
+        body.push_str(&self.body);
+        body.push_str("</g>\n");
+    }
+}
+
 /// Draws commands of a recording with their output, in a window of a fixed size.
 ///
 /// The commands are typed, and then their output appears line by line. Without animations, the end is
@@ -121,6 +163,7 @@ pub(super) fn picture(recording: &str, options: &Picture) -> String {
     let mut time = 0;
     // When each line that does not fit scrolls the window
     let mut scrolls = Vec::new();
+    let mut drawn: Vec<Row> = Vec::new();
     // Empty lines at the end of the output only separate the commands.
     let mut empty = 0;
     for line in lines {
@@ -137,6 +180,19 @@ pub(super) fn picture(recording: &str, options: &Picture) -> String {
             continue;
         }
         row += empty;
+        let line = replacing(line).map_or(line, |(count, text)| {
+            time += CHANGE;
+            for old in drawn
+                .iter_mut()
+                .rev()
+                .filter(|old| old.end.is_none())
+                .take(count)
+            {
+                old.end = Some(time);
+            }
+            row -= count;
+            text
+        });
         let shown = highlight(line);
         let spans = wrap(shown.trim_end_matches('\n'));
         for spans in spans {
@@ -147,17 +203,8 @@ pub(super) fn picture(recording: &str, options: &Picture) -> String {
                 scrolls.push(time);
             }
             let y = TOP + (row - 1) * LINE;
-            if time == 0 {
-                body.push_str("<g>\n");
-            } else {
-                let start = percent(time);
-                writeln!(
-                    keyframes,
-                    "@keyframes row{row} {{ 0% {{ opacity: 0 }} {start} {{ opacity: 1 }} }}"
-                )
-                .unwrap();
-                writeln!(body, r#"<g class="loop" style="animation-name:row{row}">"#).unwrap();
-            }
+            let start = time;
+            let mut body = String::new();
             for span in &spans {
                 draw(&mut body, span, y);
             }
@@ -169,7 +216,14 @@ pub(super) fn picture(recording: &str, options: &Picture) -> String {
                 type_keys(&mut body, &mut keyframes, commands, keys, time, y);
                 time += keys * KEY;
             }
-            body.push_str("</g>\n");
+            let before = drawn.iter().filter(|old| old.number == row).count();
+            drawn.push(Row {
+                number: row,
+                name: format!("row{row}") + &"-next".repeat(before),
+                start,
+                end: None,
+                body,
+            });
         }
     }
     assert_eq!(
@@ -178,6 +232,9 @@ pub(super) fn picture(recording: &str, options: &Picture) -> String {
         options.start
     );
 
+    for row in &drawn {
+        row.draw(&mut body, &mut keyframes);
+    }
     assert!(time + HOLD <= CYCLE, "{} takes {time} ms", options.start);
 
     if !scrolls.is_empty() {

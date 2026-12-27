@@ -21,7 +21,7 @@ Competitive programming tools in one binary
       Runs a solution on test cases in parallel, and shows diffs.
     </td>
     <td width="50%" valign="top">
-      <picture><img src="demo/submit.svg" alt="tj submit copying the code, and tj watch showing that it is accepted" width="100%"></picture><br>
+      <picture><img src="demo/submit.svg" alt="tj submit building and testing the code, submitting it, and showing that it is accepted" width="100%"></picture><br>
       🚀 <b><a href="#solving-problems"><code>tj submit</code></a></b><br>
       Tests the code and submits it to yukicoder and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
     </td>

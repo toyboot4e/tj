@@ -13,7 +13,7 @@ use super::{
     screen::{Capture, Input, Screen, TICK, is_quit, read_inputs},
 };
 use crate::{
-    demo::{RECORDINGS, highlight},
+    demo::{RECORDINGS, highlight, steps},
     style,
 };
 
@@ -40,7 +40,7 @@ impl Demo {
 
 /// Highlights the commands of a recording, or removes all colors if there should be none.
 fn colored(recording: &str) -> String {
-    let text = highlight(recording);
+    let text = highlight(&steps(recording));
     if console::colors_enabled() {
         text
     } else {

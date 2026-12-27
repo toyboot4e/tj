@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 420" width="580" height="420" role="img">
-<title>tj submit copies the code, and tj watch waits for the result</title>
+<title>tj submit builds and tests the code, submits it and waits for the result</title>
 <style>
 .loop { animation: 14000ms step-end -10500ms infinite }
 .keys { opacity: 0 }
@@ -9,29 +9,25 @@
 7.178% { opacity: 1; transform: translateX(81px) }
 7.185% { opacity: 0; transform: none }
 }
-@keyframes row2 { 0% { opacity: 0 } 13.607% { opacity: 1 } }
 @keyframes keys2 {
 0% { opacity: 1; transform: none }
-17.892% { opacity: 1; transform: none; animation-timing-function: steps(20) }
-24.321% { opacity: 1; transform: translateX(180px) }
-24.328% { opacity: 0; transform: none }
+17.892% { opacity: 1; transform: none; animation-timing-function: steps(27) }
+26.571% { opacity: 1; transform: translateX(243px) }
+26.578% { opacity: 0; transform: none }
 }
-@keyframes row3 { 0% { opacity: 0 } 24.821% { opacity: 1 } }
-@keyframes row4 { 0% { opacity: 0 } 25.321% { opacity: 1 } }
-@keyframes row5 { 0% { opacity: 0 } 25.821% { opacity: 1 } }
-@keyframes row6 { 0% { opacity: 0 } 26.321% { opacity: 1 } }
-@keyframes row7 { 0% { opacity: 0 } 26.821% { opacity: 1 } }
-@keyframes row8 { 0% { opacity: 0 } 33.250% { opacity: 1 } }
-@keyframes keys3 {
-0% { opacity: 1; transform: none }
-37.535% { opacity: 1; transform: none; animation-timing-function: steps(8) }
-40.107% { opacity: 1; transform: translateX(72px) }
-40.114% { opacity: 0; transform: none }
-}
-@keyframes row9 { 0% { opacity: 0 } 40.607% { opacity: 1 } }
-@keyframes row10 { 0% { opacity: 0 } 41.107% { opacity: 1 } }
-@keyframes row11 { 0% { opacity: 0 } 41.607% { opacity: 1 } }
-@keyframes row12 { 0% { opacity: 0 } 42.107% { opacity: 1 } }
+@keyframes row2 { 0% { opacity: 0 } 13.607% { opacity: 1 } }
+@keyframes row3 { 0% { opacity: 0 } 27.071% { opacity: 1 } }
+@keyframes row4 { 0% { opacity: 0 } 27.571% { opacity: 1 } }
+@keyframes row5 { 0% { opacity: 0 } 28.071% { opacity: 1 } }
+@keyframes row6 { 0% { opacity: 0 } 28.571% { opacity: 1 } }
+@keyframes row7 { 0% { opacity: 0 } 29.071% { opacity: 1 } }
+@keyframes row8 { 0% { opacity: 0 } 29.571% { opacity: 1 } }
+@keyframes row9 { 0% { opacity: 0 } 30.071% { opacity: 1 } }
+@keyframes row10 { 0% { opacity: 0 } 30.571% { opacity: 1 } }
+@keyframes row11 { 0% { opacity: 0 } 31.071% { opacity: 1 } }
+@keyframes row12 { 0% { opacity: 0 } 31.571% { opacity: 1 } 38.000% { opacity: 0 } }
+@keyframes row12-next { 0% { opacity: 0 } 38.500% { opacity: 1 } 44.928% { opacity: 0 } }
+@keyframes row12-next-next { 0% { opacity: 0 } 45.428% { opacity: 1 } }
 @media (prefers-reduced-motion) { .loop { animation: none !important } }
 </style>
 <clipPath id="window"><rect x="2" y="45" width="576" height="360"/></clipPath>
@@ -55,89 +51,124 @@
 <text x="38" y="80" textLength="18" fill="#6cb6ff" font-weight="bold">tj</text>
 <text x="65" y="80" textLength="54" fill="#6cb6ff" font-weight="bold">submit</text>
 <text x="128" y="80" textLength="90" fill="#6cb6ff" font-weight="bold">a/main.cpp</text>
+<text x="227" y="80" textLength="54" fill="#6cb6ff" font-weight="bold">--test</text>
 <g class="loop keys" style="animation-name:keys2">
-<rect x="38" y="65" width="189" height="20" fill="#16181d"/>
+<rect x="38" y="65" width="252" height="20" fill="#16181d"/>
 <rect x="38" y="65" width="9" height="20" fill="#d8dbe2"/>
 </g>
 </g>
 <g class="loop" style="animation-name:row3">
-<text x="20" y="100" textLength="18">💡</text>
-<text x="47" y="100" textLength="63">AtCoder</text>
-<text x="119" y="100" textLength="36">asks</text>
-<text x="164" y="100" textLength="27">for</text>
-<text x="200" y="100" textLength="9">a</text>
-<text x="218" y="100" textLength="63">CAPTCHA</text>
-<text x="290" y="100" textLength="36">now,</text>
-<text x="335" y="100" textLength="18">so</text>
-<text x="362" y="100" textLength="54">submit</text>
-<text x="425" y="100" textLength="18">in</text>
-<text x="452" y="100" textLength="27">the</text>
-<text x="488" y="100" textLength="63">browser</text>
+<text x="20" y="100" textLength="9" opacity="0.6">$</text>
+<text x="38" y="100" textLength="27" opacity="0.6">c++</text>
+<text x="74" y="100" textLength="27" opacity="0.6">-O2</text>
+<text x="110" y="100" textLength="18" opacity="0.6">-I</text>
+<text x="137" y="100" textLength="135" opacity="0.6">/home/me/abc300</text>
+<text x="281" y="100" textLength="18" opacity="0.6">-o</text>
+<text x="308" y="100" textLength="252" opacity="0.6">/home/me/tmp/.tmpMFSUrc/a.ou</text>
 </g>
 <g class="loop" style="animation-name:row4">
-<text x="20" y="120" textLength="18">📋</text>
-<text x="47" y="120" textLength="54">copied</text>
-<text x="110" y="120" textLength="90">a/main.cpp</text>
-<text x="209" y="120" textLength="18">to</text>
-<text x="236" y="120" textLength="27">the</text>
-<text x="272" y="120" textLength="81">clipboard</text>
+<text x="20" y="120" textLength="9" opacity="0.6">t</text>
+<text x="38" y="120" textLength="90" opacity="0.6">a/main.cpp</text>
 </g>
 <g class="loop" style="animation-name:row5">
-<text x="20" y="140" textLength="18">🚀</text>
-<text x="47" y="140" textLength="54">submit</text>
-<text x="110" y="140" textLength="18">it</text>
-<text x="137" y="140" textLength="27">at:</text>
+<text x="20" y="140" textLength="18">✅</text>
+<text x="47" y="140" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
+<text x="74" y="140" textLength="99">sample-1.in</text>
+<text x="191" y="140" textLength="45" opacity="0.6">0.023</text>
+<text x="245" y="140" textLength="9" opacity="0.6">s</text>
+<text x="263" y="140" textLength="9" opacity="0.6">·</text>
+<text x="281" y="140" textLength="9" opacity="0.6">1</text>
+<text x="299" y="140" textLength="18" opacity="0.6">MB</text>
 </g>
 <g class="loop" style="animation-name:row6">
-<text x="20" y="160" textLength="540" text-decoration="underline">https://atcoder.jp/contests/abc300/submit?taskScreenName=abc</text>
+<text x="20" y="160" textLength="18">✅</text>
+<text x="47" y="160" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
+<text x="74" y="160" textLength="99">sample-2.in</text>
+<text x="191" y="160" textLength="45" opacity="0.6">0.023</text>
+<text x="245" y="160" textLength="9" opacity="0.6">s</text>
+<text x="263" y="160" textLength="9" opacity="0.6">·</text>
+<text x="281" y="160" textLength="9" opacity="0.6">1</text>
+<text x="299" y="160" textLength="18" opacity="0.6">MB</text>
 </g>
 <g class="loop" style="animation-name:row7">
-<text x="20" y="180" textLength="45" text-decoration="underline">300_a</text>
+<text x="20" y="180" textLength="18">✅</text>
+<text x="47" y="180" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
+<text x="74" y="180" textLength="99">sample-3.in</text>
+<text x="191" y="180" textLength="45" opacity="0.6">0.023</text>
+<text x="245" y="180" textLength="9" opacity="0.6">s</text>
+<text x="263" y="180" textLength="9" opacity="0.6">·</text>
+<text x="281" y="180" textLength="9" opacity="0.6">1</text>
+<text x="299" y="180" textLength="18" opacity="0.6">MB</text>
 </g>
 <g class="loop" style="animation-name:row8">
-<text x="20" y="200" textLength="9" fill="#6cb6ff" font-weight="bold">$</text>
-<text x="38" y="200" textLength="18" fill="#6cb6ff" font-weight="bold">tj</text>
-<text x="65" y="200" textLength="45" fill="#6cb6ff" font-weight="bold">watch</text>
-<g class="loop keys" style="animation-name:keys3">
-<rect x="38" y="185" width="81" height="20" fill="#16181d"/>
-<rect x="38" y="185" width="9" height="20" fill="#d8dbe2"/>
-</g>
+<text x="20" y="200" textLength="18" fill="#8ae234" font-weight="bold">━━</text>
+<rect x="38" y="185" width="36" height="20" fill="#8ae234"/>
+<text x="47" y="200" textLength="18" fill="#16181d" font-weight="bold">AC</text>
+<text x="83" y="200" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
+<text x="110" y="200" textLength="9" fill="#8ae234" font-weight="bold">×</text>
+<text x="128" y="200" textLength="9" fill="#8ae234" font-weight="bold">3</text>
+<text x="146" y="200" textLength="9" opacity="0.6">·</text>
+<text x="164" y="200" textLength="27" opacity="0.6">max</text>
+<text x="200" y="200" textLength="45" opacity="0.6">0.023</text>
+<text x="254" y="200" textLength="9" opacity="0.6">s</text>
+<text x="272" y="200" textLength="9" opacity="0.6">·</text>
+<text x="290" y="200" textLength="9" opacity="0.6">1</text>
+<text x="308" y="200" textLength="18" opacity="0.6">MB</text>
+<text x="335" y="200" textLength="9" opacity="0.6">·</text>
+<text x="353" y="200" textLength="54" opacity="0.6">abc300</text>
+<text x="416" y="200" textLength="9" opacity="0.6">A</text>
 </g>
 <g class="loop" style="animation-name:row9">
-<text x="20" y="220" textLength="18" fill="#e5c07b" font-weight="bold">WA</text>
-<text x="56" y="220" textLength="72">21:02:35</text>
-<text x="146" y="220" textLength="9">A</text>
-<text x="164" y="220" textLength="9">-</text>
-<text x="182" y="220" textLength="72">N-choice</text>
-<text x="263" y="220" textLength="72">question</text>
-<text x="353" y="220" textLength="9">1</text>
-<text x="371" y="220" textLength="18">ms</text>
-<text x="407" y="220" textLength="36">3520</text>
-<text x="452" y="220" textLength="18">KB</text>
-<text x="488" y="220" textLength="45" opacity="0.6">C++23</text>
-<text x="542" y="220" textLength="18" opacity="0.6">(G</text>
+<text x="20" y="220" textLength="54">submit</text>
+<text x="83" y="220" textLength="90">a/main.cpp</text>
+<text x="182" y="220" textLength="18">as</text>
+<text x="209" y="220" textLength="45">C++23</text>
+<text x="263" y="220" textLength="36">(GCC</text>
+<text x="308" y="220" textLength="63">14.2.0)</text>
+<text x="380" y="220" textLength="27">to:</text>
 </g>
 <g class="loop" style="animation-name:row10">
-<text x="20" y="240" textLength="18" opacity="0.6">CC</text>
-<text x="47" y="240" textLength="63" opacity="0.6">14.2.0)</text>
+<text x="20" y="240" textLength="441" text-decoration="underline">https://atcoder.jp/contests/abc300/tasks/abc300_a</text>
 </g>
 <g class="loop" style="animation-name:row11">
-<text x="20" y="260" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
-<text x="56" y="260" textLength="72">21:04:10</text>
-<text x="146" y="260" textLength="9">A</text>
-<text x="164" y="260" textLength="9">-</text>
-<text x="182" y="260" textLength="72">N-choice</text>
-<text x="263" y="260" textLength="72">question</text>
-<text x="353" y="260" textLength="9">1</text>
-<text x="371" y="260" textLength="18">ms</text>
-<text x="407" y="260" textLength="36">3520</text>
-<text x="452" y="260" textLength="18">KB</text>
-<text x="488" y="260" textLength="45" opacity="0.6">C++23</text>
-<text x="542" y="260" textLength="18" opacity="0.6">(G</text>
+<text x="20" y="260" textLength="18">🚀</text>
+<text x="47" y="260" textLength="81">submitted</text>
 </g>
-<g class="loop" style="animation-name:row12">
-<text x="20" y="280" textLength="18" opacity="0.6">CC</text>
-<text x="47" y="280" textLength="63" opacity="0.6">14.2.0)</text>
+<g class="loop" style="opacity:0;animation-name:row12">
+<text x="20" y="280" textLength="18" font-weight="bold">WJ</text>
+<text x="56" y="280" textLength="72">21:04:10</text>
+<text x="146" y="280" textLength="9">A</text>
+<text x="164" y="280" textLength="9">-</text>
+<text x="182" y="280" textLength="72">N-choice</text>
+<text x="263" y="280" textLength="72">question</text>
+<text x="389" y="280" textLength="45" opacity="0.6">C++23</text>
+<text x="443" y="280" textLength="36" opacity="0.6">(GCC</text>
+<text x="488" y="280" textLength="63" opacity="0.6">14.2.0)</text>
+</g>
+<g class="loop" style="opacity:0;animation-name:row12-next">
+<text x="20" y="280" textLength="27" font-weight="bold">2/3</text>
+<text x="65" y="280" textLength="72">21:04:10</text>
+<text x="155" y="280" textLength="9">A</text>
+<text x="173" y="280" textLength="9">-</text>
+<text x="191" y="280" textLength="72">N-choice</text>
+<text x="272" y="280" textLength="72">question</text>
+<text x="362" y="280" textLength="81" font-weight="bold">━━━━━━━━━</text>
+<text x="443" y="280" textLength="45" opacity="0.6">─────</text>
+<text x="506" y="280" textLength="54" opacity="0.6">C++23…</text>
+</g>
+<g class="loop" style="animation-name:row12-next-next">
+<text x="20" y="280" textLength="18" fill="#8ae234" font-weight="bold">AC</text>
+<text x="56" y="280" textLength="72">21:04:10</text>
+<text x="146" y="280" textLength="9">A</text>
+<text x="164" y="280" textLength="9">-</text>
+<text x="182" y="280" textLength="72">N-choice</text>
+<text x="263" y="280" textLength="72">question</text>
+<text x="353" y="280" textLength="9">1</text>
+<text x="371" y="280" textLength="18">ms</text>
+<text x="407" y="280" textLength="36">3520</text>
+<text x="452" y="280" textLength="18">KB</text>
+<text x="488" y="280" textLength="45" opacity="0.6">C++23</text>
+<text x="542" y="280" textLength="18" opacity="0.6">(…</text>
 </g>
 </g>
 </g>

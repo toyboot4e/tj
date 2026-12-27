@@ -158,6 +158,7 @@ it("shows recordings of interactive commands", () => {
   const submit = run("cat recordings/submit.ansi").text;
   expect(submit).toContain("$ tj submit");
   expect(submit).toContain("$ tj watch");
+  expect(submit).toMatch(/\nWJ .*\n2\/3 .*\nAC /);
   expect(run("cat recordings/login.ansi").text).toContain("REVEL_SESSION: ******");
   expect(run("cat recordings/test-reactive.ansi").text).toContain("judge: exit status: 0");
 });

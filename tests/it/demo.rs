@@ -77,8 +77,8 @@ const PICTURES: [(&str, Picture); 4] = [
         "submit",
         Picture {
             start: "$ cd abc300",
-            commands: 3,
-            title: "tj submit copies the code, and tj watch waits for the result",
+            commands: 2,
+            title: "tj submit builds and tests the code, submits it and waits for the result",
             rows: 18,
             offset: 3_500,
         },
@@ -435,6 +435,7 @@ fn follows_standings_until_quit() {
 fn asks_before_submission() {
     let project = Project::new(&[]);
     prepare(&project, "submit");
+    write(&project, "home/main.cpp", "int main() {}\n");
     page(
         &project,
         "https://yukicoder.me/api/v1/languages",
@@ -493,7 +494,8 @@ fn mask(text: &str) -> String {
     // Frames are shorter after longer measurements.
     let frame = Regex::new(r"( MB(?:\x1b\[[\d;]*m| )*)─+").unwrap();
     let text = frame.replace_all(text, "$1─");
-    let varying = Regex::new(r"\d+\.\d{3} s · \d+ MB|/build-\w+|\d+s ago · next in \d+s").unwrap();
+    let varying =
+        Regex::new(r"\d+\.\d{3} s · \d+ MB|/build-\w+|/\.tmp\w+|\d+s ago · next in \d+s").unwrap();
     varying.replace_all(&text, "_").into_owned()
 }
 
@@ -520,6 +522,7 @@ fn record(name: &str, recording: &str) -> String {
     let mut has_comment = false;
     // The prompt for a secret is drawn again after each key.
     let redrawn = Regex::new(r"[^\n]*\r\x1b\[2K").unwrap();
+    let replaced = Regex::new(r"\x1b\[(\d+)A(?:\r\x1b\[2K\x1b\[1B)+\x1b\[\d+A").unwrap();
     for line in recording.lines() {
         let is_comment = is_comment(line);
         if !is_comment && command(line).is_none() {
@@ -551,7 +554,9 @@ fn record(name: &str, recording: &str) -> String {
         };
         let keys = if is_login { "secret\r" } else { "q" };
         let output = run_in_terminal(&project, &root, &dir, width, command, keys, can_quit);
+        let output = replaced.replace_all(&output, "\x1b[${1}A\x1b[J");
         let output = redrawn.replace_all(&output, "");
+        let output = output.replace("\x1b[?25l", "").replace("\x1b[?25h", "");
         text.push_str(&output.replace(home.to_str().unwrap(), HOME));
     }
     text
@@ -612,6 +617,7 @@ fn record_terminal(
         .env("TJ_PAGES", root.join("pages"))
         .env("TJ_NOW", NOW.to_string())
         .env("BROWSER", "firefox")
+        .env("TMPDIR", root.join("home/tmp"))
         .env("TERM", "xterm-256color")
         .stdin(Stdio::from(side.try_clone().unwrap()))
         .stdout(Stdio::from(side.try_clone().unwrap()))
@@ -663,6 +669,7 @@ fn last_screen(output: &str) -> Option<String> {
 fn prepare(project: &Project, name: &str) {
     script(project, "bin/pbcopy", "cat > /dev/null");
     symlink(example("offline"), project.path("bin/tj")).unwrap();
+    fs::create_dir_all(project.path("home/tmp")).unwrap();
     write(
         project,
         "home/.local/share/tj/session.json",
@@ -713,22 +720,7 @@ fn prepare(project: &Project, name: &str) {
                 "read n; [ $n -lt 20 ] && echo $((n * 2)) || echo $((n * 2 + 1))",
             );
         }
-        "submit" => {
-            write(project, "home/main.cpp", "int main() {}\n");
-            let contest = format!(
-                r#"{{"contest": {{"id": "abc300", "title": "AtCoder Beginner Contest 300",
-                "url": "{CONTEST}"}}, "tasks": [{{"id": "abc300_a", "label": "A",
-                "title": "N-choice question", "url": "{CONTEST}/tasks/abc300_a",
-                "directory": {{"path": "a", "testdir": "tests", "submit": "main.cpp"}}}}]}}"#
-            );
-            write(project, "home/abc300/contest.acc.json", &contest);
-            write(project, "home/abc300/a/main.cpp", "int main() {}\n");
-            page(
-                project,
-                &format!("{CONTEST}/submit"),
-                "<div class='cf-turnstile'></div>",
-            );
-        }
+        "submit" => contest(project),
         "doctor" => {
             for name in ["g++", "clang++", "git"] {
                 script(project, &format!("bin/{name}"), "exit 1");
@@ -758,6 +750,36 @@ fn prepare(project: &Project, name: &str) {
         "verify" => library(project),
         _ => {}
     }
+}
+
+/// Creates the directory of a running contest, with a solution to its task.
+fn contest(project: &Project) {
+    let contest = format!(
+        r#"{{"contest": {{"id": "abc300", "title": "AtCoder Beginner Contest 300",
+        "url": "{CONTEST}"}}, "tasks": [{{"id": "abc300_a", "label": "A",
+        "title": "N-choice question", "url": "{CONTEST}/tasks/abc300_a",
+        "directory": {{"path": "a", "testdir": "tests", "submit": "main.cpp"}}}}]}}"#
+    );
+    write(project, "home/abc300/contest.acc.json", &contest);
+    let code = "#include <iostream>\n\
+                int main() { long long n; std::cin >> n; std::cout << n * 2 << '\\n'; }\n";
+    write(project, "home/abc300/a/main.cpp", code);
+    samples(project, "home/abc300/a/tests", "sample-");
+    page(
+        project,
+        &format!("{CONTEST}/submit"),
+        "<input name='csrf_token' value='x'><div id='select-lang'>\
+         <div id='select-lang-abc300_a'><select>\
+         <option value='1'>C++23 (GCC 14.2.0)</option></select></div></div>",
+    );
+    // This contest is over.
+    page(
+        project,
+        "https://atcoder.jp/contests/abc299/submit",
+        "<div class='cf-turnstile'></div>",
+    );
+    let config = "[[languages.cpp.environments]]\nCXX = 'c++'\nCXXFLAGS = ['-O2']\n";
+    write(project, "home/abc300/.verify-helper/config.toml", config);
 }
 
 /// Creates a library where one of two files is wrong for large numbers.
@@ -855,19 +877,32 @@ fn pages(project: &Project) {
         &format!("<div id='main-div'><table><tbody>{rows}</tbody></table></div>"),
     );
     page("https://atcoder.jp/contests/abc001/submit", "");
-    let submission = |time: &str, verdict: &str| {
+    let submission = |contest: &str, time: &str, status: &str| {
+        let status = match status.split_once(' ') {
+            Some((verdict, _)) => format!(
+                "<td><span class='label'>{verdict}</span></td><td>1 ms</td><td>3520 KB</td>"
+            ),
+            None => format!("<td class='waiting-judge'><span class='label'>{status}</span></td>"),
+        };
         format!(
             "<tr><td><time>2023-04-29 {time}+0900</time></td>\
-             <td><a href='/contests/abc300/tasks/abc300_a'>A - N-choice question</a></td>\
-             <td><a href='/contests/abc300/submissions/me?f.Language=1'>C++23 (GCC 14.2.0)</a></td>\
-             <td class='submission-score'>100</td><td><span class='label'>{verdict}</span></td>\
-             <td>1 ms</td><td>3520 KB</td></tr>"
+             <td><a href='/contests/{contest}/tasks/{contest}_a'>A - N-choice question</a></td>\
+             <td><a href='/contests/{contest}/submissions/me?f.Language=1'>C++23 (GCC 14.2.0)</a></td>\
+             <td class='submission-score'>100</td>{status}</tr>"
         )
     };
-    let rows = submission("21:04:10", "AC") + &submission("21:02:35", "WA");
+    let table = |rows: &str| format!("<table><tbody>{rows}</tbody></table>");
+    for (suffix, status) in [(".0", "WJ"), (".1", "2/3"), ("", "AC judged")] {
+        let url = format!("{CONTEST}/submissions/me");
+        let name = url.replace(|c: char| !c.is_ascii_alphanumeric(), "_") + suffix;
+        let row = submission("abc300", "21:04:10", status);
+        write(project, &format!("pages/{name}"), &table(&row));
+    }
+    let rows = submission("abc299", "21:09:48", "AC judged")
+        + &submission("abc299", "21:07:21", "WA judged");
     page(
-        &format!("{CONTEST}/submissions/me"),
-        &format!("<table><tbody>{rows}</tbody></table>"),
+        "https://atcoder.jp/contests/abc299/submissions/me",
+        &table(&rows),
     );
     page(
         "https://atcoder.jp/settings/fav",

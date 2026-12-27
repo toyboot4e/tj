@@ -52,6 +52,28 @@ pub fn window_width(line: &str) -> Option<u16> {
     width.strip_suffix(" columns")?.parse().ok()
 }
 
+/// Splits a line of a recording that replaces lines above it into their number and its text.
+///
+/// ```
+/// use tj::demo::replacing;
+/// assert_eq!(replacing("\x1b[2A\x1b[JAC"), Some((2, "AC")));
+/// assert_eq!(replacing("AC"), None);
+/// ```
+#[must_use]
+pub fn replacing(line: &str) -> Option<(usize, &str)> {
+    let (count, text) = line.strip_prefix("\x1b[")?.split_once("A\x1b[J")?;
+    Some((count.parse().ok()?, text))
+}
+
+/// Returns a recording that keeps the lines which others replace, to show each step.
+#[must_use]
+pub fn steps(recording: &str) -> String {
+    let lines = recording.split_inclusive('\n');
+    lines
+        .map(|line| replacing(line).map_or(line, |(_, text)| text))
+        .collect()
+}
+
 /// Makes the commands and the comments of a recording stand out from their output.
 ///
 /// ```

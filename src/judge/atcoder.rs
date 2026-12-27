@@ -1,5 +1,5 @@
 use std::{
-    fmt, io, thread,
+    fmt, io,
     time::{Duration, Instant},
 };
 
@@ -304,7 +304,7 @@ pub fn wait_for_verdict(
         if start.elapsed() >= timeout {
             return Err(Error::TimedOut);
         }
-        thread::sleep(ATCODER_POLL_INTERVAL);
+        client.wait(ATCODER_POLL_INTERVAL);
     }
 }
 

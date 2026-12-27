@@ -1,5 +1,5 @@
 use std::{
-    fmt, thread,
+    fmt,
     time::{Duration, Instant},
 };
 
@@ -267,7 +267,7 @@ pub fn wait_for_verdict(
         if start.elapsed() >= timeout {
             return Err(Error::TimedOut);
         }
-        thread::sleep(CODEFORCES_POLL_INTERVAL);
+        client.wait(CODEFORCES_POLL_INTERVAL);
     }
 }
 
