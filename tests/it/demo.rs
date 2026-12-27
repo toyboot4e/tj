@@ -469,6 +469,53 @@ fn asks_before_submission() {
 }
 
 #[test]
+fn asks_before_submission_to_atcoder() {
+    let project = Project::new(&[]);
+    prepare(&project, "submit");
+    let form = "<input name='csrf_token' value='t'><div id='select-lang'>\
+                <div id='select-lang-abc300_a'><select><option value='1'>C++ (GCC)</option>\
+                </select></div></div>";
+    page(&project, &format!("{CONTEST}/submit"), form);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home/abc300/a");
+    let command = "tj submit --no-watch; echo status $?";
+    for (key, is_submitted) in [("y", true), ("n", false)] {
+        let output = run_in_terminal(&project, &root, &dir, 80, command, key, |output| {
+            output.contains("Submit?")
+        });
+        assert!(output.contains("as C++ (GCC) to:"), "{output}");
+        assert_eq!(output.contains("🚀 submitted"), is_submitted, "{output}");
+        assert_eq!(output.contains("status 0"), is_submitted, "{output}");
+    }
+}
+
+#[test]
+fn asks_for_ambiguous_languages() {
+    let project = Project::new(&[]);
+    prepare(&project, "submit");
+    let form = "<input name='csrf_token' value='t'><div id='select-lang'>\
+                <div id='select-lang-abc300_a'><select><option value='1'>C++ (GCC)</option>\
+                <option value='2'>C++ (Clang)</option></select></div></div>";
+    page(&project, &format!("{CONTEST}/submit"), form);
+    let root = project.path("").canonicalize().unwrap();
+    let dir = root.join("home/abc300/a");
+    let run = |command: &str| {
+        record_terminal(&project, &root, &dir, 80, command, "\r", |output| {
+            output.contains("C++ (Clang)")
+        })
+    };
+    let output = run("tj submit -y --no-watch");
+    assert!(output.contains("Language ("), "{output}");
+    assert!(output.contains("as C++ (GCC) to:"), "{output}");
+    let output = run("tj submit -y --no-watch < /dev/null");
+    assert!(
+        output.contains("1\tC++ (GCC)\n2\tC++ (Clang)\n"),
+        "{output}"
+    );
+    assert!(!output.contains("Language ("), "{output}");
+}
+
+#[test]
 fn hides_secrets() {
     let project = Project::new(&[]);
     prepare(&project, "login");

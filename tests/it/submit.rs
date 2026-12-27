@@ -155,3 +155,42 @@ fn tests_before_submitting() {
     let output = submit(&project, &["none", "--test"]);
     assert!(stderr(&output).contains("no extension"), "{output:?}");
 }
+
+const ATCODER_TASK: &str = "https://atcoder.jp/contests/abc300/tasks/abc300_a";
+const ATCODER_FORM: (&str, &str) = (
+    "https://atcoder.jp/contests/abc300/submit",
+    "<input name='csrf_token' value='t'><div id='select-lang'>\
+     <div id='select-lang-abc300_a'><select><option value='1'>C++ (GCC)</option>\
+     <option value='2'>Rust (rustc)</option><option value='3'>Text</option></select></div></div>",
+);
+
+/// Submits a file to AtCoder without the network or questions.
+fn submit_to_atcoder(project: &Project, args: &[&str]) -> Output {
+    let session = r#"{"atcoder": "x", "yukicoder": null}"#;
+    project.write("../home/.local/share/tj/session.json", session);
+    let args = [&["submit", "-u", ATCODER_TASK, "-y", "--no-watch"], args].concat();
+    project.offline(&args, &[ATCODER_FORM]).output().unwrap()
+}
+
+#[test]
+fn chooses_language_by_extension() {
+    let project = project();
+    project.write("a/main.rs", "fn main() {}\n");
+    for (file, language) in [("main.cpp", "C++ (GCC)"), ("main.rs", "Rust (rustc)")] {
+        let output = submit_to_atcoder(&project, &[&format!("a/{file}")]);
+        let stderr = stderr(&output);
+        assert!(output.status.success(), "{stderr}");
+        assert!(stderr.contains(&format!(" as {language} to:")), "{stderr}");
+    }
+}
+
+#[test]
+fn lists_ambiguous_languages_without_a_terminal() {
+    let project = project();
+    let output = submit_to_atcoder(&project, &["a/main.cpp", "-l", "("]);
+    let stderr = stderr(&output);
+    assert!(!output.status.success(), "{stderr}");
+    let languages = "1\tC++ (GCC)\n2\tRust (rustc)\n";
+    assert!(stderr.starts_with(languages), "{stderr}");
+    assert!(!stderr.contains("submitted"), "{stderr}");
+}
