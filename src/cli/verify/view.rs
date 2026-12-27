@@ -10,7 +10,7 @@ use std::{
     thread,
 };
 
-use console::{Key, Term, measure_text_width};
+use console::{Alignment, Key, Term, measure_text_width, pad_str};
 
 use crate::{
     case::CaseFiles,
@@ -18,7 +18,7 @@ use crate::{
         Error,
         columns::{Columns, Frame, List, page_size, wrap},
         results::{State, TEXT_LIMIT, cut},
-        screen::{Capture, Input, Messages, Mouse, Screen, TICK, is_quit, read_inputs},
+        screen::{Capture, Input, Messages, Mouse, Screen, TICK, fit, is_quit, read_inputs},
     },
     config::Config,
     http::Client,
@@ -129,6 +129,14 @@ enum Progress {
     Finished(Outcome),
 }
 
+/// The test cases that a solution runs on in one go.
+struct Suite {
+    runner: Runner,
+    cases: Range<usize>,
+    /// Where the log was when it started.
+    log_start: usize,
+}
+
 struct Case {
     /// The index of the suite that it belongs to.
     suite: usize,
@@ -142,10 +150,8 @@ struct File<'a> {
     path: &'a Path,
     progress: Progress,
     log: String,
-    suites: Vec<Runner>,
+    suites: Vec<Suite>,
     cases: Vec<Case>,
-    /// Where the test cases of the last suite are.
-    last_suite: Range<usize>,
     is_open: bool,
 }
 
@@ -230,6 +236,18 @@ pub(super) fn show(
     })
 }
 
+impl Case {
+    fn texts(&self, runner: &Runner, is_diff: bool, width: usize) -> Vec<String> {
+        let mut lines = vec![];
+        if self.is_cut {
+            let note = "(only the start of each output is kept, as they are long)";
+            wrap(&style::dim(note), width, &mut lines);
+        }
+        lines.extend(self.state.texts(runner, &self.files, is_diff, width));
+        lines
+    }
+}
+
 impl<'a> File<'a> {
     const fn new(path: &'a Path) -> Self {
         Self {
@@ -238,7 +256,6 @@ impl<'a> File<'a> {
             log: String::new(),
             suites: vec![],
             cases: vec![],
-            last_suite: 0..0,
             is_open: false,
         }
     }
@@ -312,14 +329,62 @@ impl<'a> File<'a> {
         }
     }
 
-    /// Returns the lines of the log, or why there is none.
-    fn texts(&self, width: usize) -> Vec<String> {
+    /// Returns the test cases of the last suite.
+    fn last_suite(&mut self) -> &mut [Case] {
+        let cases = self.suites.last().map_or(0..0, |suite| suite.cases.clone());
+        &mut self.cases[cases]
+    }
+
+    /// Returns a line for each test case of a suite, with its time and memory in columns.
+    fn results(&self, suite: &Suite) -> Vec<String> {
+        let cases = &self.cases[suite.cases.clone()];
+        let usages = cases.iter().map(|case| match &case.state {
+            State::Done(outcome) => outcome.measurements().usage(),
+            _ => String::new(),
+        });
+        let usages: Vec<_> = usages.collect();
+        let names = cases.iter().map(|case| case.files.file.as_str());
+        let name_width = names.map(measure_text_width).max().unwrap_or(0);
+        let usage_width = usages.iter().map(|usage| measure_text_width(usage)).max();
+        let usage_width = usage_width.unwrap_or(0);
+        let rows = cases.iter().zip(&usages).map(|(case, usage)| {
+            let label = case.state.label();
+            let name = fit(&case.files.file, name_width);
+            let usage = pad_str(usage, usage_width, Alignment::Right, None);
+            format!("{label} {name}  {}", style::dim(&usage))
+        });
+        rows.collect()
+    }
+
+    /// Returns the lines of the log with the result of every test case and what the first failure
+    /// printed, or why there is nothing.
+    fn texts(&self, is_diff: bool, width: usize) -> Vec<String> {
         let mut lines = vec![];
-        for line in cut(&self.log).trim_end().lines() {
+        let log = cut(&self.log);
+        let mut end = 0;
+        for suite in &self.suites {
+            let start = suite.log_start.min(log.len());
+            for line in log[end..start]
+                .lines()
+                .map(str::to_owned)
+                .chain(self.results(suite))
+            {
+                wrap(&line, width, &mut lines);
+            }
+            end = start;
+        }
+        for line in log[end..].trim_end().lines() {
             wrap(line, width, &mut lines);
         }
         if self.log.len() > TEXT_LIMIT {
             lines.push(style::dim("(the rest is not shown)"));
+        }
+        if let Some(i) = self.failures().next() {
+            let case = &self.cases[i];
+            lines.push(String::new());
+            let headline = case.state.headline(&self.case_name(i));
+            wrap(&headline, width, &mut lines);
+            lines.extend(case.texts(&self.suites[case.suite].runner, is_diff, width));
         }
         let note = match self.progress {
             Progress::Finished(Outcome::Unchanged) => {
@@ -335,7 +400,7 @@ impl<'a> File<'a> {
     /// Returns the name of a test case, with the environment if the file has several.
     fn case_name(&self, i: usize) -> String {
         let case = &self.cases[i];
-        let title = &self.suites[case.suite].title;
+        let title = &self.suites[case.suite].runner.title;
         let path = self.path.display().to_string();
         let environment = title.strip_prefix(&path).and_then(|t| t.strip_prefix(", "));
         environment.map_or_else(
@@ -368,17 +433,20 @@ impl<'a> View<'a> {
             Change::Suite(runner, cases) => {
                 let start = file.cases.len();
                 let suite = file.suites.len();
-                file.suites.push(*runner);
                 file.cases.extend(cases.into_iter().map(|files| Case {
                     suite,
                     files,
                     state: State::Waiting,
                     is_cut: false,
                 }));
-                file.last_suite = start..file.cases.len();
+                file.suites.push(Suite {
+                    runner: *runner,
+                    cases: start..file.cases.len(),
+                    log_start: file.log.len(),
+                });
             }
             Change::StartCase(i) => {
-                file.cases[file.last_suite.clone()][i].state = State::Running;
+                file.last_suite()[i].state = State::Running;
             }
             Change::FinishCase(i, mut state) => {
                 let is_worth_more = state.is_failure() && self.kept < TOTAL_LIMIT;
@@ -386,7 +454,7 @@ impl<'a> View<'a> {
                 if let State::Done(outcome) = &*state {
                     self.kept += outcome.execution.stdout.len() + outcome.execution.stderr.len();
                 }
-                let case = &mut file.cases[file.last_suite.clone()][i];
+                let case = &mut file.last_suite()[i];
                 case.state = *state;
                 case.is_cut = is_cut;
             }
@@ -583,7 +651,11 @@ impl<'a> View<'a> {
         let file = &self.files[selected.0];
         let case = selected.1.map(|case| &file.cases[case]);
         let progress = case.map_or_else(
-            || 2 * file.log.len() + usize::from(matches!(file.progress, Progress::Finished(_))),
+            || {
+                let finished = file.cases.iter().filter(|case| case.state.is_finished());
+                let changes = file.log.len() + file.cases.len() + finished.count();
+                2 * changes + usize::from(matches!(file.progress, Progress::Finished(_)))
+            },
             |case| usize::from(case.state.is_finished()),
         );
         let key = Some((selected, progress, width, self.is_diff));
@@ -591,17 +663,8 @@ impl<'a> View<'a> {
             return;
         }
         self.columns.lines = case.map_or_else(
-            || file.texts(width),
-            |case| {
-                let mut lines = vec![];
-                if case.is_cut {
-                    let note = "(only the start of each output is kept, as they are long)";
-                    wrap(&style::dim(note), width, &mut lines);
-                }
-                let runner = &file.suites[case.suite];
-                lines.extend(case.state.texts(runner, &case.files, self.is_diff, width));
-                lines
-            },
+            || file.texts(self.is_diff, width),
+            |case| case.texts(&file.suites[case.suite].runner, self.is_diff, width),
         );
         self.key = key;
     }

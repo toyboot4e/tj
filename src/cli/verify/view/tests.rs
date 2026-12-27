@@ -197,6 +197,46 @@ fn tells_environments_apart() {
 }
 
 #[test]
+fn shows_every_result_and_the_first_failure_of_a_file() {
+    let paths = paths(&["a.x"]);
+    let mut view = View::new(&paths);
+    view.update(0, Change::Log("compiling\n".into()));
+    view.chosen = Some((0, None));
+    run(&mut view, 0, "a.x", &["print 1", "print 2", "exit 3"]);
+    let lines: Vec<_> = view
+        .columns
+        .lines
+        .iter()
+        .map(|line| strip_ansi_codes(line))
+        .collect();
+    let starts = [
+        "compiling",
+        "AC  a.in  ",
+        "WA  b.in  ",
+        "RE  c.in  ",
+        "━━ WA ",
+        "",
+        "❌ WA b.in  ",
+        "── input",
+    ];
+    for (line, start) in lines.iter().zip(starts) {
+        assert!(line.starts_with(start), "{start}: {lines:?}");
+    }
+    assert!(
+        lines[1..4].iter().all(|line| line.ends_with(" MB")),
+        "{lines:?}"
+    );
+
+    let mut view = View::new(&paths);
+    view.chosen = Some((0, None));
+    view.press(&Key::Char('d'), 20);
+    run(&mut view, 0, "a.x", &["print 2"]);
+    let lines = strip_ansi_codes(&view.columns.lines.join("\n")).into_owned();
+    assert!(lines.contains("── diff "), "{lines}");
+    assert!(!lines.contains("── expected"), "{lines}");
+}
+
+#[test]
 fn reports_errors() {
     let dir = tempfile::tempdir().unwrap();
     let paths = paths(&["a.x"]);

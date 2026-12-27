@@ -141,6 +141,12 @@ impl Measurements {
     fn is_accepted(&self) -> bool {
         self.verdict == Verdict::Accepted
     }
+
+    /// Shows the time and the memory.
+    #[must_use]
+    pub fn usage(&self) -> String {
+        measured(self.elapsed, self.memory)
+    }
 }
 
 impl Outcome {
@@ -156,12 +162,9 @@ impl Outcome {
     /// Shows the verdict, the name of the test case, the time and the memory in one line.
     #[must_use]
     pub fn headline(&self, name: &str) -> String {
-        let Execution {
-            elapsed, memory, ..
-        } = self.execution;
         let label = self.verdict.paint(&self.verdict.to_string());
         let emoji = self.verdict.emoji();
-        let measured = style::dim(&measured(elapsed, memory));
+        let measured = style::dim(&self.measurements().usage());
         format!("{emoji} {label} {name}  {measured}")
     }
 }

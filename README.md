@@ -225,7 +225,7 @@ tj verify -i                  # browse the files and their test cases while they
 
 Files and test cases run in parallel on half of the CPUs, up to 8, with the output in order.
 
-`tj verify -i` starts at the first failure. It has the keys of `tj test -i`, and <kbd>l</kbd>/<kbd>h</kbd> show and hide the test cases of a file, and <kbd>J</kbd>/<kbd>K</kbd> choose a file. Quitting stops what still runs.
+`tj verify -i` starts at the first failure. It has the keys of `tj test -i`, and <kbd>l</kbd>/<kbd>h</kbd> show and hide the test cases of a file, and <kbd>J</kbd>/<kbd>K</kbd> choose a file. A file shows the result of every test case and the first failure, and <kbd>d</kbd> switches to the diff there too. Quitting stops what still runs.
 
 AtCoder problems are tested only with samples.
 
