@@ -228,6 +228,38 @@ fn quitting_stops_solutions() {
 }
 
 #[test]
+fn browses_verified_files() {
+    let project = Project::new(&[]);
+    prepare(&project, "");
+    let url = project.cache_problem();
+    let solution = |factor| format!("# verification-helper: PROBLEM {url}\nmultiply {factor}\n");
+    project.write("ok.test.steps", &solution(2));
+    project.write("wrong.test.steps", &solution(3));
+    // What programs print to stderr must stay off the screen until the end.
+    let config = "[languages.steps]\nexecute = 'stub run {path}'\n\
+                  list_dependencies = 'stub warn noise print {path}'\n";
+    project.write(".verify-helper/config.toml", config);
+    let root = project.path("").canonicalize().unwrap();
+    let command = "tj verify -i; echo status $?";
+    let output = record_terminal(
+        &project,
+        &root,
+        &root.join("work"),
+        100,
+        command,
+        "q",
+        |output| console::strip_ansi_codes(output).contains("1 verified, 1 failed"),
+    );
+    let output = console::strip_ansi_codes(&output).into_owned();
+    assert!(output.contains("❯     WA  a.in"), "{output}");
+    let (screen, rest) = output.split_once("━━ summary: tj verify -i ━━").unwrap();
+    assert!(!screen.contains("\nnoise\r\n│"), "{output}");
+    assert!(screen.trim_end().ends_with("noise"), "{output}");
+    assert!(rest.contains("failed: wrong.test.steps"), "{output}");
+    assert!(rest.contains("status 1"), "{output}");
+}
+
+#[test]
 fn mouse_moves_scroll_bar() {
     let project = Project::new(&[]);
     prepare(&project, "");

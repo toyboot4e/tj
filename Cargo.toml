@@ -38,7 +38,7 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 wait4 = "0.1"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process", "termios"] }
+rustix = { version = "1", features = ["process", "stdio", "termios"] }
 
 [target.'cfg(windows)'.dependencies]
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }

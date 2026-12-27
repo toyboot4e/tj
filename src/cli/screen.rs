@@ -6,8 +6,10 @@ use console::{Alignment, Key, Term, measure_text_width, pad_str, truncate_str};
 
 use crate::style;
 
+pub(super) use messages::Messages;
 pub(super) use mouse::{Action, Capture, Input, Mouse, release};
 
+mod messages;
 mod mouse;
 
 /// How often to look at the clock and the size of the window.

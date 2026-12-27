@@ -220,9 +220,12 @@ Name a file `*.test.*` and point it at a problem:
 tj verify                     # every verification file
 tj verify a.test.cpp          # chosen files
 tj verify -j 1                # one program at a time, if a time is close to the limit
+tj verify -i                  # browse the files and their test cases while they run
 ```
 
 Files and test cases run in parallel on half of the CPUs, up to 8, with the output in order.
+
+`tj verify -i` starts at the first failure. It has the keys of `tj test -i`, and <kbd>l</kbd>/<kbd>h</kbd> show and hide the test cases of a file, and <kbd>J</kbd>/<kbd>K</kbd> choose a file. Quitting stops what still runs.
 
 AtCoder problems are tested only with samples.
 

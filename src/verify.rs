@@ -14,7 +14,7 @@ use thiserror::Error;
 
 use crate::{
     attributes::{self, Attributes},
-    case::{self, DEFAULT_FORMAT, Format},
+    case::{self, CaseFiles, DEFAULT_FORMAT, Format},
     compare::Comparator,
     config::Config,
     error::Chain,
@@ -87,7 +87,90 @@ pub struct Options {
     pub force: bool,
 }
 
-type Log<'a> = &'a (dyn Fn(&str) + Sync);
+/// Follows files while they are verified. Their indices are those in the paths given to [`run`].
+///
+/// Files that don't need to run only finish.
+pub trait Observer: Sync {
+    /// Whether a compiler can print to the terminal itself if nothing else runs at the same time.
+    fn shares_terminal(&self) -> bool;
+
+    fn start(&self, file: usize);
+
+    fn log(&self, file: usize, text: &str);
+
+    /// Runs a solution on test cases, and returns whether every one is accepted.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Runner::run_in`].
+    fn run_cases(
+        &self,
+        file: usize,
+        runner: &Runner,
+        cases: &[CaseFiles],
+        slots: &Slots,
+    ) -> Result<bool, runner::Error>;
+
+    fn finish(&self, file: usize, outcome: Outcome);
+}
+
+/// Prints to stderr, with files in order so that they don't mix.
+pub struct Printer<'a> {
+    paths: &'a [PathBuf],
+    texts: InOrder<fn(&str)>,
+}
+
+impl<'a> Printer<'a> {
+    #[must_use]
+    pub fn new(paths: &'a [PathBuf]) -> Self {
+        Self {
+            paths,
+            texts: InOrder::new(|text| eprint!("{text}")),
+        }
+    }
+}
+
+impl Observer for Printer<'_> {
+    fn shares_terminal(&self) -> bool {
+        true
+    }
+
+    fn start(&self, file: usize) {
+        let title = format!("━━ verify: {} ━━", self.paths[file].display());
+        self.log(file, &format!("{}\n", style::paint("1;36", &title)));
+    }
+
+    fn log(&self, file: usize, text: &str) {
+        self.texts.write(file, text);
+    }
+
+    fn run_cases(
+        &self,
+        file: usize,
+        runner: &Runner,
+        cases: &[CaseFiles],
+        slots: &Slots,
+    ) -> Result<bool, runner::Error> {
+        runner.run_in(cases, slots, &|text| self.log(file, text))
+    }
+
+    fn finish(&self, file: usize, _: Outcome) {
+        self.texts.finish(file);
+    }
+}
+
+/// An observer for a single file.
+#[derive(Clone, Copy)]
+struct Reporter<'a> {
+    observer: &'a dyn Observer,
+    file: usize,
+}
+
+impl Reporter<'_> {
+    fn log(&self, text: &str) {
+        self.observer.log(self.file, text);
+    }
+}
 
 /// What the threads that verify files share.
 struct Verifier<'a> {
@@ -99,11 +182,16 @@ struct Verifier<'a> {
     records: Records,
 }
 
-enum Outcome {
+/// What became of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// It ran and passed.
     Verified,
+    /// It passed before and hasn't changed since then.
     Unchanged,
     Ignored,
     Failed,
+    /// It is left out because of the timeout.
     Skipped,
 }
 
@@ -117,6 +205,23 @@ pub struct Summary {
     pub failed: Vec<PathBuf>,
     /// Files left out because of the timeout.
     pub skipped: Vec<PathBuf>,
+}
+
+impl FromIterator<(PathBuf, Outcome)> for Summary {
+    fn from_iter<I: IntoIterator<Item = (PathBuf, Outcome)>>(files: I) -> Self {
+        let mut summary = Self::default();
+        for (path, outcome) in files {
+            let paths = match outcome {
+                Outcome::Verified => &mut summary.verified,
+                Outcome::Unchanged => &mut summary.unchanged,
+                Outcome::Ignored => &mut summary.ignored,
+                Outcome::Failed => &mut summary.failed,
+                Outcome::Skipped => &mut summary.skipped,
+            };
+            paths.push(path);
+        }
+        summary
+    }
 }
 
 impl Summary {
@@ -144,6 +249,12 @@ impl Summary {
                 );
             }
         }
+        eprintln!("{}", self.counts());
+    }
+
+    /// Tells in one line how many files have each outcome.
+    #[must_use]
+    pub fn counts(&self) -> String {
         let unchanged = self.unchanged.len();
         let counts = [
             ("verified", self.verified.len() + unchanged, "1;32"),
@@ -160,7 +271,7 @@ impl Summary {
                 text
             }
         });
-        eprintln!("{}", counts.join(", "));
+        counts.join(", ")
     }
 }
 
@@ -174,6 +285,7 @@ pub fn run(
     client: &Client,
     paths: Vec<PathBuf>,
     options: Options,
+    observer: &dyn Observer,
 ) -> Result<Summary, Error> {
     let basedir = env::current_dir().map_err(Error::CurrentDir)?;
     let start = Instant::now();
@@ -190,17 +302,15 @@ pub fn run(
         slots: Slots::new(options.jobs),
         records: Records::new(judge::records_dir()),
     };
-    let verify = |path: &Path, log: Log<'_>| {
+    let verify = |path: &Path, reporter: Reporter<'_>| {
         if !options.force && verifier.is_unchanged(path) {
             return Outcome::Unchanged;
         }
         if options.timeout.is_some_and(|t| start.elapsed() >= t) {
             return Outcome::Skipped;
         }
-        verifier.verify(path, log)
+        verifier.verify(path, reporter)
     };
-    // Files print in order, so that they don't mix.
-    let printer = InOrder::new(|text: &str| eprint!("{text}"));
     let indexed: Vec<_> = paths.iter().enumerate().collect();
     let finished = AtomicBool::new(false);
     let download_ahead = || {
@@ -210,26 +320,16 @@ pub fn run(
         });
     };
     let ((), outcomes) = parallel::join(download_ahead, || {
-        let outcomes = parallel::map(&indexed, options.jobs, |&(i, path)| {
-            let outcome = verify(path, &|text| printer.write(i, text));
-            printer.finish(i);
+        let outcomes = parallel::map(&indexed, options.jobs, |&(file, path)| {
+            let outcome = verify(path, Reporter { observer, file });
+            observer.finish(file, outcome);
             outcome
         });
         finished.store(true, Ordering::Relaxed);
         outcomes
     });
 
-    let mut summary = Summary::default();
-    for (path, outcome) in paths.into_iter().zip(outcomes) {
-        match outcome {
-            Outcome::Verified => summary.verified.push(path),
-            Outcome::Unchanged => summary.unchanged.push(path),
-            Outcome::Ignored => summary.ignored.push(path),
-            Outcome::Failed => summary.failed.push(path),
-            Outcome::Skipped => summary.skipped.push(path),
-        }
-    }
-    Ok(summary)
+    Ok(paths.into_iter().zip(outcomes).collect())
 }
 
 /// Lists the files that make any of the given ones run again when they change, including themselves.
@@ -296,17 +396,16 @@ impl Verifier<'_> {
         format!("v2 {} --tle {:?}", language.settings(), self.options.tle)
     }
 
-    fn verify(&self, path: &Path, log: Log<'_>) -> Outcome {
-        let title = style::paint("1;36", &format!("━━ verify: {} ━━", path.display()));
-        log(&format!("{title}\n"));
-        match self.verify_file(path, log) {
+    fn verify(&self, path: &Path, reporter: Reporter<'_>) -> Outcome {
+        reporter.observer.start(reporter.file);
+        match self.verify_file(path, reporter) {
             Ok(true) => Outcome::Verified,
             Ok(false) => {
-                log(&format!("{} {}\n", style::dim("ignored:"), path.display()));
+                reporter.log(&format!("{} {}\n", style::dim("ignored:"), path.display()));
                 Outcome::Ignored
             }
             Err(e) => {
-                log(&format!(
+                reporter.log(&format!(
                     "{} {}: {}\n",
                     style::error(),
                     path.display(),
@@ -321,7 +420,7 @@ impl Verifier<'_> {
     }
 
     /// Verifies a file. Returns `false` if it is ignored in every environment.
-    fn verify_file(&self, path: &Path, log: Log<'_>) -> Result<bool, Error> {
+    fn verify_file(&self, path: &Path, reporter: Reporter<'_>) -> Result<bool, Error> {
         let language = Language::detect(self.config, path)?;
         // Hash files before reading and building them, in case someone edits them in the meantime.
         let record = Record::new(self.settings(&language), [path.to_owned()])?;
@@ -340,7 +439,7 @@ impl Verifier<'_> {
                 Some(name) if targets.len() > 1 => format!("{}, {name}", path.display()),
                 _ => path.display().to_string(),
             };
-            self.verify_target(target, path, title, log)?;
+            self.verify_target(target, path, title, reporter)?;
         }
         if targets.is_empty() {
             return Ok(false);
@@ -352,7 +451,7 @@ impl Verifier<'_> {
                 record.add(urls.filter_map(|url| Cache::version(url)))?;
                 self.records.save(path, &record)?;
             }
-            Some(Err(e)) => log(&format!(
+            Some(Err(e)) => reporter.log(&format!(
                 "warning: this file will be verified again, as its dependencies are unknown: {}\n",
                 style::code_stderr(&Chain(&e).to_string())
             )),
@@ -386,9 +485,11 @@ impl Verifier<'_> {
     }
 
     /// Returns the directory of a problem, downloading its test cases if needed.
-    fn problem(&self, url: &str, log: Log<'_>) -> Result<PathBuf, Error> {
+    fn problem(&self, url: &str, reporter: Reporter<'_>) -> Result<PathBuf, Error> {
         if matches!(Problem::from_url(url), Ok(Problem::AtCoder(_))) {
-            log("warning: AtCoder doesn't publish system test cases, so only samples are used\n");
+            reporter.log(
+                "warning: AtCoder doesn't publish system test cases, so only samples are used\n",
+            );
         }
         self.downloads.get(url).map_err(|source| Error::Problem {
             url: url.to_owned(),
@@ -401,7 +502,7 @@ impl Verifier<'_> {
         target: &Target,
         path: &Path,
         title: String,
-        log: Log<'_>,
+        reporter: Reporter<'_>,
     ) -> Result<(), Error> {
         let options = self.options;
         let attributes = &target.attributes;
@@ -434,14 +535,14 @@ impl Verifier<'_> {
         let build = judge::build_dir()?;
         let compile = target.compile_command(path, self.basedir, build.path())?;
         let (problem, compiled) = parallel::join(
-            || url.map(|url| self.problem(url, log)).transpose(),
+            || url.map(|url| self.problem(url, reporter)).transpose(),
             || {
                 compile.map_or(Ok(()), |compile| {
                     self.slots.run(|| {
-                        if options.jobs <= 1 {
+                        if options.jobs <= 1 && reporter.observer.shares_terminal() {
                             process::run(&compile)
                         } else {
-                            process::run_logged(&compile, log)
+                            process::run_logged(&compile, &|text| reporter.log(text))
                         }
                     })
                 })
@@ -455,7 +556,7 @@ impl Verifier<'_> {
             let execution = self
                 .slots
                 .run(|| process::execute(&runner.command, Stdio::null(), runner.time_limit))?;
-            log(&String::from_utf8_lossy(&execution.stderr));
+            reporter.log(&String::from_utf8_lossy(&execution.stderr));
             if execution.timed_out {
                 return Err(Error::TimedOut);
             }
@@ -463,16 +564,20 @@ impl Verifier<'_> {
                 return Err(Error::Failed(execution.status));
             }
         }
+        let run = |runner: &Runner, cases: &[CaseFiles]| {
+            let Reporter { observer, file } = reporter;
+            observer.run_cases(file, runner, cases, &self.slots)
+        };
         let format = Format::new(DEFAULT_FORMAT)?;
         if let Some(dir) = local_cases
-            && !runner.run_in(&format.find(&dir)?, &self.slots, log)?
+            && !run(&runner, &format.find(&dir)?)?
         {
             return Err(Error::NotAccepted);
         }
         if let Some(dir) = problem {
             let (cases, checker) = runner::load(&dir.join(paths::TEST_DIR), &format)?;
             runner.checker = checker.map(|path| vec![path.display().to_string()]);
-            if !runner.run_in(&cases, &self.slots, log)? {
+            if !run(&runner, &cases)? {
                 return Err(Error::NotAccepted);
             }
         }

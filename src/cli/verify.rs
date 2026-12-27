@@ -1,5 +1,7 @@
 use std::{
-    env, iter,
+    env,
+    io::{self, IsTerminal as _},
+    iter,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -13,8 +15,10 @@ use crate::{
     files,
     http::Client,
     parallel, paths, process,
-    verify::{self, Split},
+    verify::{self, Printer, Split},
 };
+
+mod view;
 
 /// How much of the command the summary shows.
 const COMMAND_WIDTH: usize = 60;
@@ -38,6 +42,10 @@ pub(super) struct Verify {
     /// Verify files even if nothing has changed since they passed
     #[arg(short, long)]
     force: bool,
+
+    /// Browse the files and their test cases while they run. Without a terminal, this does nothing
+    #[arg(short, long, conflicts_with = "list_dependencies")]
+    interactive: bool,
 
     /// Show which files make the verification files run again when they change, without running any
     #[arg(long)]
@@ -84,13 +92,24 @@ impl Verify {
             timeout: self.timeout,
             force: self.force,
         };
-        let summary = verify::run(&config, client, paths, options)?;
         let args = env::args_os().skip(1);
         let args = args.map(|arg| arg.to_string_lossy().into_owned());
         let command: Vec<_> = iter::once("tj".to_owned()).chain(args).collect();
         let command = process::join(&command).unwrap_or_else(|_| "tj verify".to_owned());
         // Shells can expand a pattern to many files.
-        summary.show(&truncate_str(&command, COMMAND_WIDTH, "…"));
+        let command = truncate_str(&command, COMMAND_WIDTH, "…");
+        let is_interactive = self.interactive && !paths.is_empty();
+        if is_interactive && io::stdout().is_terminal() && io::stdin().is_terminal() {
+            return view::show(&config, client, &paths, options, &command);
+        }
+        let summary = verify::run(
+            &config,
+            client,
+            paths.clone(),
+            options,
+            &Printer::new(&paths),
+        )?;
+        summary.show(&command);
         Ok(summary.succeeded())
     }
 }

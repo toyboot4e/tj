@@ -24,7 +24,7 @@ pub(super) struct Columns {
 /// The items on the left, each with a cursor, a label and a name.
 pub(super) struct List<'a> {
     pub(super) names: Vec<&'a str>,
-    /// The columns that every label takes.
+    /// The columns that the widest label takes.
     pub(super) label_width: usize,
     pub(super) selected: usize,
 }

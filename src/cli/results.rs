@@ -24,16 +24,17 @@ use crate::{
 /// The columns of a verdict and a space.
 const LABEL_WIDTH: usize = 4;
 /// How many bytes of each text to keep and show, as a solution can print gigabytes.
-const TEXT_LIMIT: usize = 1 << 20;
+pub(super) const TEXT_LIMIT: usize = 1 << 20;
 
 enum Event {
     Input(Input),
     /// The test case with the index is running.
     Start(usize),
-    Finish(usize, Box<Result<Outcome, runner::Error>>),
+    Finish(usize, Box<State>),
 }
 
-enum State {
+/// How far a test case is.
+pub(super) enum State {
     Waiting,
     Running,
     Done(Outcome),
@@ -75,16 +76,8 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
             parallel::map(&indices, runner.jobs, |&i| {
                 // Nobody listens after the user quits.
                 let _ = sender.send(Event::Start(i));
-                let mut result = runner.run_case(&cases[i]);
-                if let Ok(outcome) = &mut result {
-                    let execution = &mut outcome.execution;
-                    for output in [&mut execution.stdout, &mut execution.stderr] {
-                        // One more byte tells that the rest is missing.
-                        output.truncate(TEXT_LIMIT + 1);
-                        output.shrink_to_fit();
-                    }
-                }
-                let _ = sender.send(Event::Finish(i, Box::new(result)));
+                let state = State::run(runner, &cases[i]);
+                let _ = sender.send(Event::Finish(i, Box::new(state)));
             });
         });
 
@@ -102,12 +95,7 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
                 Ok(Event::Input(Input::Key(key))) => view.press(&key, page_size(size.0)),
                 Ok(Event::Input(Input::Mouse(mouse))) => view.handle(mouse),
                 Ok(Event::Start(i)) => view.states[i] = State::Running,
-                Ok(Event::Finish(i, result)) => {
-                    view.states[i] = match *result {
-                        Ok(outcome) => State::Done(outcome),
-                        Err(e) => State::Failed(e),
-                    }
-                }
+                Ok(Event::Finish(i, state)) => view.states[i] = *state,
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -124,11 +112,39 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
 }
 
 impl State {
-    const fn is_finished(&self) -> bool {
+    /// Runs a solution, and keeps only the start of what it prints.
+    pub(super) fn run(runner: &Runner, case: &CaseFiles) -> Self {
+        match runner.run_case(case) {
+            Ok(outcome) => {
+                let mut state = Self::Done(outcome);
+                // One more byte tells that the rest is missing.
+                state.limit(TEXT_LIMIT + 1);
+                state
+            }
+            Err(e) => Self::Failed(e),
+        }
+    }
+
+    /// Cuts each output to the number of bytes, and returns whether any was longer.
+    pub(super) fn limit(&mut self, limit: usize) -> bool {
+        let Self::Done(outcome) = self else {
+            return false;
+        };
+        let execution = &mut outcome.execution;
+        let mut is_cut = false;
+        for output in [&mut execution.stdout, &mut execution.stderr] {
+            is_cut |= output.len() > limit;
+            output.truncate(limit);
+            output.shrink_to_fit();
+        }
+        is_cut
+    }
+
+    pub(super) const fn is_finished(&self) -> bool {
         matches!(self, Self::Done(_) | Self::Failed(_))
     }
 
-    fn is_failure(&self) -> bool {
+    pub(super) fn is_failure(&self) -> bool {
         match self {
             Self::Done(outcome) => outcome.verdict != Verdict::Accepted,
             Self::Failed(_) => true,
@@ -137,13 +153,56 @@ impl State {
     }
 
     /// Returns the verdict or what stands for it, padded to three columns.
-    fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         match self {
             // AtCoder calls this "waiting for judging".
             Self::Waiting | Self::Running => style::dim("WJ "),
             Self::Done(outcome) => outcome.verdict.paint(&fit(&outcome.verdict.to_string(), 3)),
             Self::Failed(_) => style::paint("1;31", "ERR"),
         }
+    }
+
+    /// Tells how the test case with the name is, in one line.
+    pub(super) fn headline(&self, name: &str) -> String {
+        match self {
+            Self::Waiting => format!("{name} is waiting"),
+            Self::Running => format!("{name} is running"),
+            Self::Done(outcome) => outcome.headline(name),
+            Self::Failed(_) => format!("{} {name}", self.label()),
+        }
+    }
+
+    /// Returns the lines of the texts that explain the result, up to the width.
+    pub(super) fn texts(
+        &self,
+        runner: &Runner,
+        case: &CaseFiles,
+        is_diff: bool,
+        width: usize,
+    ) -> Vec<String> {
+        let sections = match self {
+            Self::Waiting | Self::Running => Ok(vec![]),
+            Self::Done(outcome) => runner
+                .sections(case, outcome, is_diff)
+                .map_err(|e| Chain(&e).to_string()),
+            Self::Failed(e) => Err(Chain(e).to_string()),
+        };
+        let sections = sections.unwrap_or_else(|error| vec![("error", error)]);
+        let mut lines = vec![];
+        for (title, text) in sections {
+            lines.push(heading(title));
+            for line in cut(&text).trim_end().lines() {
+                if title == DIFF_TITLE {
+                    wrap(line, width, &mut lines);
+                } else {
+                    wrap(&strip_ansi_codes(line), width, &mut lines);
+                }
+            }
+            if text.len() > TEXT_LIMIT {
+                lines.push(style::dim("(the rest is not shown)"));
+            }
+        }
+        lines
     }
 }
 
@@ -221,7 +280,7 @@ impl<'a> View<'a> {
         self.wrap(selected, list.text_width(size.1));
         let frame = Frame {
             title: self.title(),
-            headline: self.headline(selected),
+            headline: self.states[selected].headline(&self.cases[selected].file),
             keys: &[
                 ("j/k", "case"),
                 ("n/N", "failure"),
@@ -255,52 +314,19 @@ impl<'a> View<'a> {
         if failed > 0 { style::red(&text) } else { text }
     }
 
-    fn headline(&self, i: usize) -> String {
-        let name = &self.cases[i].file;
-        match &self.states[i] {
-            State::Waiting => format!("{name} is waiting"),
-            State::Running => format!("{name} is running"),
-            State::Done(outcome) => outcome.headline(name),
-            State::Failed(_) => format!("{} {name}", style::paint("1;31", "ERR")),
-        }
-    }
-
     /// Prepares the text of a test case, unless it is there already.
     fn wrap(&mut self, i: usize, width: usize) {
         let key = Some((i, self.states[i].is_finished(), width, self.is_diff));
         if self.key == key {
             return;
         }
-        let sections = match &self.states[i] {
-            State::Waiting | State::Running => Ok(vec![]),
-            State::Done(outcome) => self
-                .runner
-                .sections(&self.cases[i], outcome, self.is_diff)
-                .map_err(|e| Chain(&e).to_string()),
-            State::Failed(e) => Err(Chain(e).to_string()),
-        };
-        let sections = sections.unwrap_or_else(|error| vec![("error", error)]);
-        let mut lines = vec![];
-        for (title, text) in sections {
-            lines.push(heading(title));
-            for line in cut(&text).trim_end().lines() {
-                if title == DIFF_TITLE {
-                    wrap(line, width, &mut lines);
-                } else {
-                    wrap(&strip_ansi_codes(line), width, &mut lines);
-                }
-            }
-            if text.len() > TEXT_LIMIT {
-                lines.push(style::dim("(the rest is not shown)"));
-            }
-        }
-        self.columns.lines = lines;
+        self.columns.lines = self.states[i].texts(self.runner, &self.cases[i], self.is_diff, width);
         self.key = key;
     }
 }
 
 /// Returns the start of a text that is too long to show.
-fn cut(text: &str) -> &str {
+pub(super) fn cut(text: &str) -> &str {
     &text[..text.floor_char_boundary(TEXT_LIMIT)]
 }
 
