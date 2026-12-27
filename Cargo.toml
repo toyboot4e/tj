@@ -45,6 +45,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 win32job = "2"
 
 [target.'cfg(not(target_os = "wasi"))'.dev-dependencies]
+insta = { version = "1", default-features = false }
 proptest = "1"
 
 [target.'cfg(unix)'.dev-dependencies]

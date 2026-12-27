@@ -1,12 +1,14 @@
 use std::time::Duration;
 
 use console::strip_ansi_codes;
+use insta::assert_snapshot;
+use regex::Regex;
 
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
     cli::screen::Action,
-    testing::stub,
+    testing::{fix_usage, stub},
 };
 
 /// Creates cases with the inputs, all of which expect `1`.
@@ -27,6 +29,22 @@ fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
 }
 
+fn with_fixed_usage(mut change: Change) -> Change {
+    match &mut change {
+        Change::FinishCase(_, state) => {
+            if let State::Done(outcome) = &mut **state {
+                fix_usage(&mut outcome.execution);
+            }
+        }
+        Change::Log(text) => {
+            let usage = Regex::new(r"\d+\.\d{3} s · \d+ MB").unwrap();
+            *text = usage.replace_all(text, "0.012 s · 3 MB").into_owned();
+        }
+        _ => {}
+    }
+    change
+}
+
 /// Runs a solution on the inputs as a part of the file, and returns whether it is accepted.
 fn run(view: &mut View<'_>, file: usize, title: &str, inputs: &[&str]) -> bool {
     let dir = tempfile::tempdir().unwrap();
@@ -45,7 +63,7 @@ fn run(view: &mut View<'_>, file: usize, title: &str, inputs: &[&str]) -> bool {
     drop(reporter);
     for event in events {
         if let Event::File(file, change) = event {
-            view.update(file, change);
+            view.update(file, with_fixed_usage(change));
         }
     }
     // Reads the texts while the files exist.
@@ -69,29 +87,50 @@ fn draw(view: &mut View<'_>, size: (usize, usize)) -> Vec<String> {
 fn shows_progress_and_the_first_failure() {
     let paths = paths(&["a.x", "b.x", "c.x"]);
     let mut view = View::new(&paths);
-    let screen = draw(&mut view, (10, 100));
-    assert_eq!(screen[0], "0/3 files finished, 0 failed");
-    assert!(screen[1].contains("┬── a.x is waiting ─"), "{screen:?}");
-    assert!(screen[2].starts_with("│ ❯   WJ  a.x "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
+    0/3 files finished, 0 failed
+    ╭───────────────┬── a.x is waiting ────────────────────────────────────────────────────────────────╮
+    │ ❯   WJ  a.x   │                                                                                  │
+    │     WJ  b.x   │                                                                                  │
+    │     WJ  c.x   │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 
     // What is running comes first until something fails.
     view.update(1, Change::Start);
     view.update(1, Change::Log("compiling\n".into()));
     view.message = "download: x".into();
-    let screen = draw(&mut view, (10, 100));
-    assert_eq!(screen[0], "0/3 files finished, 0 failed · download: x");
-    assert!(screen[1].contains("┬── b.x is running ─"), "{screen:?}");
-    assert!(screen[2].contains("│ compiling "), "{screen:?}");
-    assert!(screen[3].starts_with("│ ❯   RUN b.x "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
+    0/3 files finished, 0 failed · download: x
+    ╭───────────────┬── b.x is running ────────────────────────────────────────────────────────────────╮
+    │     WJ  a.x   │ compiling                                                                        │
+    │ ❯   RUN b.x   │                                                                                  │
+    │     WJ  c.x   │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    │               │                                                                                  │
+    ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 
     assert!(!run(&mut view, 1, "b.x", &["print 1", "print 2"]));
     assert_eq!(view.selected(), (1, Some(1)));
-    let screen = draw(&mut view, (10, 100));
-    assert_eq!(screen[0], "0/3 files finished, 1 failed · download: x");
-    assert!(screen[3].starts_with("│   ▾ RUN b.x "), "{screen:?}");
-    assert!(screen[4].starts_with("│       AC  a.in "), "{screen:?}");
-    assert!(screen[5].starts_with("│ ❯     WA  b.in "), "{screen:?}");
-    assert!(screen[1].contains("┬── ❌ WA b.in  "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
+    0/3 files finished, 1 failed · download: x
+    ╭────────────────┬── ❌ WA b.in  0.012 s · 3 MB ───────────────────────────────────────────────────╮
+    │     WJ  a.x    │ ── input                                                                        │
+    │   ▾ RUN b.x    │ print 2                                                                         │
+    │       AC  a.in │ ── output                                                                       │
+    │ ❯     WA  b.in │ 2                                                                               │
+    │     WJ  c.x    │ ── expected                                                                     │
+    │                │ 1                                                                               │
+    │                │                                                                                 │
+    ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 
     finish(&mut view, &[Outcome::Unchanged, Outcome::Failed]);
     assert!(!view.is_finished());
@@ -101,9 +140,18 @@ fn shows_progress_and_the_first_failure() {
     assert_eq!(summary.skipped, [paths[2].clone()]);
     view.update(2, Change::Finish(Outcome::Ignored));
     assert!(view.is_finished());
-    let screen = draw(&mut view, (10, 100));
-    assert_eq!(screen[0], strip_ansi_codes(&view.summary().counts()));
-    assert!(screen[3].starts_with("│   ▾ WA  b.x "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
+    1 verified (1 passed before), 1 failed, 1 ignored, 0 not run
+    ╭────────────────┬── ❌ WA b.in  0.012 s · 3 MB ───────────────────────────────────────────────────╮
+    │     AC  a.x    │ ── input                                                                        │
+    │   ▾ WA  b.x    │ print 2                                                                         │
+    │       AC  a.in │ ── output                                                                       │
+    │ ❯     WA  b.in │ 2                                                                               │
+    │     -   c.x    │ ── expected                                                                     │
+    │                │ 1                                                                               │
+    │                │                                                                                 │
+    ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 }
 
 #[test]
@@ -253,14 +301,23 @@ fn tells_environments_apart() {
     assert!(run(&mut view, 0, "a.x, g++", &["print 1"]));
     assert!(!run(&mut view, 0, "a.x, clang++", &["print 1", "print 2"]));
     assert_eq!(view.selected(), (0, Some(2)));
-    let screen = draw(&mut view, (10, 100));
-    assert!(screen[3].contains(" AC  a.in · g++ "), "{screen:?}");
-    assert!(screen[4].contains(" AC  a.in · clang++ "), "{screen:?}");
-    assert!(screen[5].contains(" WA  b.in · clang++ "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
+    0/1 files finished, 1 failed
+    ╭──────────────────────────┬── ❌ WA b.in · clang++  0.012 s · 3 MB ───────────────────────────────╮
+    │   ▾ RUN a.x              │ ── input                                                              │
+    │       AC  a.in · g++     │ print 2                                                               │
+    │       AC  a.in · clang++ │ ── output                                                             │
+    │ ❯     WA  b.in · clang++ │ 2                                                                     │
+    │                          │ ── expected                                                           │
+    │                          │ 1                                                                     │
+    │                          │                                                                       │
+    ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
     // The log sums up both.
-    let log = strip_ansi_codes(&view.files[0].log).into_owned();
-    assert_eq!(log.lines().count(), 2, "{log}");
-    assert!(log.contains("AC × 1, WA × 1"), "{log}");
+    assert_snapshot!(strip_ansi_codes(&view.files[0].log), @"
+    ━━ AC  AC × 1 · max 0.012 s · 3 MB · a.x, g++
+    ━━ WA  AC × 1, WA × 1 · max 0.012 s · 3 MB · a.x, clang++
+    ");
 }
 
 #[test]
@@ -270,37 +327,37 @@ fn shows_every_result_and_the_first_failure_of_a_file() {
     view.update(0, Change::Log("compiling\n".into()));
     view.chosen = Some((0, None));
     run(&mut view, 0, "a.x", &["print 1", "print 2", "exit 3"]);
-    let lines: Vec<_> = view
-        .columns
-        .lines
-        .iter()
-        .map(|line| strip_ansi_codes(line))
-        .collect();
-    let starts = [
-        "compiling",
-        "AC  a.in  ",
-        "WA  b.in  ",
-        "RE  c.in  ",
-        "━━ WA ",
-        "",
-        "❌ WA b.in  ",
-        "── input",
-    ];
-    for (line, start) in lines.iter().zip(starts) {
-        assert!(line.starts_with(start), "{start}: {lines:?}");
-    }
-    assert!(
-        lines[1..4].iter().all(|line| line.ends_with(" MB")),
-        "{lines:?}"
-    );
+    assert_snapshot!(strip_ansi_codes(&view.columns.lines.join("\n")), @"
+    compiling
+    AC  a.in  0.012 s · 3 MB
+    WA  b.in  0.012 s · 3 MB
+    RE  c.in  0.012 s · 3 MB
+    ━━ WA  AC × 1, WA × 1, RE × 1 · max 0.012 s · 3 MB · a.x
+
+    ❌ WA b.in  0.012 s · 3 MB
+    ── input
+    print 2
+    ── output
+    2
+    ── expected
+    1
+    ");
 
     let mut view = View::new(&paths);
     view.chosen = Some((0, None));
     view.press(&Key::Char('d'), 20);
     run(&mut view, 0, "a.x", &["print 2"]);
-    let lines = strip_ansi_codes(&view.columns.lines.join("\n")).into_owned();
-    assert!(lines.contains("── diff "), "{lines}");
-    assert!(!lines.contains("── expected"), "{lines}");
+    assert_snapshot!(strip_ansi_codes(&view.columns.lines.join("\n")), @"
+    WA  a.in  0.012 s · 3 MB
+    ━━ WA  WA × 1 · max 0.012 s · 3 MB · a.x
+
+    ❌ WA a.in  0.012 s · 3 MB
+    ── input
+    print 2
+    ── diff  - expected  + output
+    - 1
+    + 2
+    ");
 }
 
 #[test]

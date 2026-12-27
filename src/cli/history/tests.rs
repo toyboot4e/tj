@@ -1,3 +1,5 @@
+use insta::assert_snapshot;
+
 use super::*;
 
 fn submission(epoch_second: i64, contest: &str, problem: &str, result: &str) -> PastSubmission {
@@ -23,23 +25,23 @@ fn groups_by_day_and_week() {
         submission(saturday + DAY, "abc463", "abc463_a", "AC"),
         submission(saturday - 1, "APG4b", "APG4b_a", "AC"),
     ];
-    let expected = "\
-╭──────────────────┬────┬─────────────────────────╮
-│ Date             │ AC │ Problems                │
-├──────────────────┼────┼─────────────────────────┤
-│ 2026-06-19 (Fri) │  1 │ APG4bA                  │
-│ 2026-06-20 (Sat) │  3 │ abc100A abc463A abc463B │
-│ week total       │  4 │ ▇▇▇▇                    │
-├──────────────────┼────┼─────────────────────────┤
-│ 2026-06-21 (Sun) │  1 │ abc463A                 │
-│ week total       │  1 │ ▇                       │
-╰──────────────────┴────┴─────────────────────────╯
-";
     let solved = solved(&submissions);
-    assert_eq!(table(&solved, false), expected);
+    let plain = table(&solved, false);
+    assert_snapshot!(plain, @"
+    ╭──────────────────┬────┬─────────────────────────╮
+    │ Date             │ AC │ Problems                │
+    ├──────────────────┼────┼─────────────────────────┤
+    │ 2026-06-19 (Fri) │  1 │ APG4bA                  │
+    │ 2026-06-20 (Sat) │  3 │ abc100A abc463A abc463B │
+    │ week total       │  4 │ ▇▇▇▇                    │
+    ├──────────────────┼────┼─────────────────────────┤
+    │ 2026-06-21 (Sun) │  1 │ abc463A                 │
+    │ week total       │  1 │ ▇                       │
+    ╰──────────────────┴────┴─────────────────────────╯
+    ");
 
     let linked = table(&solved, true);
-    assert_eq!(console::strip_ansi_codes(&linked), expected);
+    assert_eq!(console::strip_ansi_codes(&linked), plain);
     // The contest of the submission counts, not the one in the ID of the problem.
     let link = "\x1b]8;;https://atcoder.jp/contests/abc100/tasks/arc099_a\x1b\\\x1b[4mabc100A\x1b[0m\x1b]8;;\x1b\\";
     assert!(linked.contains(link), "{linked:?}");

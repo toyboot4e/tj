@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use console::Key;
+use insta::assert_snapshot;
 
 use super::{
     CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Cells, Layout, Phase, ScrollBar,
@@ -284,16 +285,28 @@ fn uses_the_whole_window() {
 fn draws_every_row_without_a_window() {
     let (standings, account) = (standings(), account());
     let rows: Vec<_> = standings.rows.iter().collect();
-    for (width, is_compact) in [(usize::MAX, false), (60, true)] {
+    let draw = |width| {
         let lines = Table::new(&standings, &account, width).draw("title", &rows);
-        let plain = |line: &String| console::strip_ansi_codes(line).into_owned();
-        let lines: Vec<_> = lines.iter().map(plain).collect();
-        assert_eq!(lines.len(), rows.len() + 4);
-        assert!(lines[0].starts_with("╭─ title ─"), "{lines:?}");
-        assert!(lines[4].starts_with("│★   2 friend"), "{lines:?}");
-        assert!(lines[6].starts_with("│❯   4 me"), "{lines:?}");
-        assert_eq!(lines[6].contains('✓'), is_compact, "{lines:?}");
-        let width = lines[0].chars().count();
-        assert!(lines.iter().all(|line| line.chars().count() == width));
-    }
+        console::strip_ansi_codes(&lines.join("\n")).into_owned()
+    };
+    assert_snapshot!(draw(usize::MAX), @"
+    ╭─ title ─────┬───────────────────┬───────────────────────────────╮
+    │ rank user   │ points       time │         A         B         C │
+    ├─────────────┼───────────────────┼───────────────────────────────┤
+    │    1 first  │      0            │                               │
+    │★   2 friend │      0            │                               │
+    │    3 third  │      0            │                               │
+    │❯   4 me     │ 300.50    10:05+1 │      1:23   10:05+1       -2? │
+    ╰─────────────┴───────────────────┴───────────────────────────────╯
+    ");
+    assert_snapshot!(draw(60), @"
+    ╭─ title ─────┬──────────────────┬─────────────╮
+    │ rank user   │ points      time │   A   B   C │
+    ├─────────────┼──────────────────┼─────────────┤
+    │    1 first  │      0           │             │
+    │★   2 friend │      0           │             │
+    │    3 third  │      0           │             │
+    │❯   4 me     │ 300.50   10:05+1 │   ✓  +1 -2? │
+    ╰─────────────┴──────────────────┴─────────────╯
+    ");
 }

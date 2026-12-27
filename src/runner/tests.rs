@@ -1,12 +1,13 @@
 use std::{fs, sync::Mutex};
 
 use console::strip_ansi_codes;
+use insta::assert_snapshot;
 use regex::Regex;
 
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT},
-    testing::stub,
+    testing::{fix_usage, stub},
 };
 
 fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, String) {
@@ -22,7 +23,8 @@ fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, Stri
         fs::remove_file(dir.path().join("a.out")).unwrap();
     }
     let (cases, _) = load(dir.path(), &format).unwrap();
-    let outcome = runner.run_case(&cases[0]).unwrap();
+    let mut outcome = runner.run_case(&cases[0]).unwrap();
+    fix_usage(&mut outcome.execution);
     let report = runner.report(&cases[0], &outcome).unwrap();
     let verdict = outcome.verdict;
     assert_eq!(runner.run(&cases).unwrap(), verdict == Verdict::Accepted);
@@ -80,21 +82,39 @@ fn reports() {
         ..Runner::default()
     };
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    for word in ["❌ WA a", "question", "wrong", "right"] {
-        assert!(report.contains(word), "{report}");
-    }
-    assert!(report.contains("\nwrong\n── expected\nright"), "{report}");
+    assert_snapshot!(report, @"
+    ❌ WA a.in  0.012 s · 3 MB
+    ── input
+    question
+    ── output
+    wrong
+    ── expected
+    right
+    ");
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    assert!(report.contains("- right\n+ wrong"), "{report}");
+    assert_snapshot!(report, @"
+    ❌ WA a.in  0.012 s · 3 MB
+    ── input
+    question
+    ── diff  - expected  + output
+    - right
+    + wrong
+    ");
     runner.silent = true;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    assert_eq!(report.lines().count(), 1);
+    assert_snapshot!(report, @"❌ WA a.in  0.012 s · 3 MB");
 
     runner.silent = false;
     let (status, report) = verdict(&runner, "question\n", None);
     assert_eq!(status, Verdict::Accepted);
-    assert!(report.contains("── output\nwrong"), "{report}");
+    assert_snapshot!(report, @"
+    ✅ AC a.in  0.012 s · 3 MB
+    ── input
+    question
+    ── output
+    wrong
+    ");
 }
 
 #[test]
@@ -105,15 +125,26 @@ fn reports_stderr_even_if_accepted() {
     };
     let (status, report) = verdict(&runner, "", Some("1\n"));
     assert_eq!(status, Verdict::Accepted);
-    assert!(report.ends_with(" MB\n── stderr\ndebug\n"), "{report}");
+    assert_snapshot!(report, @"
+    ✅ AC a.in  0.012 s · 3 MB
+    ── stderr
+    debug
+    ");
     let (_, report) = verdict(&runner, "", Some("2\n"));
-    assert!(
-        report.ends_with("── expected\n2\n── stderr\ndebug\n"),
-        "{report}"
-    );
+    assert_snapshot!(report, @"
+    ❌ WA a.in  0.012 s · 3 MB
+    ── input
+
+    ── output
+    1
+    ── expected
+    2
+    ── stderr
+    debug
+    ");
     runner.silent = true;
     let (_, report) = verdict(&runner, "", Some("1\n"));
-    assert_eq!(report.lines().count(), 1);
+    assert_snapshot!(report, @"✅ AC a.in  0.012 s · 3 MB");
 }
 
 #[test]

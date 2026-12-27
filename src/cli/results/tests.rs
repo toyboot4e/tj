@@ -1,12 +1,13 @@
 use std::{fs, path::Path, time::Duration};
 
 use console::measure_text_width;
+use insta::assert_snapshot;
 
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
     cli::screen::{CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y},
-    testing::stub,
+    testing::{fix_usage, stub},
 };
 
 /// Creates cases with the inputs, all of which expect `1`.
@@ -25,7 +26,10 @@ fn cases(dir: &Path, inputs: &[&str]) -> Vec<CaseFiles> {
 
 fn finish(view: &mut View<'_>, i: usize) {
     view.states[i] = match view.runner.run_case(&view.cases[i]) {
-        Ok(outcome) => State::Done(outcome),
+        Ok(mut outcome) => {
+            fix_usage(&mut outcome.execution);
+            State::Done(outcome)
+        }
         Err(e) => State::Failed(e),
     };
 }
@@ -52,39 +56,40 @@ fn shows_progress_and_the_first_failure() {
     let runner = runner(stub("run-stdin"));
     let mut view = View::new(&runner, &cases);
     view.states[0] = State::Running;
-    let screen = draw(&mut view, (20, 80));
-    assert_eq!(screen[0], "0/3 finished, 0 failed");
-    assert!(screen[1].contains("┬── a.in is running ─"), "{screen:?}");
-    assert!(screen[2].starts_with("│ ❯ WJ  a.in │ "), "{screen:?}");
+    assert_snapshot!(draw(&mut view, (11, 80)).join("\n"), @"
+    0/3 finished, 0 failed
+    ╭────────────┬── a.in is running ──────────────────────────────────────────────╮
+    │ ❯ WJ  a.in │                                                                 │
+    │   WJ  b.in │                                                                 │
+    │   WJ  c.in │                                                                 │
+    │            │                                                                 │
+    │            │                                                                 │
+    │            │                                                                 │
+    │            │                                                                 │
+    │            │                                                                 │
+    ╰─ j/k case  n/N failure  d diff  q quit  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 
     finish(&mut view, 2);
     assert_eq!(view.selected(), 2);
     finish(&mut view, 1);
-    let screen = draw(&mut view, (20, 80));
-    assert_eq!(screen[0], "2/3 finished, 2 failed");
-    assert!(screen[3].starts_with("│ ❯ WA  b.in │ "), "{screen:?}");
-    assert!(screen[1].contains("┬── ❌ WA b.in  "), "{screen:?}");
-    let text: Vec<_> = screen[2..screen.len() - 1]
-        .iter()
-        .map(|line| {
-            line.trim_end_matches([' ', '│'])
-                .rsplit_once("│ ")
-                .unwrap_or_default()
-                .1
-        })
-        .filter(|line| !line.is_empty())
-        .collect();
-    let expected = "── input|warn why print 2|── output|2|── expected|1|── stderr|why";
-    assert_eq!(text.join("|"), expected);
+    assert_snapshot!(draw(&mut view, (11, 80)).join("\n"), @"
+    2/3 finished, 2 failed
+    ╭────────────┬── ❌ WA b.in  0.012 s · 3 MB ───────────────────────────────────╮
+    │   WJ  a.in │ ── input                                                        │
+    │ ❯ WA  b.in │ warn why print 2                                                │
+    │   RE  c.in │ ── output                                                       │
+    │            │ 2                                                               │
+    │            │ ── expected                                                     │
+    │            │ 1                                                               │
+    │            │ ── stderr                                                       │
+    │            │ why                                                             │
+    ╰─ j/k case  n/N failure  d diff  q quit  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
     assert!(!view.is_finished());
 
     finish(&mut view, 0);
-    let summary = &draw(&mut view, (20, 80))[0];
-    assert!(
-        summary.starts_with("━━ WA  AC × 1, WA × 1, RE × 1 · max "),
-        "{summary}"
-    );
-    assert!(summary.contains(" MB · stub"), "{summary}");
+    assert_snapshot!(draw(&mut view, (11, 80))[0], @"━━ WA  AC × 1, WA × 1, RE × 1 · max 0.012 s · 3 MB · stub");
     assert!(view.is_finished());
     assert!(!view.result().unwrap());
 }
@@ -219,12 +224,23 @@ fn list_leaves_room_and_centers_the_chosen_case() {
     let runner = Runner::default();
     let mut view = View::new(&runner, &cases);
     view.chosen = Some(10);
-    let screen = draw(&mut view, (13, 80));
-    // Below the borders, five cases are above the chosen one and four below it.
-    assert!(screen[7].starts_with("│ ❯ WJ  k"), "{screen:?}");
-    // The list takes up to half of the window.
-    let line = screen[1].chars().position(|c| c == '┬');
-    assert_eq!(line, Some(43), "{screen:?}");
+    // Below the borders, five cases are above the chosen one and four below it. The list takes up to
+    // half of the window.
+    assert_snapshot!(draw(&mut view, (13, 80)).join("\n"), @"
+    0/20 finished, 0 failed
+    ╭──────────────────────────────────────────┬── k.in is waiting ────────────────╮
+    │   WJ  f.in                               │                                   │
+    │   WJ  g.in                               │                                   │
+    │   WJ  h.in                               │                                   │
+    │   WJ  i.in                               │                                   │
+    │   WJ  j.in                               │                                   │
+    │ ❯ WJ  k.in                               │                                   │
+    │   WJ  l.in                               │                                   │
+    │   WJ  m.in                               │                                   │
+    │   WJ  n.in                               │                                   │
+    │   WJ  o.in                               │                                   │
+    ╰─ j/k case  n/N failure  d diff  q quit  space/^B page  ^D/^U half  g/G ends ─╯
+    ");
 }
 
 #[test]

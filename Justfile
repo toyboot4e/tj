@@ -170,6 +170,13 @@ demo-update:
     UPDATE_DEMO=1 cargo test --test it demo::recordings_are_current
     git diff --stat -- demo
 
+# Run the unit tests, and update the inline snapshots of screens and reports in them
+snapshots-update:
+    cargo build --examples
+    INSTA_UPDATE=new INSTA_FORCE_PASS=1 cargo test --lib
+    cargo insta accept
+    git diff --stat -- src
+
 # Run the tests that access the judges, one by one as only a single `tj` spaces its requests
 test-live:
     cargo build --examples

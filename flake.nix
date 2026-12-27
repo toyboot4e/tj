@@ -52,6 +52,7 @@
                 cargo
                 cargo-deny
                 cargo-edit
+                cargo-insta
                 cargo-mutants
                 clippy
                 gh-actions-lock
