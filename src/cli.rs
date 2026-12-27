@@ -17,7 +17,7 @@ use crate::{
     error::Chain,
     files,
     http::{self, Client},
-    judge,
+    judge, language,
     paths::UnknownHome,
     process::{self, kill_children_on_interrupt, raise_stack_limit},
     project, runner,
@@ -80,6 +80,8 @@ pub enum Error {
     NoKey,
     #[error("{} is not UTF-8", .0.display())]
     NotUtf8(PathBuf),
+    #[error("the file is ignored, so there is nothing to test")]
+    NoTarget,
     #[error("choose one language with --language")]
     AmbiguousLanguage,
     #[error("give a handle, or set codeforces_handle in config.toml")]
@@ -90,6 +92,8 @@ pub enum Error {
     NoContest,
     #[error(transparent)]
     Desktop(#[from] desktop::Error),
+    #[error(transparent)]
+    Language(#[from] language::Error),
     #[error(transparent)]
     UnknownHome(#[from] UnknownHome),
     #[error(transparent)]

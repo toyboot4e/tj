@@ -119,3 +119,39 @@ fn refuses_without_code_or_credentials() {
     assert!(stderr(&output).contains("login yukicoder"));
     assert!(!project.path("home/opened").exists());
 }
+
+#[test]
+fn tests_before_submitting() {
+    let project = project();
+    let opened = project.path("home/opened");
+    // Without test cases, nothing shows that the solution works.
+    let output = submit(&project, &["--test", "-c", "stub multiply 2"]);
+    assert!(stderr(&output).contains("failed to read"), "{output:?}");
+
+    project.write("a/tests/a.in", "21\n");
+    project.write("a/tests/a.out", "42\n");
+    let settings =
+        "[languages.steps]\ncompile = 'stub warn building'\nexecute = 'stub run {path}'\n";
+    project.write("a/.verify-helper/config.toml", settings);
+    project.write("a/wrong.steps", "multiply 3\n");
+    project.write("a/right.steps", "multiply 2\n");
+    for args in [
+        &["-t", "-c", "stub multiply 3"][..],
+        &["wrong.steps", "--test"],
+        &["right.steps", "--test", "-c", "stub multiply 3"],
+    ] {
+        let output = submit(&project, args);
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {output:?}");
+        assert!(stderr(&output).contains("not submitted"), "{output:?}");
+    }
+    assert!(!opened.exists());
+
+    let output = submit(&project, &["right.steps", "--test"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stderr(&output).contains("building"), "{output:?}");
+    assert!(opened.exists());
+
+    project.write("a/none", "x\n");
+    let output = submit(&project, &["none", "--test"]);
+    assert!(stderr(&output).contains("no extension"), "{output:?}");
+}

@@ -28,19 +28,21 @@ use crate::{
 const DEFAULT_COMMAND: &str = if cfg!(windows) { "./a.exe" } else { "./a.out" };
 
 impl CaseArgs {
-    fn directory(&self) -> &Path {
-        self.directory.as_deref().unwrap_or_else(|| {
-            if !Path::new(TEST_DIR).is_dir() && Path::new(CONTEST_TEST_DIR).is_dir() {
-                Path::new(CONTEST_TEST_DIR)
-            } else {
-                Path::new(TEST_DIR)
-            }
-        })
+    fn directory(&self) -> PathBuf {
+        let default = || test_dir(Path::new(""));
+        self.directory.clone().unwrap_or_else(default)
     }
 
     fn format(&self) -> Result<Format, case::Error> {
         Format::new(&self.format)
     }
+}
+
+/// Returns the directory of test cases in a directory.
+pub(super) fn test_dir(dir: &Path) -> PathBuf {
+    let names = [TEST_DIR, CONTEST_TEST_DIR];
+    let name = names.into_iter().find(|name| dir.join(name).is_dir());
+    dir.join(name.unwrap_or(TEST_DIR))
 }
 
 #[derive(Debug, Args)]
@@ -183,7 +185,7 @@ pub(super) struct Test {
 
 impl Test {
     pub(super) fn run(self) -> Result<bool, Error> {
-        let (mut cases, checker) = runner::load(self.cases.directory(), &self.cases.format()?)?;
+        let (mut cases, checker) = runner::load(&self.cases.directory(), &self.cases.format()?)?;
         if let Some(name) = self
             .names
             .iter()
@@ -335,7 +337,7 @@ impl GenerateInput {
             for case in cases {
                 if let Some((input, output)) = case? {
                     let name = names.next().unwrap_or_default();
-                    save(&format, dir, name, input, output)?;
+                    save(&format, &dir, name, input, output)?;
                     saved += 1;
                 }
                 if saved == count {
@@ -467,7 +469,7 @@ impl GenerateOutput {
         let format = self.cases.format()?;
         let dir = self.cases.directory();
         let command = process::split(&self.command)?;
-        let mut cases = format.find(dir)?;
+        let mut cases = format.find(&dir)?;
         cases.retain(|case| case.output.is_none());
         parallel::map(&cases, self.jobs, |case| {
             let output = process::capture(&command, files::open(&case.input)?.into(), self.tle)?;

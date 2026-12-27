@@ -54,6 +54,8 @@ fn submits_without_asking() {
         url: Some("https://yukicoder.me/problems/no/1".into()),
         language: Some("cpp".into()),
         no_watch: false,
+        test: false,
+        command: None,
         yes: true,
     };
     assert!(submit.run(&client).unwrap());
@@ -104,6 +106,8 @@ fn submit_to_atcoder(language: &str) -> (Vec<String>, Result<bool, Error>) {
         url: Some("https://atcoder.jp/contests/abc300/tasks/abc300_a".into()),
         language: Some(language.into()),
         no_watch: false,
+        test: false,
+        command: None,
         yes: true,
     };
     let result = submit.run(&client);

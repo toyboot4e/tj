@@ -8,16 +8,23 @@ use dialoguer::theme::ColorfulTheme;
 
 use super::{
     Error,
+    cases::test_dir,
     contest::Settings,
+    current_dir,
     watch::{watch, watch_atcoder},
 };
 use crate::{
+    case::{DEFAULT_FORMAT, Format},
+    config::Config,
     desktop::{Browser, Clipboard},
     error::Chain,
     files,
     http::Client,
     judge::{self, Problem, atcoder, codeforces, yukicoder},
-    project, style,
+    language::Language,
+    parallel, process, project,
+    runner::{self, Runner},
+    style,
 };
 
 /// What the names of languages on AtCoder contain, by the extension of files.
@@ -50,6 +57,15 @@ pub(super) struct Submit {
     #[arg(long)]
     no_watch: bool,
 
+    /// Build the file like `tj verify`, and submit it without confirmation if it passes the test cases
+    /// of the task
+    #[arg(short, long)]
+    test: bool,
+
+    /// Command to run the solution for `--test`, instead of building the file
+    #[arg(short, long, requires = "test")]
+    command: Option<String>,
+
     /// Don't ask for confirmation
     #[arg(short, long)]
     yes: bool,
@@ -79,6 +95,11 @@ impl Submit {
         if code.is_empty() {
             return Err(Error::EmptyFile(file));
         }
+        if self.test && !test(&file, self.command.as_deref())? {
+            eprintln!("{} not submitted", style::BAD);
+            return Ok(false);
+        }
+        let is_confirmed = self.yes || self.test;
 
         match &problem {
             Problem::Yukicoder(problem) => {
@@ -96,7 +117,7 @@ impl Submit {
                     language.ver,
                     style::url(&url)
                 );
-                if !self.yes && !confirm()? {
+                if !is_confirmed && !confirm()? {
                     return Ok(false);
                 }
                 let response = problem
@@ -107,7 +128,7 @@ impl Submit {
             Problem::AtCoder(problem) => {
                 let options = Options {
                     language: self.language,
-                    is_confirmed: self.yes,
+                    is_confirmed,
                     is_watched: !self.no_watch,
                 };
                 return submit_to_atcoder(client, problem, &file, &code, options);
@@ -131,6 +152,49 @@ impl Submit {
         }
         Ok(true)
     }
+}
+
+/// Returns whether a solution passes the test cases in the directory of its task.
+fn test(file: &Path, command: Option<&str>) -> Result<bool, Error> {
+    let task = project::task_of(file).map_or_else(project::current_task, Ok);
+    let (dir, title) = if let Ok((root, project, task)) = task
+        && let Some(directory) = task.directory
+    {
+        let dir = root.join(directory.path);
+        let dir = directory
+            .testdir
+            .map_or_else(|| test_dir(&dir), |testdir| dir.join(testdir));
+        (dir, format!("{} {}", project.contest.id, task.label))
+    } else {
+        (test_dir(Path::new("")), file.display().to_string())
+    };
+    let (cases, checker) = runner::load(&dir, &Format::new(DEFAULT_FORMAT)?)?;
+    // This has to stay until the tests end.
+    let build = files::temporary_dir()?;
+    let command = match command {
+        Some(command) => process::split(command)?,
+        None => compile(file, build.path())?,
+    };
+    let runner = Runner {
+        title,
+        command,
+        checker: checker.map(|path| vec![path.display().to_string()]),
+        jobs: parallel::timed_jobs(),
+        ..Runner::default()
+    };
+    Ok(runner.run(&cases)?)
+}
+
+/// Builds a file and returns the command to run it.
+fn compile(file: &Path, dir: &Path) -> Result<Vec<String>, Error> {
+    let basedir = current_dir()?;
+    let language = Language::detect(&Config::load(None)?, file)?;
+    let targets = language.targets(file, &basedir)?;
+    let target = targets.first().ok_or(Error::NoTarget)?;
+    if let Some(command) = target.compile_command(file, &basedir, dir)? {
+        process::run(&command)?;
+    }
+    Ok(target.execute_command(file, &basedir, dir)?)
 }
 
 struct Options {

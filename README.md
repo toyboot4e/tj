@@ -23,7 +23,7 @@ Competitive programming tools in one binary
     <td width="50%" valign="top">
       <picture><img src="demo/submit.svg" alt="tj submit copying the code, and tj watch showing that it is accepted" width="100%"></picture><br>
       🚀 <b><a href="#solving-problems"><code>tj submit</code></a></b><br>
-      Submits to yukicoder and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
+      Tests the code and submits it to yukicoder and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
     </td>
   </tr>
   <tr>
@@ -138,7 +138,7 @@ tj login                      # login to AtCoder (set the REVEL_SESSION value)
 tj new abc300                 # create a directory with samples for each task
 cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
-tj submit main.cpp            # submit during a contest, and wait for the verdict
+tj submit main.cpp --test     # submit during a contest if the samples pass, and wait for the verdict
 tj watch                      # wait for the verdict after submitting in the browser
 tj standings                  # follow the standings, with your favorite users
 tj history                    # show what you solved in the last 4 weeks, or `--days 90`
@@ -146,7 +146,8 @@ tj history                    # show what you solved in the last 4 weeks, or `--
 
 - `doctor` checks your setup, and fails if any of it is broken.
 - `login` asks for a session cookie, as AtCoder accepts passwords only from browsers.
-- `submit` asks before it sends anything, unless you pass `--yes`. AtCoder [plans](https://atcoder.jp/posts/1457) to take submissions without a CAPTCHA only in rated contests that are running. If it asks for one, or you are not logged in, `submit` copies the code and opens the submission page instead. To copy, Linux needs `wl-copy` on Wayland, and `xclip` or `xsel` on X11.
+- `submit` asks before it sends anything, unless you pass `--yes`, or `--test` and the samples pass. AtCoder [plans](https://atcoder.jp/posts/1457) to take submissions without a CAPTCHA only in rated contests that are running. If it asks for one, or you are not logged in, `submit` copies the code and opens the submission page instead. To copy, Linux needs `wl-copy` on Wayland, and `xclip` or `xsel` on X11.
+- `submit --test` builds the file like `tj verify`, with the settings in `.verify-helper/config.toml` of the current directory. With `-c`, it runs a command instead, such as `-c ./a.out`.
 - `submit` and `watch` list your latest submissions to the contest, and update them until the last one has its verdict. If the output isn't a terminal, they print only that one.
 - The extension decides the language of the submission. If several match, such as for C++, `submit` asks. `--language` or `atcoder_languages` in `config.toml` chooses one by its ID or a part of its name.
 - `tj submit a/main.cpp` finds the task from the path, so it works in the contest directory too.
