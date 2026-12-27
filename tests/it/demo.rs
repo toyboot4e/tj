@@ -254,13 +254,13 @@ fn browses_verified_files() {
     let shown = output.rfind("\x1b[?25h").unwrap();
     assert!(hidden < output.find('╭').unwrap(), "{output}");
     assert!(output.rfind('╯').unwrap() < shown, "{output}");
+    // Nothing but what follows stays on the usual screen.
+    let (before, view) = output.split_once("\x1b[?1049h").unwrap();
+    let (_, after) = view.split_once("\x1b[?1049l").unwrap();
+    assert_eq!((before, after), ("", "status 1\n"));
     let output = console::strip_ansi_codes(&output).into_owned();
     assert!(output.contains("❯     WA  a.in"), "{output}");
-    let (screen, rest) = output.split_once("━━ summary: tj verify -i ━━").unwrap();
-    assert!(!screen.contains("\nnoise\r\n│"), "{output}");
-    assert!(screen.trim_end().ends_with("noise"), "{output}");
-    assert!(rest.contains("failed: wrong.test.steps"), "{output}");
-    assert!(rest.contains("status 1"), "{output}");
+    assert!(!output.contains("noise\n"), "{output}");
 }
 
 #[test]

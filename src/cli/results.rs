@@ -100,7 +100,6 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
-        println!();
         drop(capture);
         if !view.is_finished() {
             process::kill_children_and_exit(1);

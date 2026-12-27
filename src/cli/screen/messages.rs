@@ -107,12 +107,6 @@ impl Messages {
         Ok(last.unwrap_or_default())
     }
 
-    /// Stops collecting, and returns every message.
-    pub(in crate::cli) fn finish(mut self) -> io::Result<String> {
-        self.read()?;
-        Ok(String::from_utf8_lossy(&self.text).into_owned())
-    }
-
     fn read(&mut self) -> io::Result<()> {
         match &mut self.stderr {
             Some(stderr) => stderr.read(&mut self.text),

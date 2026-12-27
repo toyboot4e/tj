@@ -77,7 +77,6 @@ fn browse() -> io::Result<()> {
         }
         result
     });
-    println!();
     drop(capture);
     result
 }

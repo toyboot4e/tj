@@ -161,7 +161,7 @@ fn follow(
     mut view: View,
 ) -> io::Result<()> {
     let term = Term::stdout();
-    let _capture = Capture::new()?;
+    let capture = Capture::new()?;
     let (sender, events) = mpsc::channel();
     let (quit, quitting) = mpsc::channel::<()>();
     thread::scope(|scope| {
@@ -229,7 +229,8 @@ fn follow(
             }
         }
         drop(quit);
-        println!();
+        // A request may still take a while to end.
+        drop(capture);
         result
     })
 }

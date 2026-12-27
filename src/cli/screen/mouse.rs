@@ -1,5 +1,5 @@
-//! Lets the terminal report the mouse, and hides the cursor and what the user types. On Windows, this
-//! only hides the cursor.
+//! Switches the terminal to a screen without a cursor, which leaves the usual one as it was. Also lets
+//! it report the mouse and hides what the user types, except on Windows.
 
 use std::io;
 
@@ -14,9 +14,9 @@ mod modes {
 
     use rustix::termios::{LocalModes, OptionalActions, Termios, tcgetattr, tcsetattr};
 
-    /// Hides the cursor, and reports presses, releases and drags, with coordinates of any size.
-    const ENABLE: &str = "\x1b[?25l\x1b[?1002h\x1b[?1006h";
-    const DISABLE: &str = "\x1b[?1006l\x1b[?1002l\x1b[?25h";
+    /// Reports presses, releases and drags on the other screen, with coordinates of any size.
+    const ENABLE: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h";
+    const DISABLE: &str = "\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l";
 
     /// The modes to restore, and whether a view fills the terminal. This is global, as an interrupt has to
     /// restore them too.
@@ -62,21 +62,25 @@ mod modes {
 
     use console::Term;
 
-    /// Whether to show the cursor again. This is global, as an interrupt has to do it too.
-    static IS_HIDDEN: AtomicBool = AtomicBool::new(false);
+    /// Whether to go back to the usual screen. This is global, as an interrupt has to do it too.
+    static IS_VIEW: AtomicBool = AtomicBool::new(false);
 
     pub(super) fn enable(is_view: bool) -> io::Result<()> {
         if is_view {
-            IS_HIDDEN.store(true, Ordering::Relaxed);
-            Term::stdout().hide_cursor()?;
+            IS_VIEW.store(true, Ordering::Relaxed);
+            let term = Term::stdout();
+            term.write_str("\x1b[?1049h")?;
+            term.hide_cursor()?;
         }
         Ok(())
     }
 
     pub(super) fn disable() {
-        if IS_HIDDEN.swap(false, Ordering::Relaxed) {
+        if IS_VIEW.swap(false, Ordering::Relaxed) {
             // There is nothing left to do if the terminal is gone.
-            let _ = Term::stdout().show_cursor();
+            let term = Term::stdout();
+            let _ = term.show_cursor();
+            let _ = term.write_str("\x1b[?1049l");
         }
     }
 }
@@ -85,7 +89,7 @@ mod modes {
 pub(in crate::cli) struct Capture(());
 
 impl Capture {
-    /// Makes the terminal report the mouse and hide the cursor too.
+    /// Also switches to another screen, where the terminal reports the mouse.
     pub(in crate::cli) fn new() -> io::Result<Self> {
         Self::with(true)
     }
