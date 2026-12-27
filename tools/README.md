@@ -13,7 +13,7 @@ Programs for the development of `tj`. Most of them compare it with [`oj`](https:
 `nix develop` in this directory provides both tools and everything else that the recipes need.
 
 ```sh
-just verify                      # verify the library in `examples` with both tools
+just verify                      # verify the library in `examples/library` with both tools
 just bench                       # measure the time of both tools
 just compare                     # every library
 just compare detect drken1215    # one step, on chosen libraries

@@ -216,7 +216,10 @@ Name a file `*.test.*` and point it at a problem:
 #include "union_find.hpp"
 ```
 
+Run `tj` in the root of the library, as it looks for files, `.verify-helper/config.toml` and included headers from the current directory:
+
 ```sh
+cd <library>
 tj verify                     # every verification file
 tj verify a.test.cpp          # chosen files
 tj verify -j 1                # one program at a time, if a time is close to the limit
@@ -228,6 +231,8 @@ Files and test cases run in parallel on half of the CPUs, up to 8, with the outp
 `tj verify -i` starts at the first failure. It has the keys of `tj test -i`, and <kbd>l</kbd>/<kbd>h</kbd> show and hide the test cases of a file, and <kbd>J</kbd>/<kbd>K</kbd> choose a file. A file shows the result of every test case and the first failure, and <kbd>d</kbd> switches to the diff there too. Quitting stops what still runs.
 
 AtCoder problems are tested only with samples.
+
+[`examples`](examples) has a library to try this on, and solutions that get WA, TLE and CE.
 
 ### Skipping unchanged files
 
@@ -438,7 +443,7 @@ Commands can use `{path}`, `{basedir}` and `{tempdir}`.
 
 ### Speed
 
-The seven files of [`examples`](examples), with their 164 test cases already downloaded:
+The seven files of [`examples/library`](examples/library), with their 164 test cases already downloaded:
 
 |                 | `oj-verify` | `tj verify` |
 |-----------------|-------------|-------------|
