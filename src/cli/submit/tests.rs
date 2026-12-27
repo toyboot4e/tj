@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use super::*;
 use crate::{http::Response, session::Session};
 
-const SUBMISSIONS: &str = "<table><tbody><tr>\
+const SUBMISSIONS: &str = "<table><tbody><tr><td><time>2026-12-27 21:00:00+0900</time></td>\
     <td><a href='/contests/abc300/tasks/abc300_a'>A</a></td>\
     <td><a href='/contests/abc300/submissions/me?f.Language=1'>C++</a></td>\
     <td class='submission-score'>0</td><td><span class='label'>WA</span></td></tr></tbody></table>";

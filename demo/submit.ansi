@@ -7,6 +7,7 @@ $ tj submit a/main.cpp
 🚀 submit it at:
 ]8;;https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a\[4mhttps://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a[0m]8;;\
 
-$ # Waits for the verdict on your latest submission
+$ # Waits for the verdict on your latest submission, and lists the others
 $ tj watch
-✅ A - N-choice question (C++23 (GCC 14.2.0)): AC (1 ms, 3520 KB)
+[1;33mWA[0m  21:02:35  A - N-choice question  1 ms  3520 KB  [2mC++23 (GCC 14.2.0)[0m
+[1;32mAC[0m  21:04:10  A - N-choice question  1 ms  3520 KB  [2mC++23 (GCC 14.2.0)[0m

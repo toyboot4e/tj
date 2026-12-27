@@ -855,12 +855,19 @@ fn pages(project: &Project) {
         &format!("<div id='main-div'><table><tbody>{rows}</tbody></table></div>"),
     );
     page("https://atcoder.jp/contests/abc001/submit", "");
+    let submission = |time: &str, verdict: &str| {
+        format!(
+            "<tr><td><time>2023-04-29 {time}+0900</time></td>\
+             <td><a href='/contests/abc300/tasks/abc300_a'>A - N-choice question</a></td>\
+             <td><a href='/contests/abc300/submissions/me?f.Language=1'>C++23 (GCC 14.2.0)</a></td>\
+             <td class='submission-score'>100</td><td><span class='label'>{verdict}</span></td>\
+             <td>1 ms</td><td>3520 KB</td></tr>"
+        )
+    };
+    let rows = submission("21:04:10", "AC") + &submission("21:02:35", "WA");
     page(
         &format!("{CONTEST}/submissions/me"),
-        "<table><tbody><tr><td><a href='/contests/abc300/tasks/abc300_a'>A - N-choice question</a></td>\
-         <td><a href='/contests/abc300/submissions/me?f.Language=1'>C++23 (GCC 14.2.0)</a></td>\
-         <td class='submission-score'>100</td><td><span class='label'>AC</span></td>\
-         <td>1 ms</td><td>3520 KB</td></tr></tbody></table>",
+        &format!("<table><tbody>{rows}</tbody></table>"),
     );
     page(
         "https://atcoder.jp/settings/fav",

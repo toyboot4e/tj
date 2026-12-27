@@ -7,12 +7,16 @@ use crate::{
     etiquette::POLL_TIMEOUT,
     http::Client,
     judge::{
-        self, ContestId, atcoder,
+        self, ContestId,
         codeforces::{self, Problem},
     },
     project::{self, Project},
     style::{BAD, GOOD},
 };
+
+pub(super) use submissions::watch_atcoder;
+
+mod submissions;
 
 #[derive(Debug, Args)]
 pub(super) struct Watch {
@@ -31,9 +35,7 @@ impl Watch {
             (None, name) => atcoder_contest(name)?,
         };
         if let Some(contest) = contest {
-            let submission = atcoder::wait_for_verdict(client, &contest, POLL_TIMEOUT)
-                .map_err(judge::Error::from)?;
-            return Ok(show(&submission, submission.is_accepted()));
+            return watch_atcoder(client, &contest);
         }
         let handle = match self.handle {
             Some(handle) => handle,
@@ -79,7 +81,7 @@ pub(super) fn watch(
 }
 
 /// Shows a verdict, and returns whether it is an accepted one.
-pub(super) fn show(submission: &impl Display, is_accepted: bool) -> bool {
+fn show(submission: &impl Display, is_accepted: bool) -> bool {
     let emoji = if is_accepted { GOOD } else { BAD };
     println!("{emoji} {submission}");
     is_accepted

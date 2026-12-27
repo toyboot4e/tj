@@ -118,18 +118,24 @@ fn verdicts() {
     };
     let wrong = JUDGED.replace("AC", "WA");
     let compile_error = "<td colspan='3'><span class='label label-warning'>CE</span></td>";
-    for (status, is_judged, is_accepted, expected) in [
-        (JUDGED, true, true, "AC (10 ms, 8932 KB)"),
-        (&wrong, true, false, "WA (10 ms, 8932 KB)"),
-        (compile_error, true, false, "CE"),
-        (&waiting("WJ"), false, false, "WJ"),
-        (&waiting("2/7 WA"), false, false, "2/7 WA"),
-        (&waiting("AC"), false, false, "AC"),
+    let progress = Some((2, 7));
+    for (status, verdict, progress, expected) in [
+        (JUDGED, Some("AC"), None, "AC (10 ms, 8932 KB)"),
+        (&wrong, Some("WA"), None, "WA (10 ms, 8932 KB)"),
+        (compile_error, Some("CE"), None, "CE"),
+        (&waiting("WJ"), None, None, "WJ"),
+        (&waiting("2/7"), None, progress, "2/7"),
+        (&waiting("2/7 WA"), Some("WA"), progress, "2/7 WA"),
+        (&waiting("AC"), None, None, "AC"),
     ] {
         let page = submissions_page(status);
-        let submission = parse_latest_submission(&page).unwrap().unwrap();
-        assert_eq!(submission.is_judged(), is_judged, "{expected}");
-        assert_eq!(submission.is_accepted(), is_accepted, "{expected}");
+        let submissions = parse_submissions(&page).unwrap();
+        let submission = &submissions[0];
+        assert_eq!(submissions[1].task(), "B - Old");
+        assert_eq!(submission.is_judged(), !status.contains("waiting-judge"));
+        assert_eq!(submission.is_accepted(), status == JUDGED, "{expected}");
+        assert_eq!(submission.verdict(), verdict, "{expected}");
+        assert_eq!(submission.progress(), progress, "{expected}");
         assert_eq!(
             submission.to_string(),
             format!("A - New (Python): {expected}")
@@ -140,11 +146,11 @@ fn verdicts() {
 #[test]
 fn no_submissions() {
     let filters = "<table><tbody><tr><td>Task</td></tr></tbody></table>";
-    assert_eq!(parse_latest_submission(filters).unwrap(), None);
+    assert_eq!(parse_submissions(filters).unwrap(), []);
     let broken = "<table><tbody><tr><td class='submission-score'>0</td></tr></tbody></table>";
     assert!(matches!(
-        parse_latest_submission(broken),
-        Err(Error::MalformedSubmission("task"))
+        parse_submissions(broken),
+        Err(Error::MalformedSubmission("time"))
     ));
 }
 
@@ -223,7 +229,7 @@ fn gives_up_waiting() {
         };
         Some(page.clone())
     });
-    let wait = || wait_for_verdict(&client, "abc300", Duration::ZERO);
+    let wait = || wait_for_verdict(&client, "abc300", Duration::ZERO, |_| Ok(()));
     assert!(matches!(wait(), Err(Error::TimedOut)));
     assert!(wait().unwrap().is_accepted());
 }

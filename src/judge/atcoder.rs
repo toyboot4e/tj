@@ -1,5 +1,5 @@
 use std::{
-    fmt, thread,
+    fmt, io, thread,
     time::{Duration, Instant},
 };
 
@@ -66,6 +66,8 @@ pub enum Error {
     InvalidUser(String),
     #[error("failed to encode the submissions")]
     Encode(#[source] serde_json::Error),
+    #[error("failed to show the submissions")]
+    Show(#[source] io::Error),
     #[error("timed out")]
     TimedOut,
     #[error(transparent)]
@@ -104,13 +106,16 @@ pub struct Task {
 /// A row of the submission list of a contest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Submission {
+    /// Such as `2025-04-24 19:15:34+0900`.
+    submitted_at: String,
     task: String,
     language: String,
     /// The label on the page, such as `AC`, `WJ` or `2/7 WA`.
     status: String,
     is_judged: bool,
-    /// The execution time and the memory. Empty before the verdict and for compile errors.
-    usage: Vec<String>,
+    /// The execution time, such as `1 ms`. Empty before the verdict and for compile errors, as the memory.
+    time: String,
+    memory: String,
 }
 
 impl Submission {
@@ -123,13 +128,62 @@ impl Submission {
     pub fn is_accepted(&self) -> bool {
         self.is_judged && self.status == "AC"
     }
+
+    #[must_use]
+    pub fn submitted_at(&self) -> &str {
+        &self.submitted_at
+    }
+
+    #[must_use]
+    pub fn task(&self) -> &str {
+        &self.task
+    }
+
+    #[must_use]
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
+    #[must_use]
+    pub fn status(&self) -> &str {
+        &self.status
+    }
+
+    #[must_use]
+    pub fn time(&self) -> &str {
+        &self.time
+    }
+
+    #[must_use]
+    pub fn memory(&self) -> &str {
+        &self.memory
+    }
+
+    /// Returns the verdict, or the one so far if a test case has failed already.
+    #[must_use]
+    pub fn verdict(&self) -> Option<&str> {
+        if self.is_judged {
+            return Some(&self.status);
+        }
+        Some(self.status.split_once(' ')?.1.trim())
+    }
+
+    /// Returns how many test cases are done and how many there are, while they run.
+    #[must_use]
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        if self.is_judged {
+            return None;
+        }
+        let (done, all) = self.status.split(' ').next()?.split_once('/')?;
+        Some((done.parse().ok()?, all.parse().ok()?))
+    }
 }
 
 impl fmt::Display for Submission {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({}): {}", self.task, self.language, self.status)?;
-        if !self.usage.is_empty() {
-            write!(f, " ({})", self.usage.join(", "))?;
+        if !self.time.is_empty() {
+            write!(f, " ({}, {})", self.time, self.memory)?;
         }
         Ok(())
     }
@@ -224,30 +278,28 @@ pub fn tasks(client: &Client, contest: &str) -> Result<Vec<Task>, Error> {
     Ok(tasks)
 }
 
-/// Waits for the verdict on the latest submission of the user to a contest, showing the progress on
-/// stderr.
+/// Waits for the verdict on the latest submission of the user to a contest, and returns it. Passes the
+/// submissions to `show` each time, starting with the latest one. There is at least one.
 ///
 /// # Errors
 ///
-/// Fails without a login, if the page is not available, if there is nothing to wait for, or if
-/// `timeout` passes first.
+/// Fails without a login, if the page is not available, if there is nothing to wait for, if `show`
+/// fails, or if `timeout` passes first.
 pub fn wait_for_verdict(
     client: &Client,
     contest: &str,
     timeout: Duration,
+    mut show: impl FnMut(&[Submission]) -> io::Result<()>,
 ) -> Result<Submission, Error> {
     let start = Instant::now();
-    let mut shown = String::new();
     loop {
-        let submission = latest_submission(client, contest)?
-            .ok_or_else(|| Error::NoSubmissions(contest.to_owned()))?;
-        if submission.is_judged() {
-            return Ok(submission);
+        let mut submissions = submissions(client, contest)?;
+        if submissions.is_empty() {
+            return Err(Error::NoSubmissions(contest.to_owned()));
         }
-        let status = submission.to_string();
-        if status != shown {
-            eprintln!("{status}");
-            shown = status;
+        show(&submissions).map_err(Error::Show)?;
+        if submissions[0].is_judged() {
+            return Ok(submissions.swap_remove(0));
         }
         if start.elapsed() >= timeout {
             return Err(Error::TimedOut);
@@ -256,14 +308,15 @@ pub fn wait_for_verdict(
     }
 }
 
-fn latest_submission(client: &Client, contest: &str) -> Result<Option<Submission>, Error> {
+/// Fetches the first page of submissions, which has the latest ones.
+fn submissions(client: &Client, contest: &str) -> Result<Vec<Submission>, Error> {
     if !is_id(contest) {
         return Err(Error::InvalidContest(contest.to_owned()));
     }
     let url = submissions_url(contest);
     let html = String::from_utf8(get_private(client, &url)?)
         .map_err(|source| http::Error::NotUtf8 { url, source })?;
-    parse_latest_submission(&html)
+    parse_submissions(&html)
 }
 
 /// Fetches a page that needs a login.
@@ -335,33 +388,36 @@ fn parse_tasks(html: &str) -> Result<Vec<Task>, Error> {
     Ok(tasks)
 }
 
-fn parse_latest_submission(html: &str) -> Result<Option<Submission>, Error> {
+pub(crate) fn parse_submissions(html: &str) -> Result<Vec<Submission>, Error> {
     let html = Html::parse_document(html);
-    let rows = selector("table > tbody > tr")?;
     let score = selector("td.submission-score")?;
-    let row = html
+    let rows = selector("table > tbody > tr")?;
+    let rows = html
         .select(&rows)
-        .find(|row| row.select(&score).next().is_some());
-    let Some(row) = row else {
-        return Ok(None);
-    };
+        .filter(|row| row.select(&score).next().is_some());
+    rows.map(parse_submission).collect()
+}
+
+fn parse_submission(row: ElementRef<'_>) -> Result<Submission, Error> {
     let find = |css, name| {
         let element = row.select(&selector(css)?).next();
         let element = element.ok_or(Error::MalformedSubmission(name))?;
         Ok::<_, Error>(text(element).trim().to_owned())
     };
-    let usage = row
+    let cells: Vec<_> = row
         .select(&selector("td")?)
         .map(|cell| text(cell).trim().to_owned())
-        .filter(|cell| cell.ends_with(" ms") || cell.ends_with(" KB"))
         .collect();
-    Ok(Some(Submission {
+    let cell = |unit| cells.iter().find(|cell| cell.ends_with(unit)).cloned();
+    Ok(Submission {
+        submitted_at: find("time", "time")?,
         task: find("a[href*='/tasks/']", "task")?,
         language: find("a[href*='f.Language=']", "language")?,
         status: find("span.label", "status")?,
         is_judged: row.select(&selector("td.waiting-judge")?).next().is_none(),
-        usage,
-    }))
+        time: cell(" ms").unwrap_or_default(),
+        memory: cell(" KB").unwrap_or_default(),
+    })
 }
 
 fn parse_samples(html: &str) -> Result<Vec<Case>, Error> {

@@ -11,11 +11,10 @@ use dialoguer::theme::ColorfulTheme;
 use super::{
     Error,
     contest::Settings,
-    watch::{show, watch},
+    watch::{watch, watch_atcoder},
 };
 use crate::{
     error::Chain,
-    etiquette::POLL_TIMEOUT,
     files,
     http::Client,
     judge::{self, Problem, atcoder, codeforces, yukicoder},
@@ -205,9 +204,7 @@ fn submit_to_atcoder(
     }
     eprintln!("🚀 submitted");
     if options.is_watched {
-        let submission = atcoder::wait_for_verdict(client, &problem.contest, POLL_TIMEOUT)
-            .map_err(judge::Error::from)?;
-        return Ok(show(&submission, submission.is_accepted()));
+        return watch_atcoder(client, &problem.contest);
     }
     Ok(true)
 }
