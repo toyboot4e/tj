@@ -1,14 +1,14 @@
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ [1;32mAC[0m sample-1.in  [2m0.125 s · 2 MB[0m
-✅ [1;32mAC[0m sample-2.in  [2m0.125 s · 2 MB[0m
-✅ [1;32mAC[0m sample-3.in  [2m0.126 s · 2 MB[0m
-[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 3[0m [2m· max 0.126 s · 2 MB · ./a.out[0m
+✅ [1;32mAC[0m sample-1.in  [2m0.026 s · 2 MB[0m
+✅ [1;32mAC[0m sample-2.in  [2m0.026 s · 2 MB[0m
+✅ [1;32mAC[0m sample-3.in  [2m0.026 s · 2 MB[0m
+[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 3[0m [2m· max 0.026 s · 2 MB · ./a.out[0m
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ [1;32mAC[0m sample-1.in  [2m0.020 s · 2 MB[0m
-💥 [1;31mRE[0m sample-2.in  [2m0.021 s · 2 MB[0m
+✅ [1;32mAC[0m sample-1.in  [2m0.091 s · 2 MB[0m
+💥 [1;33mRE[0m sample-2.in  [2m0.091 s · 2 MB[0m
 [2m──[0m [1minput[0m
 0
 [2m──[0m [1moutput[0m
@@ -17,21 +17,21 @@ $ tj test -c ./wrong
 0
 [2m──[0m [1mnote[0m
 exit status: 1
-❌ [1;31mWA[0m sample-3.in  [2m0.020 s · 2 MB[0m
+❌ [1;33mWA[0m sample-3.in  [2m0.092 s · 2 MB[0m
 [2m──[0m [1minput[0m
 2000000000
 [2m──[0m [1moutput[0m
 -294967296
 [2m──[0m [1mexpected[0m
 4000000000
-[1;31m━━[0m[1;7;31m RE [0m [1;32mAC × 1[0m, [1;31mWA × 1[0m, [1;31mRE × 1[0m [2m· max 0.021 s · 2 MB · ./wrong[0m
+[1;33m━━[0m[1;7;33m RE [0m [1;32mAC × 1[0m, [1;33mWA × 1[0m, [1;33mRE × 1[0m [2m· max 0.092 s · 2 MB · ./wrong[0m
 
 $ # `-i` browses the results while others still run, which are `WJ`. `n` goes to the next failure
 $ tj test -i -c ./naive
 [31m2/3 finished, 1 failed[0m
-[2m╭───────────────────┬[0m[2m──[0m 💥 [1;31mRE[0m sample-2.in  [2m0.023 s · 2 MB[0m [2m─────────────────────╮[0m
+[2m╭───────────────────┬[0m[2m──[0m 💥 [1;33mRE[0m sample-2.in  [2m0.021 s · 2 MB[0m [2m─────────────────────╮[0m
 [2m│[0m   [1;32mAC [0m sample-1.in [2m│[0m [2m──[0m [1minput[0m                                                 [2m│[0m
-[2m│[0m [1;36m❯[0m [1;31mRE [0m [1msample-2.in[0m [2m│[0m 0                                                        [2m│[0m
+[2m│[0m [1;36m❯[0m [1;33mRE [0m [1msample-2.in[0m [2m│[0m 0                                                        [2m│[0m
 [2m│[0m   [2mWJ [0m sample-3.in [2m│[0m [2m──[0m [1moutput[0m                                                [2m│[0m
 [2m│[0m                   [2m│[0m [2m──[0m [1mexpected[0m                                              [2m│[0m
 [2m│[0m                   [2m│[0m 0                                                        [2m│[0m
@@ -47,17 +47,17 @@ $ tj test -i -c ./naive
 
 $ # `--diff` compares the outputs, and names choose the cases to run
 $ tj test -c ./wrong --diff sample-3
-❌ [1;31mWA[0m sample-3.in  [2m0.006 s · 2 MB[0m
+❌ [1;33mWA[0m sample-3.in  [2m0.006 s · 2 MB[0m
 [2m──[0m [1minput[0m
 2000000000
 [2m──[0m [1mdiff[0m  [31m- expected[0m  [32m+ output[0m
 [38;5;255;48;5;52m- [0m[38;5;255;48;5;52m4000000000[0m
 [38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m-294967296[0m
-[1;31m━━[0m[1;7;31m WA [0m [1;31mWA × 1[0m [2m· max 0.006 s · 2 MB · ./wrong[0m
+[1;33m━━[0m[1;7;33m WA [0m [1;33mWA × 1[0m [2m· max 0.006 s · 2 MB · ./wrong[0m
 
 $ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ [1;31mWA[0m sample.in  [2m0.028 s · 2 MB[0m
+❌ [1;33mWA[0m sample.in  [2m0.040 s · 2 MB[0m
 [2m──[0m [1minput[0m
 9
 [2m──[0m [1mdiff[0m  [31m- expected[0m  [32m+ output[0m
@@ -72,25 +72,25 @@ $ tj test -c ./multiply -d table
 [38;5;255;48;5;22m+ [0m[38;5;255;48;5;22m7 14 21 28 35 42 49 [0m[38;5;255;48;5;28m54[0m[38;5;255;48;5;22m 63[0m
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-[1;31m━━[0m[1;7;31m WA [0m [1;31mWA × 1[0m [2m· max 0.028 s · 2 MB · ./multiply[0m
+[1;33m━━[0m[1;7;33m WA [0m [1;33mWA × 1[0m [2m· max 0.040 s · 2 MB · ./multiply[0m
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ [1;32mAC[0m sample-1.in  [2m0.026 s · 2 MB[0m
+✅ [1;32mAC[0m sample-1.in  [2m0.023 s · 2 MB[0m
 [2m──[0m [1mstderr[0m
 n = 3
-✅ [1;32mAC[0m sample-2.in  [2m0.026 s · 2 MB[0m
+✅ [1;32mAC[0m sample-2.in  [2m0.023 s · 2 MB[0m
 [2m──[0m [1mstderr[0m
 n = 0
-[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 2[0m [2m· max 0.026 s · 2 MB · ./debug[0m
+[1;32m━━[0m[1;7;32m AC [0m [1;32mAC × 2[0m [2m· max 0.023 s · 2 MB · ./debug[0m
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
-⏰ [1;31mTLE[0m sample-1.in  [2m0.207 s · 2 MB[0m
+⏰ [1;33mTLE[0m sample-1.in  [2m0.207 s · 2 MB[0m
 [2m──[0m [1minput[0m
 3
 [2m──[0m [1moutput[0m
 
 [2m──[0m [1mexpected[0m
 6
-[1;31m━━[0m[1;7;31m TLE [0m [1;31mTLE × 1[0m [2m· max 0.207 s · 2 MB · ./slow[0m
+[1;33m━━[0m[1;7;33m TLE [0m [1;33mTLE × 1[0m [2m· max 0.207 s · 2 MB · ./slow[0m

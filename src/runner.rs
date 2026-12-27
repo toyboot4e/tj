@@ -76,13 +76,13 @@ impl Verdict {
         Self::MemoryLimitExceeded,
     ];
 
-    /// Makes a text bold, and colors it by whether the solution is accepted.
+    /// Makes a text bold, and colors it like AtCoder: green if the solution is accepted, or else yellow.
     #[must_use]
     pub fn paint(self, text: &str) -> String {
         let code = if self == Self::Accepted {
             "1;32"
         } else {
-            "1;31"
+            "1;33"
         };
         style::paint(code, text)
     }
@@ -92,7 +92,7 @@ impl Verdict {
         let code = if self == Self::Accepted {
             "1;7;32"
         } else {
-            "1;7;31"
+            "1;7;33"
         };
         style::paint(code, text)
     }
