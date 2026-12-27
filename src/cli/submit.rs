@@ -1,6 +1,6 @@
 use std::{
     env,
-    io::Write as _,
+    io::{self, IsTerminal as _, Write as _},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -8,11 +8,17 @@ use std::{
 use clap::Args;
 use dialoguer::theme::ColorfulTheme;
 
-use super::{Error, contest::Settings, watch::watch};
+use super::{
+    Error,
+    contest::Settings,
+    watch::{show, watch},
+};
 use crate::{
+    error::Chain,
+    etiquette::POLL_TIMEOUT,
     files,
     http::Client,
-    judge::{self, Problem, codeforces, yukicoder},
+    judge::{self, Problem, atcoder, codeforces, yukicoder},
     process::which,
     project, style,
 };
@@ -38,6 +44,19 @@ const OPENERS: &[&[&str]] = &[
     &["rundll32.exe", "url.dll,FileProtocolHandler"],
 ];
 
+/// What the names of languages on AtCoder contain, by the extension of files.
+const ATCODER_LANGUAGES: &[(&str, &str)] = &[
+    ("cc", "C++"),
+    ("cpp", "C++"),
+    ("go", "Go "),
+    ("hs", "Haskell"),
+    ("java", "OpenJDK"),
+    ("nim", "Nim"),
+    ("py", "Python"),
+    ("rb", "Ruby"),
+    ("rs", "Rust"),
+];
+
 #[derive(Debug, Args)]
 pub(super) struct Submit {
     /// Source file [default: from the template of the task]
@@ -47,11 +66,11 @@ pub(super) struct Submit {
     #[arg(short, long)]
     url: Option<String>,
 
-    /// Language ID or a part of its name, for yukicoder
+    /// Language ID or a part of its name, for AtCoder and yukicoder
     #[arg(short, long)]
     language: Option<String>,
 
-    /// Don't wait for the verdict on Codeforces
+    /// Don't wait for the verdict on AtCoder or Codeforces
     #[arg(long)]
     no_watch: bool,
 
@@ -109,8 +128,14 @@ impl Submit {
                     .map_err(judge::Error::from)?;
                 println!("{response}");
             }
-            // AtCoder accepts submissions only from browsers.
-            Problem::AtCoder(problem) => hand_over(&problem.submit_url(), &file, &code)?,
+            Problem::AtCoder(problem) => {
+                let options = Options {
+                    language: self.language,
+                    is_confirmed: self.yes,
+                    is_watched: !self.no_watch,
+                };
+                return submit_to_atcoder(client, problem, &file, &code, options);
+            }
             Problem::Codeforces(problem) => {
                 let handle = Settings::load()?.codeforces_handle;
                 let Some(handle) = handle.filter(|_| !self.no_watch) else {
@@ -132,18 +157,144 @@ impl Submit {
     }
 }
 
+struct Options {
+    /// A language ID or a part of its name.
+    language: Option<String>,
+    is_confirmed: bool,
+    is_watched: bool,
+}
+
+/// Submits to a running contest and waits for the verdict, or leaves it to the browser.
+fn submit_to_atcoder(
+    client: &Client,
+    problem: &atcoder::Problem,
+    file: &Path,
+    code: &[u8],
+    options: Options,
+) -> Result<bool, Error> {
+    let Some(form) = atcoder_form(client, problem) else {
+        hand_over(&problem.submit_url(), file, code)?;
+        return Ok(true);
+    };
+    let text = str::from_utf8(code).map_err(|_| Error::NotUtf8(file.to_owned()))?;
+    let language = atcoder_language(&form, file, options.language)?;
+    eprintln!(
+        "submit {} as {} to:\n{}",
+        file.display(),
+        language.name,
+        style::url(&problem.url())
+    );
+    if !options.is_confirmed && !confirm()? {
+        return Ok(false);
+    }
+    match problem.submit(client, &form, &language, text) {
+        Ok(()) => {}
+        Err(e @ atcoder::Error::Refused) => {
+            eprintln!("{} {}", style::warning(), Chain(&e));
+            hand_over(&problem.submit_url(), file, code)?;
+            return Ok(true);
+        }
+        Err(e) => {
+            eprintln!(
+                "{} AtCoder may have got it, so look before you submit again:\n{}",
+                style::warning(),
+                style::url(&atcoder::submissions_url(&problem.contest))
+            );
+            return Err(judge::Error::from(e).into());
+        }
+    }
+    eprintln!("🚀 submitted");
+    if options.is_watched {
+        let submission = atcoder::wait_for_verdict(client, &problem.contest, POLL_TIMEOUT)
+            .map_err(judge::Error::from)?;
+        return Ok(show(&submission, submission.is_accepted()));
+    }
+    Ok(true)
+}
+
+/// Returns the form if `tj` can submit by itself, and otherwise tells why not.
+fn atcoder_form(client: &Client, problem: &atcoder::Problem) -> Option<atcoder::Form> {
+    // Nothing changes for those who never log in.
+    client.session().atcoder.as_ref()?;
+    match problem.submission_page(client) {
+        Ok(atcoder::Page::Form(form)) => Some(form),
+        Ok(atcoder::Page::Captcha) => {
+            eprintln!(
+                "{} AtCoder asks for a CAPTCHA now, so submit in the browser",
+                style::NOTE
+            );
+            None
+        }
+        Err(e) => {
+            eprintln!(
+                "{} {}",
+                style::warning(),
+                style::code_stderr(&Chain(&e).to_string())
+            );
+            None
+        }
+    }
+}
+
+/// Finds the language from the option, the settings or the extension, in this order. Asks if there are
+/// several.
+fn atcoder_language(
+    form: &atcoder::Form,
+    file: &Path,
+    option: Option<String>,
+) -> Result<atcoder::Language, Error> {
+    let extension = file.extension().and_then(|extension| extension.to_str());
+    let extension = extension.unwrap_or_default();
+    let query = match option {
+        Some(query) => query,
+        None => Settings::load()?
+            .atcoder_languages
+            .remove(extension)
+            .unwrap_or_else(|| {
+                let known = ATCODER_LANGUAGES.iter().find(|(e, _)| *e == extension);
+                known.map_or_else(String::new, |(_, name)| (*name).to_owned())
+            }),
+    };
+    let mut matches = matching(form.languages.clone(), &query, |l| (&l.id, &l.name));
+    if matches.len() == 1 {
+        return Ok(matches.remove(0));
+    }
+    let names: Vec<_> = matches.iter().map(|l| l.name.as_str()).collect();
+    if !names.is_empty() && io::stdin().is_terminal() && io::stderr().is_terminal() {
+        let chosen = dialoguer::Select::with_theme(&ColorfulTheme::default())
+            .with_prompt("Language (`atcoder_languages` in config.toml can choose it)")
+            .items(&names)
+            .default(0)
+            .interact()?;
+        return Ok(matches.swap_remove(chosen));
+    }
+    for language in &matches {
+        eprintln!("{}\t{}", language.id, language.name);
+    }
+    Err(Error::AmbiguousLanguage)
+}
+
+/// Returns the language whose ID is the query, or else those whose names contain it.
+fn matching<T>(languages: Vec<T>, query: &str, key: impl Fn(&T) -> (&str, &str)) -> Vec<T> {
+    let query = query.to_lowercase();
+    let mut matches: Vec<_> = languages
+        .into_iter()
+        .filter(|language| {
+            let (id, name) = key(language);
+            id == query || name.to_lowercase().contains(&query)
+        })
+        .collect();
+    if let Some(i) = matches.iter().position(|language| key(language).0 == query) {
+        return vec![matches.swap_remove(i)];
+    }
+    matches
+}
+
 fn find_language(
     languages: Vec<yukicoder::Language>,
     query: &str,
 ) -> Result<yukicoder::Language, Error> {
-    let query = query.to_lowercase();
-    let mut matches: Vec<_> = languages
-        .into_iter()
-        .filter(|l| l.id == query || l.name.to_lowercase().contains(&query))
-        .collect();
-    if let Some(i) = matches.iter().position(|l| l.id == query) {
-        return Ok(matches.swap_remove(i));
-    }
+    let mut matches = matching(languages, query, |l| (&l.id, &l.name));
     if matches.len() == 1 {
         return Ok(matches.remove(0));
     }

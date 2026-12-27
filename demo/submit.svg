@@ -20,15 +20,16 @@
 @keyframes row4 { 0% { opacity: 0 } 25.321% { opacity: 1 } }
 @keyframes row5 { 0% { opacity: 0 } 25.821% { opacity: 1 } }
 @keyframes row6 { 0% { opacity: 0 } 26.321% { opacity: 1 } }
-@keyframes row7 { 0% { opacity: 0 } 32.750% { opacity: 1 } }
+@keyframes row7 { 0% { opacity: 0 } 26.821% { opacity: 1 } }
+@keyframes row8 { 0% { opacity: 0 } 33.250% { opacity: 1 } }
 @keyframes keys3 {
 0% { opacity: 1; transform: none }
-37.035% { opacity: 1; transform: none; animation-timing-function: steps(8) }
-39.607% { opacity: 1; transform: translateX(72px) }
-39.614% { opacity: 0; transform: none }
+37.535% { opacity: 1; transform: none; animation-timing-function: steps(8) }
+40.107% { opacity: 1; transform: translateX(72px) }
+40.114% { opacity: 0; transform: none }
 }
-@keyframes row8 { 0% { opacity: 0 } 40.107% { opacity: 1 } }
 @keyframes row9 { 0% { opacity: 0 } 40.607% { opacity: 1 } }
+@keyframes row10 { 0% { opacity: 0 } 41.107% { opacity: 1 } }
 @media (prefers-reduced-motion) { .loop { animation: none !important } }
 </style>
 <clipPath id="window"><rect x="2" y="45" width="576" height="360"/></clipPath>
@@ -58,51 +59,65 @@
 </g>
 </g>
 <g class="loop" style="animation-name:row3">
-<text x="20" y="100" textLength="18">📋</text>
-<text x="47" y="100" textLength="54">copied</text>
-<text x="110" y="100" textLength="90">a/main.cpp</text>
-<text x="209" y="100" textLength="18">to</text>
-<text x="236" y="100" textLength="27">the</text>
-<text x="272" y="100" textLength="81">clipboard</text>
+<text x="20" y="100" textLength="18">💡</text>
+<text x="47" y="100" textLength="63">AtCoder</text>
+<text x="119" y="100" textLength="36">asks</text>
+<text x="164" y="100" textLength="27">for</text>
+<text x="200" y="100" textLength="9">a</text>
+<text x="218" y="100" textLength="63">CAPTCHA</text>
+<text x="290" y="100" textLength="36">now,</text>
+<text x="335" y="100" textLength="18">so</text>
+<text x="362" y="100" textLength="54">submit</text>
+<text x="425" y="100" textLength="18">in</text>
+<text x="452" y="100" textLength="27">the</text>
+<text x="488" y="100" textLength="63">browser</text>
 </g>
 <g class="loop" style="animation-name:row4">
-<text x="20" y="120" textLength="18">🚀</text>
-<text x="47" y="120" textLength="54">submit</text>
-<text x="110" y="120" textLength="18">it</text>
-<text x="137" y="120" textLength="27">at:</text>
+<text x="20" y="120" textLength="18">📋</text>
+<text x="47" y="120" textLength="54">copied</text>
+<text x="110" y="120" textLength="90">a/main.cpp</text>
+<text x="209" y="120" textLength="18">to</text>
+<text x="236" y="120" textLength="27">the</text>
+<text x="272" y="120" textLength="81">clipboard</text>
 </g>
 <g class="loop" style="animation-name:row5">
-<text x="20" y="140" textLength="540" text-decoration="underline">https://atcoder.jp/contests/abc300/submit?taskScreenName=abc</text>
+<text x="20" y="140" textLength="18">🚀</text>
+<text x="47" y="140" textLength="54">submit</text>
+<text x="110" y="140" textLength="18">it</text>
+<text x="137" y="140" textLength="27">at:</text>
 </g>
 <g class="loop" style="animation-name:row6">
-<text x="20" y="160" textLength="45" text-decoration="underline">300_a</text>
+<text x="20" y="160" textLength="540" text-decoration="underline">https://atcoder.jp/contests/abc300/submit?taskScreenName=abc</text>
 </g>
 <g class="loop" style="animation-name:row7">
-<text x="20" y="180" textLength="9" fill="#6cb6ff" font-weight="bold">$</text>
-<text x="38" y="180" textLength="18" fill="#6cb6ff" font-weight="bold">tj</text>
-<text x="65" y="180" textLength="45" fill="#6cb6ff" font-weight="bold">watch</text>
-<g class="loop keys" style="animation-name:keys3">
-<rect x="38" y="165" width="81" height="20" fill="#16181d"/>
-<rect x="38" y="165" width="9" height="20" fill="#d8dbe2"/>
-</g>
+<text x="20" y="180" textLength="45" text-decoration="underline">300_a</text>
 </g>
 <g class="loop" style="animation-name:row8">
-<text x="20" y="200" textLength="18">✅</text>
-<text x="47" y="200" textLength="9">A</text>
-<text x="65" y="200" textLength="9">-</text>
-<text x="83" y="200" textLength="72">N-choice</text>
-<text x="164" y="200" textLength="72">question</text>
-<text x="245" y="200" textLength="54">(C++23</text>
-<text x="308" y="200" textLength="36">(GCC</text>
-<text x="353" y="200" textLength="81">14.2.0)):</text>
-<text x="443" y="200" textLength="18">AC</text>
-<text x="470" y="200" textLength="18">(1</text>
-<text x="497" y="200" textLength="27">ms,</text>
-<text x="533" y="200" textLength="27">352</text>
+<text x="20" y="200" textLength="9" fill="#6cb6ff" font-weight="bold">$</text>
+<text x="38" y="200" textLength="18" fill="#6cb6ff" font-weight="bold">tj</text>
+<text x="65" y="200" textLength="45" fill="#6cb6ff" font-weight="bold">watch</text>
+<g class="loop keys" style="animation-name:keys3">
+<rect x="38" y="185" width="81" height="20" fill="#16181d"/>
+<rect x="38" y="185" width="9" height="20" fill="#d8dbe2"/>
+</g>
 </g>
 <g class="loop" style="animation-name:row9">
-<text x="20" y="220" textLength="9">0</text>
-<text x="38" y="220" textLength="27">KB)</text>
+<text x="20" y="220" textLength="18">✅</text>
+<text x="47" y="220" textLength="9">A</text>
+<text x="65" y="220" textLength="9">-</text>
+<text x="83" y="220" textLength="72">N-choice</text>
+<text x="164" y="220" textLength="72">question</text>
+<text x="245" y="220" textLength="54">(C++23</text>
+<text x="308" y="220" textLength="36">(GCC</text>
+<text x="353" y="220" textLength="81">14.2.0)):</text>
+<text x="443" y="220" textLength="18">AC</text>
+<text x="470" y="220" textLength="18">(1</text>
+<text x="497" y="220" textLength="27">ms,</text>
+<text x="533" y="220" textLength="27">352</text>
+</g>
+<g class="loop" style="animation-name:row10">
+<text x="20" y="240" textLength="9">0</text>
+<text x="38" y="240" textLength="27">KB)</text>
 </g>
 </g>
 </g>

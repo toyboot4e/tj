@@ -1,5 +1,15 @@
+use std::sync::{Arc, Mutex};
+
 use super::*;
-use crate::session::Session;
+use crate::{http::Response, session::Session};
+
+const SUBMISSIONS: &str = "<table><tbody><tr>\
+    <td><a href='/contests/abc300/tasks/abc300_a'>A</a></td>\
+    <td><a href='/contests/abc300/submissions/me?f.Language=1'>C++</a></td>\
+    <td class='submission-score'>0</td><td><span class='label'>WA</span></td></tr></tbody></table>";
+const FORM: &str = "<input name='csrf_token' value='t'><div id='select-lang'>\
+    <div id='select-lang-abc300_a'><select><option value='1'>C++ (GCC)</option>\
+    <option value='2'>C++ (Clang)</option></select></div></div>";
 
 #[test]
 fn language_queries() {
@@ -47,4 +57,69 @@ fn submits_without_asking() {
         yes: true,
     };
     assert!(submit.run(&client).unwrap());
+}
+
+#[test]
+fn extensions_match_languages() {
+    let names = [
+        "C23 (GCC 14.2.0)",
+        "C++23 (GCC 15.2.0)",
+        "Java24 (OpenJDK 24.0.2)",
+        "JavaScript (Deno 2.4.5)",
+        "Go 1.18 (gccgo 15.2.0)",
+        "Django",
+    ];
+    for (extension, expected) in [("cpp", names[1]), ("java", names[2]), ("go", names[4])] {
+        let known = ATCODER_LANGUAGES.iter().find(|(e, _)| *e == extension);
+        let found = matching(names.to_vec(), known.unwrap().1, |name| ("", name));
+        assert_eq!(found, [expected], "{extension}");
+    }
+}
+
+/// Submits to AtCoder, and returns the methods and paths of the requests with the result.
+fn submit_to_atcoder(language: &str) -> (Vec<String>, Result<bool, Error>) {
+    let requests = Arc::new(Mutex::new(vec![]));
+    let log = Arc::clone(&requests);
+    let session = Session {
+        atcoder: Some("x".into()),
+        yukicoder: None,
+    };
+    let client = Client::fake_with(session, move |method, url| {
+        let path = url.trim_start_matches("https://atcoder.jp/contests/abc300/");
+        log.lock().unwrap().push(format!("{method} {path}"));
+        let (status, location, body) = match (method, path) {
+            ("POST", _) => (302, Some("/contests/abc300/submissions/me"), ""),
+            (_, "submissions/me") => (200, None, SUBMISSIONS),
+            _ => (200, None, FORM),
+        };
+        Response {
+            status,
+            location: location.map(str::to_owned),
+            body: body.into(),
+        }
+    });
+    let file = files::temporary(b"x").unwrap();
+    let submit = Submit {
+        file: Some(file.path().to_owned()),
+        url: Some("https://atcoder.jp/contests/abc300/tasks/abc300_a".into()),
+        language: Some(language.into()),
+        no_watch: false,
+        yes: true,
+    };
+    let result = submit.run(&client);
+    let requests = requests.lock().unwrap().clone();
+    (requests, result)
+}
+
+#[test]
+fn submits_to_running_contests() {
+    let page = "GET submit?taskScreenName=abc300_a";
+    let (requests, result) = submit_to_atcoder("gcc");
+    assert_eq!(requests, [page, "POST submit", "GET submissions/me"]);
+    // The verdict is WA.
+    assert!(!result.unwrap());
+
+    let (requests, result) = submit_to_atcoder("rust");
+    assert_eq!(requests, [page]);
+    assert!(matches!(result, Err(Error::AmbiguousLanguage)));
 }

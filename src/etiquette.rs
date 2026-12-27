@@ -8,6 +8,7 @@
 //! | Spacing | [`HOSTS`], or [`DEFAULT_INTERVAL`] for other hosts, within each process |
 //! | Concurrency | up to [`AOJ_CONNECTIONS`] requests at the same time for the test cases of Aizu Online Judge, otherwise one for each judge |
 //! | Downloading ahead | `tj verify` downloads the test cases of later files while it runs earlier ones |
+//! | Submitting | only what the user asks for, once. If AtCoder asks for a CAPTCHA, `tj` leaves it to the browser |
 //! | Polling for verdicts | [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
 //! | Polling for standings | `tj standings` until it quits: [`ATCODER_STANDINGS_INTERVAL`], [`ATCODER_STANDINGS_TIMEOUT`] |
 //! | Other polling | none |

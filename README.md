@@ -23,7 +23,7 @@ Competitive programming tools in one binary
     <td width="50%" valign="top">
       <picture><img src="demo/submit.svg" alt="tj submit copying the code, and tj watch showing that it is accepted" width="100%"></picture><br>
       🚀 <b><a href="#solving-problems"><code>tj submit</code></a></b><br>
-      Copies the code and opens the submission page, or submits by itself on yukicoder.
+      Submits to yukicoder and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
     </td>
   </tr>
   <tr>
@@ -115,7 +115,7 @@ Options:
 
 | Judge             | Samples  | System cases        | Submit              | Check result |
 |-------------------|----------|---------------------|---------------------|--------------|
-| AtCoder           | ✅       | no longer published | through the browser | `watch`      |
+| AtCoder           | ✅       | no longer published | during contests     | `watch`      |
 | yukicoder         | ✅       | with an API key     | ✅                  | –            |
 | Aizu Online Judge | ✅       | ✅                  | through the browser | –            |
 | Library Checker   | ✅       | generated locally   | through the browser | –            |
@@ -125,7 +125,7 @@ Options:
 >Used only on macOS. Not tested against the real thing:
 >
 >- Linux, and Windows apart from the tests under Wine
->- Submitting to yukicoder and Codeforces
+>- Submitting to AtCoder without the browser, yukicoder and Codeforces
 >- `listen` with the real extension
 >- System test cases of yukicoder
 
@@ -138,14 +138,16 @@ tj login                      # login to AtCoder (set the REVEL_SESSION value)
 tj new abc300                 # create a directory with samples for each task
 cd abc300/a
 g++ -O2 main.cpp && tj test   # run ./a.out on the samples
-tj submit main.cpp            # copy the code and open the submission page
-tj watch                      # wait for the verdict
+tj submit main.cpp            # submit during a contest, and wait for the verdict
+tj watch                      # wait for the verdict after submitting in the browser
 tj standings                  # follow the standings, with your favorite users
 tj history                    # show what you solved in the last 4 weeks, or `--days 90`
 ```
 
 - `doctor` checks your setup, and fails if any of it is broken.
-- `login` asks for a session cookie, and you paste the code yourself after `submit`, as AtCoder accepts both only from browsers.
+- `login` asks for a session cookie, as AtCoder accepts passwords only from browsers.
+- `submit` asks before it sends anything, unless you pass `--yes`. AtCoder [plans](https://atcoder.jp/posts/1457) to take submissions without a CAPTCHA only in rated contests that are running. If it asks for one, or you are not logged in, `submit` copies the code and opens the submission page instead.
+- The extension decides the language of the submission. If several match, such as for C++, `submit` asks. `--language` or `atcoder_languages` in `config.toml` chooses one by its ID or a part of its name.
 - `tj submit a/main.cpp` finds the task from the path, so it works in the contest directory too.
 - `standings` colors users by rating, and predicts performances like [ac-predictor](https://greasyfork.org/scripts/369954). It sends only the contest ID to `data.ac-predictor.com`, an unofficial server.
 - `history` sends the user name to [AtCoder Problems](https://kenkoooo.com/atcoder/), an unofficial service that can lag behind. Please don't run it in a loop. It needs no login if you name a user.
@@ -203,6 +205,10 @@ contest_dirname_format = "{ContestID}"
 task_dirname_format = "{tasklabel}"
 test_dirname_format = "tests"
 codeforces_handle = "<your handle>"
+
+[atcoder_languages]                   # by extension, for `tj submit`
+cpp = "C++23 (GCC"
+py = "PyPy"
 ```
 
 Templates go to `templates/<name>/template.json` there. They and `contest.acc.json` are compatible with `acc`.
@@ -514,6 +520,7 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 - Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
 - The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when it needs them 24 hours after the last time, or needs a problem that is not there.
+- `tj submit` sends only what you ask for, once. If AtCoder asks for a CAPTCHA, it leaves that to you in the browser.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
 - `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
 - `tj standings` gets the data for performances from the server of ac-predictor once, when it starts, with up to two requests.

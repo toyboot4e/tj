@@ -1,10 +1,10 @@
 //! Tests that need a running contest and a person who takes part in it. Run them with
 //! `just test-contest`.
 //!
-//! They submit nothing by themselves: only the person does, with a solution of their own.
+//! They submit only a solution of the person, who confirms it.
 
 use crate::{
-    person::{ask, ask_file, command, confirm, succeed, verdict, wait_for},
+    person::{ask, ask_file, command, confirm, succeed, verdict},
     project::Project,
 };
 
@@ -31,8 +31,8 @@ fn atcoder() {
     ));
 
     let file = ask_file("When you have solved A, the path of your solution");
-    succeed(command(&project, &task, &["submit", &file]));
-    wait_for("check that the page has A selected and submit");
+    let stdout = succeed(command(&project, &task, &["submit", &file, "--no-watch"]));
+    assert!(stdout.is_empty(), "AtCoder asked for a CAPTCHA, or refused");
     verdict(command(&project, &task, &["watch"]));
     confirm("Does the verdict match the page?");
     eprintln!("try the keys at the bottom, wait for an update and quit");

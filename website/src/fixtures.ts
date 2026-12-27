@@ -264,6 +264,8 @@ function pages(): Record<string, string> {
   }
   // Only users with a login can see it.
   found["https://atcoder.jp/contests/abc001/submit"] = "";
+  // As outside of contests, tj leaves submitting to the browser.
+  found[`${contestUrl(DEMO)}/submit`] = "<div class='cf-turnstile'></div>";
   found["https://atcoder.jp/settings/fav"] =
     `<ul id='user-nav-tabs'><li><a href='/users/me'>Profile</a></li></ul><script>var favs = ["alice", "bob"];</script>`;
   found[`${contestUrl(DEMO)}/standings/json`] = JSON.stringify(standings());

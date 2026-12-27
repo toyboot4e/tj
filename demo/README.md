@@ -127,15 +127,15 @@ error: test already has test cases
 ```console
 $ # Runs ./a.out on the cases in ./test, or ./tests
 $ tj test
-✅ AC sample-1.in  0.125 s · 2 MB
-✅ AC sample-2.in  0.125 s · 2 MB
-✅ AC sample-3.in  0.126 s · 2 MB
-━━ AC  AC × 3 · max 0.126 s · 2 MB · ./a.out
+✅ AC sample-1.in  0.026 s · 2 MB
+✅ AC sample-2.in  0.026 s · 2 MB
+✅ AC sample-3.in  0.026 s · 2 MB
+━━ AC  AC × 3 · max 0.026 s · 2 MB · ./a.out
 
 $ # `-c` runs another command. This one overflows, and gives up on zero
 $ tj test -c ./wrong
-✅ AC sample-1.in  0.020 s · 2 MB
-💥 RE sample-2.in  0.021 s · 2 MB
+✅ AC sample-1.in  0.091 s · 2 MB
+💥 RE sample-2.in  0.091 s · 2 MB
 ── input
 0
 ── output
@@ -144,19 +144,19 @@ $ tj test -c ./wrong
 0
 ── note
 exit status: 1
-❌ WA sample-3.in  0.020 s · 2 MB
+❌ WA sample-3.in  0.092 s · 2 MB
 ── input
 2000000000
 ── output
 -294967296
 ── expected
 4000000000
-━━ RE  AC × 1, WA × 1, RE × 1 · max 0.021 s · 2 MB · ./wrong
+━━ RE  AC × 1, WA × 1, RE × 1 · max 0.092 s · 2 MB · ./wrong
 
 $ # `-i` browses the results while others still run, which are `WJ`. `n` goes to the next failure
 $ tj test -i -c ./naive
 2/3 finished, 1 failed
-╭───────────────────┬── 💥 RE sample-2.in  0.023 s · 2 MB ─────────────────────╮
+╭───────────────────┬── 💥 RE sample-2.in  0.021 s · 2 MB ─────────────────────╮
 │   AC  sample-1.in │ ── input                                                 │
 │ ❯ RE  sample-2.in │ 0                                                        │
 │   WJ  sample-3.in │ ── output                                                │
@@ -184,7 +184,7 @@ $ tj test -c ./wrong --diff sample-3
 
 $ # Without `--diff`, that happens if most lines match. Colors show which words differ
 $ tj test -c ./multiply -d table
-❌ WA sample.in  0.028 s · 2 MB
+❌ WA sample.in  0.040 s · 2 MB
 ── input
 9
 ── diff  - expected  + output
@@ -199,17 +199,17 @@ $ tj test -c ./multiply -d table
 + 7 14 21 28 35 42 49 54 63
   8 16 24 32 40 48 56 64 72
   9 18 27 36 45 54 63 72 81
-━━ WA  WA × 1 · max 0.028 s · 2 MB · ./multiply
+━━ WA  WA × 1 · max 0.040 s · 2 MB · ./multiply
 
 $ # What the solution prints to stderr appears too, even if it is accepted
 $ tj test -c ./debug sample-1 sample-2
-✅ AC sample-1.in  0.026 s · 2 MB
+✅ AC sample-1.in  0.023 s · 2 MB
 ── stderr
 n = 3
-✅ AC sample-2.in  0.026 s · 2 MB
+✅ AC sample-2.in  0.023 s · 2 MB
 ── stderr
 n = 0
-━━ AC  AC × 2 · max 0.026 s · 2 MB · ./debug
+━━ AC  AC × 2 · max 0.023 s · 2 MB · ./debug
 
 $ # `--tle` sets the time limit in seconds
 $ tj test -c ./slow --tle 0.2 sample-1
@@ -228,8 +228,9 @@ $ tj test -c ./slow --tle 0.2 sample-1
 ```console
 $ cd abc300
 
-$ # Opens the submission page of AtCoder, where you paste the code
+$ # Submits during a contest. Later, AtCoder wants a CAPTCHA, so you paste the code
 $ tj submit a/main.cpp
+💡 AtCoder asks for a CAPTCHA now, so submit in the browser
 📋 copied a/main.cpp to the clipboard
 🚀 submit it at:
 https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a
@@ -386,16 +387,16 @@ abc300-a
 $ # Verifies every `*.test.*` file, and fails if any of them does
 $ tj verify
 ━━ verify: double.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-q2FsqV/a.out double.test.cpp
-✅ AC 1.in  0.072 s · 1 MB
-✅ AC 2.in  0.073 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-bqjsR5/a.out double.test.cpp
+✅ AC 1.in  0.026 s · 1 MB
+✅ AC 2.in  0.027 s · 1 MB
 ✅ AC 3.in  0.002 s · 1 MB
-━━ AC  AC × 3 · max 0.073 s · 1 MB · double.test.cpp
+━━ AC  AC × 3 · max 0.027 s · 1 MB · double.test.cpp
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rIbz01/a.out double_int.test.cpp
-✅ AC 1.in  0.072 s · 1 MB
-✅ AC 2.in  0.072 s · 1 MB
-❌ WA 3.in  0.072 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-pcpYgh/a.out double_int.test.cpp
+✅ AC 1.in  0.026 s · 1 MB
+✅ AC 2.in  0.026 s · 1 MB
+❌ WA 3.in  0.027 s · 1 MB
 ── input
 4
 1
@@ -408,7 +409,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-rIbz01/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.072 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.027 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp
@@ -417,10 +418,10 @@ failed: double_int.test.cpp
 $ # Runs the failed file again, but not the one that passed, as nothing it depends on changed
 $ tj verify
 ━━ verify: double_int.test.cpp ━━
-$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-D03QPL/a.out double_int.test.cpp
-✅ AC 1.in  0.068 s · 1 MB
-✅ AC 2.in  0.068 s · 1 MB
-❌ WA 3.in  0.068 s · 1 MB
+$ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-hWjTv8/a.out double_int.test.cpp
+✅ AC 1.in  0.025 s · 1 MB
+✅ AC 2.in  0.025 s · 1 MB
+❌ WA 3.in  0.025 s · 1 MB
 ── input
 4
 1
@@ -433,7 +434,7 @@ $ c++ -fwrapv -I /home/me -o /home/me/.verify-helper/cache/build-D03QPL/a.out do
 - 4000000000
 + -294967296
   14
-━━ WA  AC × 2, WA × 1 · max 0.068 s · 1 MB · double_int.test.cpp
+━━ WA  AC × 2, WA × 1 · max 0.025 s · 1 MB · double_int.test.cpp
 error: double_int.test.cpp: the solution is not accepted
 ━━ summary: tj verify ━━
 failed: double_int.test.cpp

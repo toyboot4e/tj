@@ -24,6 +24,10 @@ fn main() {
         LIBRARY_CHECKER_INTERVAL.as_secs() / 3600
     );
     println!(
+        "- `tj submit` sends only what you ask for, once. If AtCoder asks for a CAPTCHA, it leaves \
+         that to you in the browser."
+    );
+    println!(
         "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
          every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
         POLL_TIMEOUT.as_secs() / 60

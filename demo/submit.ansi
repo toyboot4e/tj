@@ -1,7 +1,8 @@
 $ cd abc300
 
-$ # Opens the submission page of AtCoder, where you paste the code
+$ # Submits during a contest. Later, AtCoder wants a CAPTCHA, so you paste the code
 $ tj submit a/main.cpp
+💡 AtCoder asks for a CAPTCHA now, so submit in the browser
 📋 copied a/main.cpp to the clipboard
 🚀 submit it at:
 ]8;;https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a\[4mhttps://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a[0m]8;;\

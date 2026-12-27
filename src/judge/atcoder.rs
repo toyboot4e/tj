@@ -18,10 +18,12 @@ use crate::{
 mod history;
 mod performance;
 mod standings;
+mod submit;
 
 pub use history::{PastSubmission, history};
 pub use performance::{Predictor, predictor};
 pub use standings::{Account, Row, Score, Standings, account, standings};
+pub use submit::{Form, Language, Page};
 
 const ORIGIN: &str = "https://atcoder.jp";
 
@@ -56,6 +58,10 @@ pub enum Error {
     MalformedSubmission(&'static str),
     #[error("the list of favorite users has an unknown form")]
     MalformedFavorites,
+    #[error("the submission page has no {0}")]
+    MalformedForm(&'static str),
+    #[error("AtCoder refused the submission")]
+    Refused,
     #[error("invalid user name: {0}")]
     InvalidUser(String),
     #[error("failed to encode the submissions")]
@@ -171,6 +177,12 @@ pub fn contest_url(id: &str) -> String {
     format!("{ORIGIN}/contests/{id}")
 }
 
+/// Returns the URL of the submissions of the user to a contest.
+#[must_use]
+pub fn submissions_url(contest: &str) -> String {
+    format!("{}/submissions/me", contest_url(contest))
+}
+
 /// Gets a contest without its tasks.
 ///
 /// # Errors
@@ -248,7 +260,7 @@ fn latest_submission(client: &Client, contest: &str) -> Result<Option<Submission
     if !is_id(contest) {
         return Err(Error::InvalidContest(contest.to_owned()));
     }
-    let url = format!("{}/submissions/me", contest_url(contest));
+    let url = submissions_url(contest);
     let html = String::from_utf8(get_private(client, &url)?)
         .map_err(|source| http::Error::NotUtf8 { url, source })?;
     parse_latest_submission(&html)

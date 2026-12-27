@@ -702,6 +702,11 @@ fn prepare(project: &Project, name: &str) {
             );
             write(project, "home/abc300/contest.acc.json", &contest);
             write(project, "home/abc300/a/main.cpp", "int main() {}\n");
+            page(
+                project,
+                &format!("{CONTEST}/submit"),
+                "<div class='cf-turnstile'></div>",
+            );
         }
         "doctor" => {
             for name in ["g++", "clang++", "git"] {

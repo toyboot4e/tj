@@ -90,12 +90,29 @@ impl Client {
         session: Session,
         respond: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
     ) -> Self {
+        Self::fake_with(session, move |_, url| {
+            let page = respond(url);
+            Response {
+                status: if page.is_some() { 200 } else { 404 },
+                location: None,
+                body: page.unwrap_or_default().into_bytes(),
+            }
+        })
+    }
+
+    /// Does the same as [`Client::fake`], but `respond` gets the method too, and returns the response.
+    pub fn fake_with(
+        session: Session,
+        respond: impl Fn(&str, &str) -> Response + Send + Sync + 'static,
+    ) -> Self {
         let answer = move |request: Request<ureq::SendBody<'_>>,
                            _: ureq::middleware::MiddlewareNext<'_>| {
-            let page = respond(&request.uri().to_string());
-            let status = if page.is_some() { 200 } else { 404 };
-            let body = ureq::Body::builder().data(page.unwrap_or_default());
-            Ok(ureq::http::Response::builder().status(status).body(body)?)
+            let response = respond(request.method().as_str(), &request.uri().to_string());
+            let mut builder = ureq::http::Response::builder().status(response.status);
+            if let Some(location) = response.location {
+                builder = builder.header("location", location);
+            }
+            Ok(builder.body(ureq::Body::builder().data(response.body))?)
         };
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)

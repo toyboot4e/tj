@@ -78,6 +78,8 @@ pub enum Error {
     EmptyFile(PathBuf),
     #[error("run `tj login yukicoder` first")]
     NoKey,
+    #[error("{} is not UTF-8", .0.display())]
+    NotUtf8(PathBuf),
     #[error("choose one language with --language")]
     AmbiguousLanguage,
     #[error("failed to run {program}")]
