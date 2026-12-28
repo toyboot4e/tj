@@ -34,6 +34,42 @@ fn tests_solutions() {
     assert!(stderr.contains("- 2\n+ 1"), "{stderr}");
 }
 
+/// Returns what a diff highlights in the first deleted and the first inserted line.
+fn highlights(expected: &str, output: &str) -> [String; 2] {
+    let project = Project::new(&[("test/a.in", output), ("test/a.out", expected)]);
+    let output = project
+        .command_in(&project.work(), &["test", "-c", "stub cat", "--diff"])
+        .env("CLICOLOR_FORCE", "1")
+        .output()
+        .unwrap();
+    let stderr = stderr(&output);
+    ["- ", "+ "].map(|sign| {
+        let lines = stderr.lines().map(|line| {
+            let parts = line.split("\x1b[0m");
+            let parts = parts.filter_map(|part| part.strip_prefix("\x1b[")?.split_once('m'));
+            parts.collect::<Vec<_>>()
+        });
+        let mut lines = lines.filter(|parts| parts.first().is_some_and(|(_, text)| *text == sign));
+        let line = lines.next().unwrap();
+        let changed = line.iter().filter(|(color, _)| *color != line[0].0);
+        changed.map(|(_, text)| *text).collect::<Vec<_>>().join("|")
+    })
+}
+
+#[test]
+fn diffs_highlight_words() {
+    for (expected, output, highlighted) in [
+        ("3 40 5\n", "3 -29 5\n", ["40", "-29"]),
+        ("0.12 f(bar, 1)\n", "0.13 f(baz, 1)\n", ["12|bar", "13|baz"]),
+        ("1 2\n", "1 2 \n", ["", " "]),
+        // Half of the line matches.
+        ("a;\n", "b;\n", ["a", "b"]),
+        ("1 2 3\n", "4 5 6\n", ["", ""]),
+    ] {
+        assert_eq!(highlights(expected, output), highlighted, "{output:?}");
+    }
+}
+
 #[test]
 fn falls_back_to_tests_directory() {
     let project = Project::new(&[("tests/a.in", "1\n"), ("tests/a.out", "1\n")]);

@@ -71,8 +71,10 @@ proptest! {
     }
 
     #[test]
-    fn tolerance_is_symmetric(a in -1e6..1e6, b in -1e6..1e6, error in 0.0..1.0) {
-        prop_assert_eq!(is_close(a, b, error), is_close(b, a, error));
+    fn tolerance_is_symmetric(a in -1e6..1e6_f64, b in -1e6..1e6_f64, error in 0.0..1.0) {
+        let (a, b) = (a.to_string(), b.to_string());
+        let close = |a, b| matches(Mode::default(), Some(error), a, b);
+        prop_assert_eq!(close(&a, &b), close(&b, &a));
     }
 }
 

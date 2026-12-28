@@ -56,10 +56,15 @@ fn names_fit_file_system() {
     assert_eq!(name, expected);
 }
 
+/// Returns the letters of a task by its index.
+fn letters(index: usize) -> String {
+    format_name("{ALPHABET}", &contest(), Some((index, &task(None)))).unwrap()
+}
+
 #[test]
-fn letters() {
+fn tasks_have_letters() {
     for (index, expected) in [(0, "A"), (25, "Z"), (26, "AA"), (701, "ZZ"), (702, "AAA")] {
-        assert_eq!(alphabet(index), expected);
+        assert_eq!(letters(index), expected);
     }
 }
 
@@ -67,7 +72,7 @@ proptest! {
     #[test]
     fn letters_are_ordered(a in 0_usize..100_000, b in 0_usize..100_000) {
         let key = |index| {
-            let letters = alphabet(index);
+            let letters = letters(index);
             (letters.len(), letters)
         };
         prop_assert_eq!(a.cmp(&b), key(a).cmp(&key(b)));

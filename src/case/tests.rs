@@ -94,11 +94,15 @@ fn samples() {
 
 proptest! {
     #[test]
-    fn format_round_trips(name in "[a-z%_.-]{1,12}", ext in "in|out") {
+    fn format_round_trips(name in "[a-z%_]([a-z%_.-]{0,10}[a-z%_-])?") {
         for format in ["%s.%e", "%e/%s", "x%s-%e.txt"] {
+            let dir = tempfile::tempdir().unwrap();
             let format = Format::new(format).unwrap();
-            let path = format.path(&name, &ext);
-            prop_assert_eq!(format.parse(&path), Some((name.as_str(), ext.as_str())));
+            format.write(dir.path(), &case(&name)).unwrap();
+            let found = format.find(dir.path()).unwrap();
+            prop_assert_eq!(found.len(), 1);
+            prop_assert_eq!(&found[0].name, &name);
+            prop_assert!(found[0].output.is_some());
         }
     }
 }

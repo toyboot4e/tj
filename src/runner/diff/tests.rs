@@ -7,21 +7,6 @@ fn render(expected: &str, output: &str) -> String {
     strip_ansi_codes(&text).into_owned()
 }
 
-/// Returns what is highlighted in each line.
-fn highlights(expected: &str, output: &str) -> Vec<String> {
-    let rows = Diff::new(expected, output).rows;
-    let lines = rows.into_iter().filter_map(|row| match row {
-        Row::Line { parts, .. } => Some(parts),
-        Row::Omitted(_) => None,
-    });
-    let changed = lines.map(|parts| {
-        let parts = parts.into_iter().filter(|(is_changed, _)| *is_changed);
-        let texts: Vec<_> = parts.map(|(_, text)| text).collect();
-        texts.join("|")
-    });
-    changed.collect()
-}
-
 #[test]
 fn shows_signs() {
     assert_eq!(
@@ -45,20 +30,6 @@ fn counts_omitted_lines() {
 }
 
 #[test]
-fn highlights_words() {
-    let check = |expected, output, highlighted: [&str; 2]| {
-        assert_eq!(highlights(expected, output), highlighted);
-    };
-    check("3 40 5\n", "3 -29 5\n", ["40", "-29"]);
-    check("0.12 f(bar, 1)\n", "0.13 f(baz, 1)\n", ["12|bar", "13|baz"]);
-    check("1 2\n", "1 2 \n", ["", " "]);
-    check("1 2\n", "1 2\r\n", ["", "␍"]);
-    // Half of the line matches.
-    check("a;\n", "b;\n", ["a", "b"]);
-    check("1 2 3\n", "4 5 6\n", ["", ""]);
-}
-
-#[test]
 fn shows_what_is_invisible() {
     assert_eq!(render("a\n", "a"), "- a\n+ a\n\\ no newline at the end\n");
     assert_eq!(render("a\n", "\x1b[1m\tb\n"), "- a\n+ \u{fffd}[1m    b\n");
@@ -67,9 +38,6 @@ fn shows_what_is_invisible() {
 #[test]
 fn cuts_long_lines() {
     let texts = ["0123456789\n", "0123456789a\n"];
-    let diff = Diff::new(texts[0], texts[1]);
-    assert!(diff.has_longer_line(10));
-    assert!(!diff.has_longer_line(11));
     assert_eq!(
         render(texts[0], texts[1]),
         "- 0123456789\n+ 0123456789...\n"

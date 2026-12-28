@@ -1,15 +1,15 @@
 use std::{fs, sync::Mutex};
 
-use console::strip_ansi_codes;
 use insta::assert_snapshot;
 use regex::Regex;
 
 use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT},
-    testing::{fix_usage, stub},
+    testing::stub,
 };
 
+/// Runs a test case, and returns its verdict and the report without colors and measurements.
 fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, String) {
     let dir = tempfile::tempdir().unwrap();
     let format = Format::new(DEFAULT_FORMAT).unwrap();
@@ -23,14 +23,31 @@ fn verdict(runner: &Runner, input: &str, output: Option<&str>) -> (Verdict, Stri
         fs::remove_file(dir.path().join("a.out")).unwrap();
     }
     let (cases, _) = load(dir.path(), &format).unwrap();
-    let mut outcome = runner.run_case(&cases[0]).unwrap();
-    fix_usage(&mut outcome.execution);
-    let report = runner.report(&cases[0], &outcome).unwrap();
-    let verdict = outcome.verdict;
-    assert_eq!(runner.run(&cases).unwrap(), verdict == Verdict::Accepted);
+    let verdict = runner.run_case(&cases[0]).unwrap().verdict;
+
+    let log = Mutex::new(String::new());
+    let write = |text: &str| log.lock().unwrap().push_str(text);
+    let is_accepted = runner.run_in(&cases, &Slots::new(1), &write).unwrap();
+    assert_eq!(is_accepted, verdict == Verdict::Accepted);
+    let log = log.into_inner().unwrap();
     // Reports are colored when the tests run in a terminal.
     let color = Regex::new(r"\x1b\[[\d;]+m").unwrap();
-    (verdict, color.replace_all(&report, "").into_owned())
+    let log = color.replace_all(&log, "");
+    let usage = Regex::new(r"\d+\.\d{3} s · \d+ MB").unwrap();
+    let log = usage.replace_all(&log, "[usage]");
+    let (report, _) = log.split_once("━━").unwrap();
+    (verdict, report.to_owned())
+}
+
+/// Returns the text of a section of a report.
+fn section(report: &str, title: &str) -> String {
+    let (_, rest) = report.split_once(&format!("── {title}\n")).unwrap();
+    rest.split("── ").next().unwrap().to_owned()
+}
+
+/// Returns the lines from 0 to 99, or fewer.
+fn lines(count: usize) -> String {
+    (0..count).fold(String::new(), |text, i| text + &i.to_string() + "\n")
 }
 
 #[test]
@@ -83,7 +100,7 @@ fn reports() {
     };
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert_snapshot!(report, @"
-    ❌ WA a.in  0.012 s · 3 MB
+    ❌ WA a.in  [usage]
     ── input
     question
     ── output
@@ -94,7 +111,7 @@ fn reports() {
     runner.display = Display::Diff;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
     assert_snapshot!(report, @"
-    ❌ WA a.in  0.012 s · 3 MB
+    ❌ WA a.in  [usage]
     ── input
     question
     ── diff  - expected  + output
@@ -103,13 +120,13 @@ fn reports() {
     ");
     runner.silent = true;
     let (_, report) = verdict(&runner, "question\n", Some("right\n"));
-    assert_snapshot!(report, @"❌ WA a.in  0.012 s · 3 MB");
+    assert_snapshot!(report, @"❌ WA a.in  [usage]");
 
     runner.silent = false;
     let (status, report) = verdict(&runner, "question\n", None);
     assert_eq!(status, Verdict::Accepted);
     assert_snapshot!(report, @"
-    ✅ AC a.in  0.012 s · 3 MB
+    ✅ AC a.in  [usage]
     ── input
     question
     ── output
@@ -126,13 +143,13 @@ fn reports_stderr_even_if_accepted() {
     let (status, report) = verdict(&runner, "", Some("1\n"));
     assert_eq!(status, Verdict::Accepted);
     assert_snapshot!(report, @"
-    ✅ AC a.in  0.012 s · 3 MB
+    ✅ AC a.in  [usage]
     ── stderr
     debug
     ");
     let (_, report) = verdict(&runner, "", Some("2\n"));
     assert_snapshot!(report, @"
-    ❌ WA a.in  0.012 s · 3 MB
+    ❌ WA a.in  [usage]
     ── input
 
     ── output
@@ -144,7 +161,7 @@ fn reports_stderr_even_if_accepted() {
     ");
     runner.silent = true;
     let (_, report) = verdict(&runner, "", Some("1\n"));
-    assert_snapshot!(report, @"✅ AC a.in  0.012 s · 3 MB");
+    assert_snapshot!(report, @"✅ AC a.in  [usage]");
 }
 
 #[test]
@@ -177,7 +194,7 @@ fn reports_in_order() {
 
 #[test]
 fn shows_long_texts_in_full_only_if_asked() {
-    let input = "x".repeat(LINE_LENGTH + 1);
+    let input = "x".repeat(201);
     for (display, is_full) in [(Display::Summary, false), (Display::All, true)] {
         let runner = Runner {
             command: stub("print wrong"),
@@ -196,34 +213,59 @@ fn no_cases() {
 
 #[test]
 fn shortens() {
-    let lines = |n: usize| (0..n).fold(String::new(), |text, i| text + &i.to_string() + "\n");
-    assert_eq!(shorten(&lines(30), None, LINE_LENGTH), lines(30));
-    let short = shorten(&lines(100), None, LINE_LENGTH);
+    let runner = Runner {
+        command: stub("print 1"),
+        ..Runner::default()
+    };
+    let shorten = |text: &str| section(&verdict(&runner, text, None).1, "input");
+    assert_eq!(shorten(&lines(30)), lines(30));
+    let short = shorten(&lines(100));
     assert_eq!(short.lines().count(), 31);
     assert!(short.contains("19\n... (70 lines)\n90\n"), "{short}");
-    assert_eq!(
-        shorten(&"あ".repeat(201), None, LINE_LENGTH),
-        format!("{}...\n", "あ".repeat(200))
-    );
+    let line = "あ".repeat(200);
+    assert_eq!(shorten(&line), format!("{line}\n"));
+    assert_eq!(shorten(&format!("{line}い")), format!("{line}...\n"));
 }
 
 #[test]
 fn shortens_around_the_mismatch() {
-    let lines = (0..100).fold(String::new(), |text, i| text + &i.to_string() + "\n");
-    let at = |line| shorten(&lines, Some(Mismatch { line, column: 0 }), LINE_LENGTH);
-    assert_eq!(at(19), shorten(&lines, None, LINE_LENGTH));
+    // Without an exact comparison, no diff replaces the output.
+    let runner = Runner {
+        command: stub("cat"),
+        comparator: Comparator {
+            error: Some(0.1),
+            ..Comparator::default()
+        },
+        ..Runner::default()
+    };
+    let at = |line: usize| {
+        let mut expected: Vec<_> = (0..=line.max(99)).map(|i| i.to_string()).collect();
+        expected[line] = "x".into();
+        let expected = expected.join("\n") + "\n";
+        section(&verdict(&runner, &lines(100), Some(&expected)).1, "output")
+    };
+    let start = at(19);
+    assert!(start.contains("19\n... (70 lines)\n90\n"), "{start}");
     let middle = at(50);
     assert!(middle.starts_with("... (35 lines)\n35\n"), "{middle}");
     assert!(middle.ends_with("\n64\n... (35 lines)\n"), "{middle}");
     // The text can end before the mismatch.
-    for line in [99, 200] {
+    for line in [99, 100] {
         let end = at(line);
         assert!(end.starts_with("... (70 lines)\n70\n"), "{end}");
         assert!(end.ends_with("\n99\n"), "{end}");
     }
 
+    let runner = Runner {
+        comparator: Comparator::default(),
+        ..runner
+    };
     let line = "a".repeat(300) + "b" + &"c".repeat(300);
-    let column = |column| shorten(&line, Some(Mismatch { line: 0, column }), LINE_LENGTH);
+    let column = |column| {
+        let expected = format!("{}x\n", &line[..column]);
+        let input = format!("{line}\n");
+        section(&verdict(&runner, &input, Some(&expected)).1, "output")
+    };
     assert_eq!(column(199), format!("{}...\n", "a".repeat(200)));
     assert_eq!(column(200), format!("...{}...\n", "a".repeat(200)));
     let expected = format!("...{}b{}...\n", "a".repeat(100), "c".repeat(99));
@@ -235,18 +277,21 @@ fn shows_helpful_diffs() {
     let exact = Comparator::default();
     let diff = |comparator, output: &str, expected: &str| {
         let runner = Runner {
+            command: stub("cat"),
             comparator,
             ..Runner::default()
         };
-        runner.helpful_diff(output, expected)
+        let (_, report) = verdict(&runner, output, Some(expected));
+        let (_, diff) = report.split_once("── diff  - expected  + output\n")?;
+        Some(diff.to_owned())
     };
     let found = diff(exact, "1\r\n2\r\n4\r\n", "1\n2\n3\n").unwrap();
-    let found = strip_ansi_codes(&found);
     assert_eq!(found, "  1\n  2\n- 3\n+ 4\n");
     assert_eq!(diff(exact, "1\n2\n", "1\n2\n3\n"), None);
     assert_eq!(diff(exact, "1\n2\n3\n", "1\n2\n"), None);
     assert_eq!(diff(exact, "1\n5\n6\n", "1\n2\n3\n"), None);
-    let long = "x".repeat(LINE_LENGTH);
+    // The difference is in the part of a long line that is cut.
+    let long = "x".repeat(200);
     let texts = [format!("1\n2\n{long}y\n"), format!("1\n2\n{long}z\n")];
     assert_eq!(diff(exact, &texts[0], &texts[1]), None);
     for comparator in [
