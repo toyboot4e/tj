@@ -61,6 +61,59 @@ fn adds_tasks() {
 }
 
 #[test]
+fn chooses_tasks() {
+    let task = |id: &str, directory: &str| {
+        format!(
+            r#"{{"id": "1900{id}", "label": "{id}", "title": "{id}",
+                "url": "https://codeforces.com/contest/1900/problem/{id}"{directory}}}"#
+        )
+    };
+    let tasks = [
+        task("A", r#", "directory": {"path": "a"}"#),
+        task("B", ""),
+        task("C", ""),
+    ];
+    let contest = format!(
+        r#"{{"contest": {{"id": "1900", "title": "Round",
+            "url": "https://codeforces.com/contest/1900"}}, "tasks": [{}]}}"#,
+        tasks.join(", ")
+    );
+    for (args, expected) in [
+        (&["all"][..], &["b", "c"][..]),
+        (&["all", "--force"], &["a", "b", "c"]),
+        (&["rest", "--force"], &["b", "c"]),
+        (&["next"], &["b"]),
+        (&["none", "--force"], &[]),
+    ] {
+        let project = Project::new(&[("contest.acc.json", &contest)]);
+        project.succeed(&[&["add", "--choice"], args].concat());
+        let is_added = |name: &&str| project.work().join(name).is_dir();
+        let added: Vec<_> = ["a", "b", "c"].into_iter().filter(is_added).collect();
+        assert_eq!(added, expected, "{args:?}");
+    }
+}
+
+#[test]
+fn finds_tasks_by_id_or_label() {
+    let project = Project::new(&[]);
+    let standings = r#"{"status": "OK", "result": {"contest": {"id": 1900, "name": "Round"},
+        "problems": [{"index": "A", "name": "One"}, {"index": "B", "name": "Two"}],
+        "rows": []}}"#;
+    let page = ("https://codeforces.com/api/contest.standings", standings);
+    let find = |id: &str| {
+        let mut command = project.offline(&["task", "1900", id], &[page]);
+        command.output().unwrap()
+    };
+    let expected = "1900B\tB\tTwo\thttps://codeforces.com/contest/1900/problem/B\n";
+    for id in ["B", "1900B"] {
+        assert_eq!(String::from_utf8(find(id).stdout).unwrap(), expected);
+    }
+    let output = find("C");
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("task C not found"), "{output:?}");
+}
+
+#[test]
 fn adds_tasks_without_samples() {
     let contest = r#"{"contest": {"id": "abc300", "title": "ABC 300",
         "url": "https://atcoder.jp/contests/abc300"}, "tasks": [

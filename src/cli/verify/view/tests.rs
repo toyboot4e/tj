@@ -8,7 +8,7 @@ use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
     cli::screen::Action,
-    testing::{fix_usage, stub},
+    testing::{fix_usage, stub, text},
 };
 
 /// Creates cases with the inputs, all of which expect `1`.
@@ -47,7 +47,18 @@ fn with_fixed_usage(mut change: Change) -> Change {
 
 /// Runs a solution on the inputs as a part of the file, and returns whether it is accepted.
 fn run(view: &mut View<'_>, file: usize, title: &str, inputs: &[&str]) -> bool {
-    let dir = tempfile::tempdir().unwrap();
+    run_in(
+        tempfile::tempdir().unwrap().path(),
+        view,
+        file,
+        title,
+        inputs,
+    )
+}
+
+/// Does the same as [`run`], but keeps the test cases in a new directory, as texts are read when they
+/// are shown.
+fn run_in(dir: &Path, view: &mut View<'_>, file: usize, title: &str, inputs: &[&str]) -> bool {
     let runner = Runner {
         title: title.into(),
         command: stub("run-stdin"),
@@ -58,7 +69,7 @@ fn run(view: &mut View<'_>, file: usize, title: &str, inputs: &[&str]) -> bool {
     let (sender, events) = mpsc::channel();
     let reporter = Reporter(sender);
     reporter.start(file);
-    let cases = cases(dir.path(), inputs);
+    let cases = cases(dir, inputs);
     let result = reporter.run_cases(file, &runner, &cases, &Slots::new(2));
     drop(reporter);
     for event in events {
@@ -81,6 +92,36 @@ fn draw(view: &mut View<'_>, size: (usize, usize)) -> Vec<String> {
     let lines = view.draw(size);
     let plain = lines.iter().map(|line| strip_ansi_codes(line).into_owned());
     plain.collect()
+}
+
+/// Returns the row with the cursor, with the file before a test case, without the results.
+fn selected(view: &mut View<'_>) -> String {
+    let screen = draw(view, (30, 100));
+    let mut file = String::new();
+    for row in &screen[2..] {
+        let cell = row.split(['│', '┃']).nth(1).unwrap();
+        let name = cell.split_whitespace().last().unwrap();
+        let is_file = Path::new(name).extension().is_some_and(|ext| ext == "x");
+        if is_file {
+            name.clone_into(&mut file);
+        }
+        if cell.contains('❯') {
+            return if is_file {
+                file
+            } else {
+                format!("{file} {name}")
+            };
+        }
+    }
+    unreachable!("{screen:?}");
+}
+
+fn wheel_down(view: &mut View<'_>) {
+    view.handle(Mouse {
+        action: Action::WheelDown,
+        row: 5,
+        column: 5,
+    });
 }
 
 #[test]
@@ -118,7 +159,6 @@ fn shows_progress_and_the_first_failure() {
     ");
 
     assert!(!run(&mut view, 1, "b.x", &["print 1", "print 2"]));
-    assert_eq!(view.selected(), (1, Some(1)));
     assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
     0/3 files finished, 1 failed · download: x
     ╭────────────────┬── ❌ WA b.in  0.012 s · 3 MB ───────────────────────────────────────────────────╮
@@ -165,38 +205,38 @@ fn moves_in_the_tree() {
     view.update(3, Change::Finish(Outcome::Unchanged));
     let char = Key::Char;
     for (key, expected) in [
-        (char('N'), (1, Some(0))),
-        (char('n'), (1, Some(2))),
+        (char('N'), "b.x a.in"),
+        (char('n'), "b.x c.in"),
         // This file failed without test cases.
-        (char('n'), (2, None)),
-        (char('n'), (2, None)),
-        (char('l'), (2, None)),
-        (char('N'), (1, Some(2))),
-        (char('K'), (1, None)),
-        (char('K'), (0, None)),
-        (char('K'), (0, None)),
+        (char('n'), "c.x"),
+        (char('n'), "c.x"),
+        (char('l'), "c.x"),
+        (char('N'), "b.x c.in"),
+        (char('K'), "b.x"),
+        (char('K'), "a.x"),
+        (char('K'), "a.x"),
         // The first press opens the file, and the second one goes into it.
-        (char('l'), (0, None)),
-        (Key::ArrowRight, (0, Some(0))),
-        (char('j'), (0, Some(1))),
-        (char('j'), (1, None)),
-        (char('k'), (0, Some(1))),
-        (char('h'), (0, None)),
-        (char('j'), (1, None)),
-        (char('j'), (1, Some(0))),
-        (char('J'), (2, None)),
-        (char('J'), (3, None)),
-        (char('J'), (3, None)),
-        (char('g'), (0, None)),
-        (char('G'), (3, None)),
-        (char('x'), (3, None)),
-        (char('k'), (2, None)),
-        (char('k'), (1, Some(2))),
-        (Key::ArrowLeft, (1, None)),
-        (char('j'), (2, None)),
+        (char('l'), "a.x"),
+        (Key::ArrowRight, "a.x a.in"),
+        (char('j'), "a.x b.in"),
+        (char('j'), "b.x"),
+        (char('k'), "a.x b.in"),
+        (char('h'), "a.x"),
+        (char('j'), "b.x"),
+        (char('j'), "b.x a.in"),
+        (char('J'), "c.x"),
+        (char('J'), "d.x"),
+        (char('J'), "d.x"),
+        (char('g'), "a.x"),
+        (char('G'), "d.x"),
+        (char('x'), "d.x"),
+        (char('k'), "c.x"),
+        (char('k'), "b.x c.in"),
+        (Key::ArrowLeft, "b.x"),
+        (char('j'), "c.x"),
     ] {
         view.press(&key, 5);
-        assert_eq!(view.selected(), expected, "{key:?}");
+        assert_eq!(selected(&mut view), expected, "{key:?}");
     }
 }
 
@@ -204,31 +244,36 @@ fn moves_in_the_tree() {
 fn keeps_what_the_user_looks_at() {
     let paths = paths(&["a.x", "b.x"]);
     let mut view = View::new(&paths);
-    let input = "print 2\n".repeat(50);
-    run(&mut view, 1, "b.x", &[&input, "print 2"]);
-    let screen = draw(&mut view, (10, 100));
-    assert!(screen.iter().any(|line| line.ends_with('┃')), "{screen:?}");
-    // The page starts below the title and a border.
-    view.handle(Mouse {
-        action: Action::WheelDown,
-        row: 5,
-        column: 5,
-    });
-    assert_eq!(view.columns.top, 3);
-    run(&mut view, 0, "a.x", &["print 2"]);
-    assert_eq!(view.selected(), (1, Some(0)));
+    let dirs = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+    let input: Vec<_> = (0..50).map(|i| format!("print {i}")).collect();
+    let input = input.join("\n");
+    run_in(dirs[1].path(), &mut view, 1, "b.x", &[input.as_str(); 2]);
+    let first_line = |view: &mut View<'_>| {
+        let screen = draw(view, (10, 100));
+        assert!(screen.iter().any(|line| line.ends_with('┃')), "{screen:?}");
+        text(&screen)[0].to_owned()
+    };
+    assert_eq!(first_line(&mut view), "── input");
+    wheel_down(&mut view);
+    assert_eq!(first_line(&mut view), "print 2");
+    run_in(dirs[0].path(), &mut view, 0, "a.x", &["print 2"]);
+    assert_eq!(selected(&mut view), "b.x a.in");
+    assert_eq!(first_line(&mut view), "print 2");
+
     view.press(&Key::Char('d'), 7);
-    assert_eq!(view.columns.top, 3);
-    let key = view.key;
-    let screen = draw(&mut view, (10, 100)).join("\n");
+    assert_eq!(first_line(&mut view), "print 2");
+    let screen = draw(&mut view, (100, 100)).join("\n");
     assert!(screen.contains(" d outputs "), "{screen}");
-    assert_ne!(view.key, key);
+    assert!(screen.contains("── diff "), "{screen}");
     // Another test case starts from its top.
     for key in ['j', 'n'] {
-        view.chosen = Some((1, Some(0)));
-        view.columns.top = 3;
         view.press(&Key::Char(key), 7);
-        assert_eq!((view.selected(), view.columns.top), ((1, Some(1)), 0));
+        assert_eq!(selected(&mut view), "b.x b.in");
+        assert_eq!(first_line(&mut view), "── input");
+        view.press(&Key::Char('k'), 7);
+        first_line(&mut view);
+        wheel_down(&mut view);
+        assert_eq!(first_line(&mut view), "print 2");
     }
 }
 
@@ -237,7 +282,7 @@ fn counts_finished_cases_of_a_file() {
     let dir = tempfile::tempdir().unwrap();
     let paths = paths(&["a.x"]);
     let mut view = View::new(&paths);
-    view.chosen = Some((0, None));
+    view.press(&Key::Char('g'), 7);
     view.update(0, Change::Start);
     let runner = Runner {
         command: stub("run-stdin"),
@@ -278,7 +323,7 @@ fn text_of_a_file_follows_its_test_cases() {
     // Several things can happen before the screen is drawn again.
     for draws_between in [true, false] {
         let mut view = View::new(&paths);
-        view.chosen = Some((0, None));
+        view.press(&Key::Char('g'), 7);
         let screen = draw(&mut view, (10, 100)).join("\n");
         assert!(!screen.contains("a.in"), "{screen}");
         let suite = Change::Suite(Box::new(runner.clone()), cases.clone());
@@ -298,9 +343,17 @@ fn text_of_a_file_follows_its_test_cases() {
 fn tells_environments_apart() {
     let paths = paths(&["a.x"]);
     let mut view = View::new(&paths);
-    assert!(run(&mut view, 0, "a.x, g++", &["print 1"]));
-    assert!(!run(&mut view, 0, "a.x, clang++", &["print 1", "print 2"]));
-    assert_eq!(view.selected(), (0, Some(2)));
+    let dirs = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+    let gcc = ["print 1"];
+    assert!(run_in(dirs[0].path(), &mut view, 0, "a.x, g++", &gcc));
+    let clang = ["print 1", "print 2"];
+    assert!(!run_in(
+        dirs[1].path(),
+        &mut view,
+        0,
+        "a.x, clang++",
+        &clang
+    ));
     assert_snapshot!(draw(&mut view, (10, 100)).join("\n"), @"
     0/1 files finished, 1 failed
     ╭──────────────────────────┬── ❌ WA b.in · clang++  0.012 s · 3 MB ───────────────────────────────╮
@@ -313,10 +366,22 @@ fn tells_environments_apart() {
     │                          │                                                                       │
     ╰─ j/k move  h/l fold  n/N failure  d diff  q quit  J/K file  space/^B page  ^D/^U half  g/G ends ─╯
     ");
-    // The log sums up both.
-    assert_snapshot!(strip_ansi_codes(&view.files[0].log), @"
+    // The text of the file sums up both.
+    view.press(&Key::Char('K'), 7);
+    assert_snapshot!(text(&draw(&mut view, (30, 120))).join("\n"), @"
+    AC  a.in  0.012 s · 3 MB
     ━━ AC  AC × 1 · max 0.012 s · 3 MB · a.x, g++
+    AC  a.in  0.012 s · 3 MB
+    WA  b.in  0.012 s · 3 MB
     ━━ WA  AC × 1, WA × 1 · max 0.012 s · 3 MB · a.x, clang++
+
+    ❌ WA b.in · clang++  0.012 s · 3 MB
+    ── input
+    print 2
+    ── output
+    2
+    ── expected
+    1
     ");
 }
 
@@ -325,9 +390,9 @@ fn shows_every_result_and_the_first_failure_of_a_file() {
     let paths = paths(&["a.x"]);
     let mut view = View::new(&paths);
     view.update(0, Change::Log("compiling\n".into()));
-    view.chosen = Some((0, None));
+    view.press(&Key::Char('g'), 7);
     run(&mut view, 0, "a.x", &["print 1", "print 2", "exit 3"]);
-    assert_snapshot!(strip_ansi_codes(&view.columns.lines.join("\n")), @"
+    assert_snapshot!(text(&draw(&mut view, (30, 100))).join("\n"), @"
     compiling
     AC  a.in  0.012 s · 3 MB
     WA  b.in  0.012 s · 3 MB
@@ -344,10 +409,10 @@ fn shows_every_result_and_the_first_failure_of_a_file() {
     ");
 
     let mut view = View::new(&paths);
-    view.chosen = Some((0, None));
+    view.press(&Key::Char('g'), 7);
     view.press(&Key::Char('d'), 20);
     run(&mut view, 0, "a.x", &["print 2"]);
-    assert_snapshot!(strip_ansi_codes(&view.columns.lines.join("\n")), @"
+    assert_snapshot!(text(&draw(&mut view, (30, 100))).join("\n"), @"
     WA  a.in  0.012 s · 3 MB
     ━━ WA  WA × 1 · max 0.012 s · 3 MB · a.x
 
@@ -388,51 +453,60 @@ fn reports_errors() {
 
 #[test]
 fn keeps_only_the_start_of_long_outputs() {
-    let paths = paths(&["a.x"]);
-    let mut view = View::new(&paths);
-    let long = format!("write {}", "x".repeat(SHORT_LIMIT + 1));
-    run(&mut view, 0, "a.x", &[&long]);
-    let stdout = |view: &View<'_>| match &view.files[0].cases[0].state {
-        State::Done(outcome) => outcome.execution.stdout.len(),
-        _ => 0,
+    let paths = paths(&["a.x", "b.x"]);
+    // Returns how much of an output of the length is shown, and whether there is a note about it.
+    let shown = |view: &mut View<'_>, length: usize| {
+        let input = format!("write {}", "x".repeat(length));
+        let dir = tempfile::tempdir().unwrap();
+        run_in(dir.path(), view, 1, "b.x", &[&input]);
+        let screen = draw(view, (100, 200));
+        let text = text(&screen);
+        let start = text.iter().position(|line| *line == "── output").unwrap();
+        let output = text[start + 1..]
+            .iter()
+            .take_while(|line| !line.starts_with("── "));
+        let has_note = text
+            .iter()
+            .any(|line| line.contains("only the start of each output"));
+        (output.map(|line| line.len()).sum::<usize>(), has_note)
     };
     // Failures are worth more, until they take too much memory.
-    assert_eq!(stdout(&view), SHORT_LIMIT + 1);
-    assert_eq!(view.kept, SHORT_LIMIT + 1);
-    assert!(!view.files[0].cases[0].is_cut);
+    assert_eq!(shown(&mut View::new(&paths), 4097), (4097, false));
 
-    // Short outputs of accepted solutions stay whole.
-    let mut view = View::new(&paths);
-    view.chosen = Some((0, Some(0)));
-    run(&mut view, 0, "a.x", &["print 1"]);
-    let lines = view.columns.lines.join("\n");
-    assert!(!lines.contains("only the start"), "{lines}");
-
-    for (length, is_cut) in [(SHORT_LIMIT, false), (SHORT_LIMIT + 1, true)] {
+    let dir = tempfile::tempdir().unwrap();
+    let runner = Runner {
+        command: stub("print 2"),
+        ..Runner::default()
+    };
+    let cases = cases(dir.path(), &[""]);
+    let full = || {
         let mut view = View::new(&paths);
-        view.kept = TOTAL_LIMIT;
-        let input = format!("write {}", "x".repeat(length));
-        run(&mut view, 0, "a.x", &[&input]);
-        assert_eq!(stdout(&view), SHORT_LIMIT);
-        let lines = view.columns.lines.join("\n");
-        let has_note = lines.contains("only the start of each output");
-        assert_eq!(has_note, is_cut, "{length}: {lines}");
-    }
+        view.press(&Key::Char('J'), 7);
+        let mut outcome = runner.run_case(&cases[0]).unwrap();
+        outcome.execution.stdout = vec![0; 256 << 20];
+        let suite = Change::Suite(Box::new(runner.clone()), cases.clone());
+        view.update(0, suite);
+        view.update(0, Change::FinishCase(0, Box::new(State::Done(outcome))));
+        view
+    };
+    assert_eq!(shown(&mut full(), 4096), (4096, false));
+    assert_eq!(shown(&mut full(), 4097), (4096, true));
 }
 
 #[test]
 fn keeps_only_the_start_of_long_logs() {
     let paths = paths(&["a.x"]);
     let mut view = View::new(&paths);
-    let mut has_note = |text: String| {
-        view.update(0, Change::Log(text));
+    let mut has_note = |log: String| {
+        view.update(0, Change::Log(log));
         draw(&mut view, (10, 100));
-        let last = view.columns.lines.last().unwrap();
-        (last.contains("(the rest"), view.files[0].log.len())
+        (0..10_000).for_each(|_| view.press(&Key::PageDown, 7));
+        let screen = draw(&mut view, (10, 100));
+        *text(&screen).last().unwrap() == "(the rest is not shown)"
     };
-    assert_eq!(has_note("x".repeat(TEXT_LIMIT)), (false, TEXT_LIMIT));
-    assert_eq!(has_note("x".into()), (true, TEXT_LIMIT + 1));
-    assert_eq!(has_note("x".into()), (true, TEXT_LIMIT + 1));
+    assert!(!has_note("x".repeat(1 << 20)));
+    assert!(has_note("x".into()));
+    assert!(has_note("x".into()));
 }
 
 #[test]
@@ -474,13 +548,7 @@ fn names_of_files_take_up_to_half_of_the_window() {
     let screen = draw(&mut view, (10, 60));
     let row = "│ ❯   WJ  …e/segment_tree.test.x │";
     assert!(screen[2].starts_with(row), "{screen:?}");
-}
-
-#[test]
-fn cuts_the_start_of_paths() {
-    assert_eq!(end_of("dir/a.x", 7), "dir/a.x");
-    assert_eq!(end_of("dir/a.x", 6), "…r/a.x");
-    assert_eq!(end_of("あい.x", 5), "…い.x");
-    assert_eq!(end_of("abc", 1), "…");
-    assert_eq!(end_of("abc", 0), "…");
+    let screen = draw(&mut view, (10, 120));
+    let row = "│ ❯   WJ  library/data-structure/segment_tree.test.x ";
+    assert!(screen[2].starts_with(row), "{screen:?}");
 }

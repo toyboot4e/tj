@@ -31,3 +31,24 @@ pub(crate) const fn fix_usage(execution: &mut Execution) {
     execution.elapsed = Duration::from_millis(12);
     execution.memory = 3_000_000;
 }
+
+/// Returns the name in the row with the cursor, on a screen with a list and a text and without colors.
+pub(crate) fn selected(screen: &[String]) -> &str {
+    let row = screen.iter().find(|line| line.contains('❯')).unwrap();
+    let cell = row.split(['│', '┃']).nth(1).unwrap();
+    cell.split_whitespace().last().unwrap()
+}
+
+/// Returns the lines of the text on such a screen, up to the last one that is not empty.
+pub(crate) fn text(screen: &[String]) -> Vec<&str> {
+    let rows = &screen[2..screen.len() - 1];
+    let cells = rows.iter().map(|row| {
+        let cell = row.split(['│', '┃']).nth(2).unwrap();
+        cell.strip_prefix(' ').unwrap_or(cell).trim_end()
+    });
+    let mut lines: Vec<_> = cells.collect();
+    while lines.last().is_some_and(|line| line.is_empty()) {
+        lines.pop();
+    }
+    lines
+}

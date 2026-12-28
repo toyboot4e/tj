@@ -11,8 +11,8 @@ use console::{Key, Term, strip_ansi_codes, truncate_str};
 use super::{
     Error,
     screen::{
-        CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Capture, Input, Screen, ScrollBar,
-        TICK, fit, fit_keys, is_quit, paint_bar, read_inputs, titled,
+        CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Capture, Input, Mouse, Screen,
+        ScrollBar, TICK, fit, fit_keys, is_quit, paint_bar, read_inputs, titled,
     },
     watch::atcoder_contest,
 };
@@ -123,11 +123,7 @@ impl ShowStandings {
         if let Some(predictor) = &predictor {
             predictor.predict(&mut standings);
         }
-        let view = View {
-            only_favorites: self.favorites,
-            top: 0,
-            bar: ScrollBar::default(),
-        };
+        let view = View::new(self.favorites);
         if self.once || !io::stdout().is_terminal() || !io::stdin().is_terminal() {
             if let Some(problem) = problem {
                 eprintln!("{problem}");
@@ -211,9 +207,7 @@ fn follow(
                 Ok(Event::Input(Input::Key(key))) => {
                     view.press(&key, &standings, account, page_size(size.0));
                 }
-                Ok(Event::Input(Input::Mouse(mouse))) => {
-                    view.top = view.bar.handle(mouse).unwrap_or(view.top);
-                }
+                Ok(Event::Input(Input::Mouse(mouse))) => view.handle(mouse),
                 Ok(Event::Start) => status.phase = Phase::Updating,
                 Ok(Event::Update(Ok(update))) => {
                     standings = update;
@@ -294,6 +288,14 @@ struct Title {
 }
 
 impl View {
+    fn new(only_favorites: bool) -> Self {
+        Self {
+            only_favorites,
+            top: 0,
+            bar: ScrollBar::default(),
+        }
+    }
+
     fn rows<'a>(&self, standings: &'a Standings, account: &Account) -> Vec<&'a Row> {
         let rows = standings.rows.iter();
         rows.filter(|row| !self.only_favorites || is_mine(row, account) || is_fav(row, account))
@@ -332,6 +334,10 @@ impl View {
             _ => top,
         }
         .min(last);
+    }
+
+    fn handle(&mut self, mouse: Mouse) {
+        self.top = self.bar.handle(mouse).unwrap_or(self.top);
     }
 
     /// Returns the lines of the screen, whose size is the height and the width.

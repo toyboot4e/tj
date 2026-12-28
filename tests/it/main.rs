@@ -19,6 +19,7 @@ mod picture;
 mod processes;
 mod project;
 mod running;
+mod standings;
 mod submit;
 mod system;
 mod verify;

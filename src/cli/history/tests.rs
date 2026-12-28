@@ -64,6 +64,14 @@ fn dates() {
         (47_540, "2100-02-28 (Sun)"),
         (47_541, "2100-03-01 (Mon)"),
     ] {
-        assert_eq!(date(day), expected);
+        // Days start in Japan, nine hours before UTC.
+        let submissions = [submission(
+            day * 86_400 - 9 * 3600,
+            "abc300",
+            "abc300_a",
+            "AC",
+        )];
+        let table = table(&solved(&submissions), false);
+        assert!(table.contains(&format!("│ {expected} │")), "{day}: {table}");
     }
 }

@@ -165,19 +165,43 @@ const ATCODER_FORM: (&str, &str) = (
 );
 
 /// Submits a file to AtCoder without the network or questions.
-fn submit_to_atcoder(project: &Project, args: &[&str]) -> Output {
+fn submit_to_atcoder(project: &Project, args: &[&str], form: (&str, &str)) -> Output {
     let session = r#"{"atcoder": "x", "yukicoder": null}"#;
     project.write("../home/.local/share/tj/session.json", session);
     let args = [&["submit", "-u", ATCODER_TASK, "-y", "--no-watch"], args].concat();
-    project.offline(&args, &[ATCODER_FORM]).output().unwrap()
+    project.offline(&args, &[form]).output().unwrap()
 }
 
 #[test]
 fn chooses_language_by_extension() {
     let project = project();
-    project.write("a/main.rs", "fn main() {}\n");
-    for (file, language) in [("main.cpp", "C++ (GCC)"), ("main.rs", "Rust (rustc)")] {
-        let output = submit_to_atcoder(&project, &[&format!("a/{file}")]);
+    let options: Vec<_> = [
+        "C23 (GCC 14.2.0)",
+        "C++23 (GCC 15.2.0)",
+        "Java24 (OpenJDK 24.0.2)",
+        "JavaScript (Deno 2.4.5)",
+        "Go 1.18 (gccgo 15.2.0)",
+        "Python (Django)",
+        "Rust (rustc 1.89.0)",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, name)| format!("<option value='{i}'>{name}</option>"))
+    .collect();
+    let options = options.concat();
+    let form = format!(
+        "<input name='csrf_token' value='t'><div id='select-lang'>\
+         <div id='select-lang-abc300_a'><select>{options}</select></div></div>"
+    );
+    for (file, language) in [
+        ("main.cpp", "C++23 (GCC 15.2.0)"),
+        ("main.rs", "Rust (rustc 1.89.0)"),
+        ("Main.java", "Java24 (OpenJDK 24.0.2)"),
+        ("main.go", "Go 1.18 (gccgo 15.2.0)"),
+    ] {
+        project.write(&format!("a/{file}"), "code\n");
+        let file = format!("a/{file}");
+        let output = submit_to_atcoder(&project, &[&file], (ATCODER_FORM.0, &form));
         let stderr = stderr(&output);
         assert!(output.status.success(), "{stderr}");
         assert!(stderr.contains(&format!(" as {language} to:")), "{stderr}");
@@ -187,7 +211,7 @@ fn chooses_language_by_extension() {
 #[test]
 fn lists_ambiguous_languages_without_a_terminal() {
     let project = project();
-    let output = submit_to_atcoder(&project, &["a/main.cpp", "-l", "("]);
+    let output = submit_to_atcoder(&project, &["a/main.cpp", "-l", "("], ATCODER_FORM);
     let stderr = stderr(&output);
     assert!(!output.status.success(), "{stderr}");
     let languages = "1\tC++ (GCC)\n2\tRust (rustc)\n";

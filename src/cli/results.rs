@@ -95,8 +95,8 @@ pub(super) fn show(runner: &Runner, cases: &[CaseFiles]) -> Result<bool, Error> 
                 Ok(Event::Input(Input::Key(key))) if is_quit(&key) => break,
                 Ok(Event::Input(Input::Key(key))) => view.press(&key, page_size(size.0)),
                 Ok(Event::Input(Input::Mouse(mouse))) => view.handle(mouse),
-                Ok(Event::Start(i)) => view.states[i] = State::Running,
-                Ok(Event::Finish(i, state)) => view.states[i] = *state,
+                Ok(Event::Start(i)) => view.update(i, State::Running),
+                Ok(Event::Finish(i, state)) => view.update(i, *state),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -218,6 +218,10 @@ impl<'a> View<'a> {
             columns: Columns::default(),
             key: None,
         }
+    }
+
+    fn update(&mut self, i: usize, state: State) {
+        self.states[i] = state;
     }
 
     fn is_finished(&self) -> bool {

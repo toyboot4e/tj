@@ -26,7 +26,6 @@ use similar::TextDiff;
 use tj::{
     cli::Cli,
     demo::{RECORDINGS, command, is_comment, window_width},
-    style::link,
 };
 
 use crate::{
@@ -561,7 +560,8 @@ fn asks_before_submission() {
         });
         assert!(output.contains("Submit?"), "{output}");
         let url = "https://yukicoder.me/problems/no/1";
-        assert!(output.contains(&link(url, url)), "{output}");
+        let link = format!("\x1b]8;;{url}\x1b\\\x1b[4m{url}\x1b[0m\x1b]8;;\x1b\\");
+        assert!(output.contains(&link), "{output}");
         let has_response = output.contains("accepted by the server");
         assert_eq!(has_response, is_submitted, "{output}");
         assert_eq!(output.contains("status 0"), is_submitted, "{output}");

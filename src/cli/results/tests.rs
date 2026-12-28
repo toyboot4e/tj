@@ -7,7 +7,7 @@ use super::*;
 use crate::{
     case::{Case, DEFAULT_FORMAT, Format},
     cli::screen::{CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y},
-    testing::{fix_usage, stub},
+    testing::{fix_usage, selected, stub, text},
 };
 
 /// Creates cases with the inputs, all of which expect `1`.
@@ -25,13 +25,11 @@ fn cases(dir: &Path, inputs: &[&str]) -> Vec<CaseFiles> {
 }
 
 fn finish(view: &mut View<'_>, i: usize) {
-    view.states[i] = match view.runner.run_case(&view.cases[i]) {
-        Ok(mut outcome) => {
-            fix_usage(&mut outcome.execution);
-            State::Done(outcome)
-        }
-        Err(e) => State::Failed(e),
-    };
+    let mut state = State::run(view.runner, &view.cases[i]);
+    if let State::Done(outcome) = &mut state {
+        fix_usage(&mut outcome.execution);
+    }
+    view.update(i, state);
 }
 
 fn draw(view: &mut View<'_>, size: (usize, usize)) -> Vec<String> {
@@ -55,7 +53,7 @@ fn shows_progress_and_the_first_failure() {
     let cases = cases(dir.path(), &["print 1", "warn why print 2", "exit 1"]);
     let runner = runner(stub("run-stdin"));
     let mut view = View::new(&runner, &cases);
-    view.states[0] = State::Running;
+    view.update(0, State::Running);
     assert_snapshot!(draw(&mut view, (11, 80)).join("\n"), @"
     0/3 finished, 0 failed
     ╭────────────┬── a.in is running ──────────────────────────────────────────────╮
@@ -71,7 +69,7 @@ fn shows_progress_and_the_first_failure() {
     ");
 
     finish(&mut view, 2);
-    assert_eq!(view.selected(), 2);
+    assert_eq!(selected(&draw(&mut view, (11, 80))), "c.in");
     finish(&mut view, 1);
     assert_snapshot!(draw(&mut view, (11, 80)).join("\n"), @"
     2/3 finished, 2 failed
@@ -119,7 +117,8 @@ fn moves_between_cases() {
         (Key::Char('x'), 4),
     ] {
         view.press(&key, 5);
-        assert_eq!(view.selected(), expected, "{key:?}");
+        let expected = ["a.in", "b.in", "c.in", "d.in", "e.in"][expected];
+        assert_eq!(selected(&draw(&mut view, (20, 80))), expected, "{key:?}");
     }
     // The list scrolls to the chosen case.
     let screen = draw(&mut view, (4, 80));
@@ -130,40 +129,52 @@ fn moves_between_cases() {
 fn scrolls_text() {
     let dir = tempfile::tempdir().unwrap();
     let input: Vec<_> = (0..100).map(|i| i.to_string()).collect();
-    let cases = cases(dir.path(), &[&input.join("\n"), ""]);
+    let cases = cases(dir.path(), &[input.join("\n").as_str(); 2]);
     let runner = runner(stub("print 2"));
     let mut view = View::new(&runner, &cases);
     finish(&mut view, 0);
-    // The titles, the output and the expected output take five lines, and the input the others.
-    let end = 105 - 10;
-    draw(&mut view, (13, 80));
+    // The title of the input comes before the line with 0.
+    assert_eq!(text(&draw(&mut view, (13, 80)))[..2], ["── input", "0"]);
     for (key, expected) in [
-        (Key::Char(CTRL_U), 0),
-        (Key::Char(' '), 10),
-        (Key::Char(CTRL_F), 20),
-        (Key::PageDown, 30),
-        (Key::Char(CTRL_D), 35),
-        (Key::Char(CTRL_U), 30),
-        (Key::Char(CTRL_B), 20),
-        (Key::PageUp, 10),
-        (Key::Char(CTRL_E), 11),
-        (Key::Char(CTRL_E), 12),
-        (Key::Char(CTRL_Y), 11),
-        (Key::Char(CTRL_Q), 10),
+        (Key::Char('x'), "── input"),
+        (Key::Char(CTRL_U), "── input"),
+        (Key::Char(' '), "9"),
+        (Key::Char(CTRL_F), "19"),
+        (Key::PageDown, "29"),
+        (Key::Char(CTRL_D), "34"),
+        (Key::Char(CTRL_U), "29"),
+        (Key::Char(CTRL_B), "19"),
+        (Key::PageUp, "9"),
+        (Key::Char(CTRL_E), "10"),
+        (Key::Char(CTRL_E), "11"),
+        (Key::Char(CTRL_Y), "10"),
+        (Key::Char(CTRL_Q), "9"),
     ] {
         view.press(&key, 10);
-        assert_eq!(view.columns.top, expected, "{key:?}");
+        let screen = draw(&mut view, (13, 80));
+        assert_eq!(text(&screen)[0], expected, "{key:?}");
     }
     let screen = draw(&mut view, (13, 80));
-    assert!(screen[2].contains("│ 9 "), "{screen:?}");
     assert!(screen.iter().any(|line| line.ends_with(" ┃")));
     (0..20).for_each(|_| view.press(&Key::PageDown, 10));
-    assert_eq!(view.columns.top, end);
+    let end = [
+        "95",
+        "96",
+        "97",
+        "98",
+        "99",
+        "── output",
+        "2",
+        "── expected",
+        "1",
+    ];
+    assert!(text(&draw(&mut view, (13, 80))).ends_with(&end));
     // Another case starts from its top, but keys that stay on a case don't scroll it.
     view.press(&Key::Char('k'), 10);
-    assert_eq!(view.columns.top, end);
+    assert!(text(&draw(&mut view, (13, 80))).ends_with(&end));
+    finish(&mut view, 1);
     view.press(&Key::Char('j'), 10);
-    assert_eq!(view.columns.top, 0);
+    assert_eq!(text(&draw(&mut view, (13, 80)))[..2], ["── input", "0"]);
 }
 
 #[test]
@@ -209,21 +220,13 @@ fn shows_errors() {
 }
 
 #[test]
-fn cuts_long_texts() {
-    assert_eq!(cut("short"), "short");
-    // The limit is in the middle of a character.
-    let long = "あ".repeat(TEXT_LIMIT);
-    assert_eq!(cut(&long).len(), TEXT_LIMIT - TEXT_LIMIT % 3);
-}
-
-#[test]
 fn list_leaves_room_and_centers_the_chosen_case() {
     let dir = tempfile::tempdir().unwrap();
     let mut cases = cases(dir.path(), &[""; 20]);
     cases[0].file = "long".repeat(20);
     let runner = Runner::default();
     let mut view = View::new(&runner, &cases);
-    view.chosen = Some(10);
+    (0..10).for_each(|_| view.press(&Key::Char('j'), 10));
     // Below the borders, five cases are above the chosen one and four below it. The list takes up to
     // half of the window.
     assert_snapshot!(draw(&mut view, (13, 80)).join("\n"), @"
@@ -245,21 +248,26 @@ fn list_leaves_room_and_centers_the_chosen_case() {
 
 #[test]
 fn tells_if_text_is_cut() {
-    let dir = tempfile::tempdir().unwrap();
-    let cases = cases(dir.path(), &[""]);
-    let runner = runner(stub("print 2"));
-    for (length, is_cut) in [(TEXT_LIMIT, false), (TEXT_LIMIT + 1, true)] {
-        let mut outcome = runner.run_case(&cases[0]).unwrap();
-        outcome.execution.stdout = vec![b'x'; length];
+    let runner = runner(stub("cat"));
+    for (output, is_cut) in [
+        ("x".repeat(1 << 20), false),
+        ("x".repeat((1 << 20) + 1), true),
+        // The limit is in the middle of a character.
+        ("あ".repeat(350_000), true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let cases = cases(dir.path(), &[&output]);
         let mut view = View::new(&runner, &cases);
-        view.states[0] = State::Done(outcome);
-        view.wrap(0, 80);
-        let has_note = view
-            .columns
-            .lines
-            .iter()
-            .any(|line| line.contains("(the rest"));
-        assert_eq!(has_note, is_cut, "{length}");
+        finish(&mut view, 0);
+        draw(&mut view, (10, 80));
+        (0..10_000).for_each(|_| view.press(&Key::PageDown, 7));
+        let screen = draw(&mut view, (10, 80));
+        let mut end = text(&screen);
+        assert_eq!(end.split_off(end.len() - 2), ["── expected", "1"]);
+        let last = end.pop().unwrap();
+        assert_eq!(last == "(the rest is not shown)", is_cut, "{last}");
+        let is_whole = |line: &&str| output.contains(line);
+        assert!(end.iter().all(is_whole), "{end:?}");
     }
 }
 
@@ -270,9 +278,9 @@ fn drops_colors_of_solutions() {
     let runner = runner(stub("print \x1b[31mred\x1b[0m"));
     let mut view = View::new(&runner, &cases);
     finish(&mut view, 0);
-    view.wrap(0, 80);
-    let lines = &view.columns.lines;
-    assert!(lines.contains(&"red".to_owned()), "{lines:?}");
+    let screen = view.draw((10, 80));
+    let line = screen.iter().find(|line| line.contains("red")).unwrap();
+    assert!(!line.contains("\x1b[31m"), "{line:?}");
 }
 
 #[test]
@@ -296,6 +304,6 @@ fn toggles_diff() {
         }
         // An earlier failure does not replace the case that the user looks at.
         finish(&mut view, 0);
-        assert_eq!(view.selected(), 1);
+        assert_eq!(selected(&draw(&mut view, (20, 80))), "b.in");
     }
 }

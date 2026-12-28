@@ -46,78 +46,101 @@ fn titles_keep_the_width_of_borders() {
     }
 }
 
-/// Applies an action in a column and a row to a bar in column 9 from row 2, and returns the top.
-fn act(bar: &mut ScrollBar, action: Action, column: usize, row: usize) -> usize {
-    let mouse = Mouse {
-        action,
-        row,
-        column,
-    };
-    if let Some(top) = bar.handle(mouse) {
-        bar.top = top;
-    }
-    bar.top
+/// A text with a scroll bar in column 9 from row 2.
+struct Text {
+    bar: ScrollBar,
+    top: usize,
+    page: usize,
+    rows: usize,
 }
 
-/// Returns a bar whose thumb takes 2 of 10 lines.
-fn bar(top: usize) -> ScrollBar {
-    let mut bar = ScrollBar::default();
-    bar.update((2, 9), top, 10, 50);
-    bar
+impl Text {
+    fn new(top: usize, page: usize, rows: usize) -> Self {
+        let mut text = Self {
+            bar: ScrollBar::default(),
+            top,
+            page,
+            rows,
+        };
+        text.draw();
+        text
+    }
+
+    /// Draws the bar for the current top.
+    fn draw(&mut self) -> Vec<char> {
+        self.bar.update((2, 9), self.top, self.page, self.rows);
+        self.bar.draw()
+    }
+
+    /// Applies an action in a column and a row, and returns the top.
+    fn act(&mut self, action: Action, column: usize, row: usize) -> usize {
+        let mouse = Mouse {
+            action,
+            row,
+            column,
+        };
+        self.top = self.bar.handle(mouse).unwrap_or(self.top);
+        self.draw();
+        self.top
+    }
+}
+
+/// Returns a text whose bar has a thumb of 2 in 10 lines.
+fn text(top: usize) -> Text {
+    Text::new(top, 10, 50)
 }
 
 #[test]
 fn clicks_jump() {
-    let mut bar = bar(0);
+    let mut text = text(0);
     // The thumb is centered on the click.
-    assert_eq!(act(&mut bar, Action::Press, 9, 7), 20);
-    assert_eq!(bar.draw()[4..6], ['┃', '┃']);
+    assert_eq!(text.act(Action::Press, 9, 7), 20);
+    assert_eq!(text.draw()[4..6], ['┃', '┃']);
     // The thumb is there already.
-    assert_eq!(act(&mut bar, Action::Press, 9, 6), 20);
-    assert_eq!(act(&mut bar, Action::Press, 10, 11), 40);
-    assert_eq!(act(&mut bar, Action::Press, 8, 2), 0);
+    assert_eq!(text.act(Action::Press, 9, 6), 20);
+    assert_eq!(text.act(Action::Press, 10, 11), 40);
+    assert_eq!(text.act(Action::Press, 8, 2), 0);
     for (column, row) in [(7, 7), (11, 7), (9, 1), (9, 12)] {
-        assert_eq!(act(&mut bar, Action::Press, column, row), 0);
-        assert_eq!(act(&mut bar, Action::Drag, column, 7), 0);
+        assert_eq!(text.act(Action::Press, column, row), 0);
+        assert_eq!(text.act(Action::Drag, column, 7), 0);
     }
 }
 
 #[test]
 fn drags() {
-    let mut bar = bar(1);
-    assert_eq!(act(&mut bar, Action::Drag, 9, 7), 1);
+    let mut text = text(1);
+    assert_eq!(text.act(Action::Drag, 9, 7), 1);
     // Holding the second line of the thumb doesn't move it.
-    assert_eq!(act(&mut bar, Action::Press, 9, 3), 1);
-    assert_eq!(act(&mut bar, Action::Drag, 9, 3), 1);
-    assert_eq!(act(&mut bar, Action::Drag, 9, 4), 5);
+    assert_eq!(text.act(Action::Press, 9, 3), 1);
+    assert_eq!(text.act(Action::Drag, 9, 3), 1);
+    assert_eq!(text.act(Action::Drag, 9, 4), 5);
     // The mouse can leave the bar.
-    assert_eq!(act(&mut bar, Action::Drag, 50, 99), 40);
-    assert_eq!(act(&mut bar, Action::Drag, 0, 0), 0);
-    act(&mut bar, Action::Release, 0, 0);
-    assert_eq!(act(&mut bar, Action::Drag, 9, 7), 0);
+    assert_eq!(text.act(Action::Drag, 50, 99), 40);
+    assert_eq!(text.act(Action::Drag, 0, 0), 0);
+    text.act(Action::Release, 0, 0);
+    assert_eq!(text.act(Action::Drag, 9, 7), 0);
 }
 
 #[test]
 fn wheel_scrolls() {
-    let mut bar = bar(38);
-    assert_eq!(act(&mut bar, Action::WheelDown, 0, 0), 40);
-    assert_eq!(act(&mut bar, Action::WheelUp, 0, 0), 37);
-    bar.top = 2;
-    assert_eq!(act(&mut bar, Action::WheelUp, 0, 0), 0);
-    assert_eq!(act(&mut bar, Action::WheelDown, 0, 0), 3);
+    let mut text = text(38);
+    assert_eq!(text.act(Action::WheelDown, 0, 0), 40);
+    assert_eq!(text.act(Action::WheelUp, 0, 0), 37);
+    let mut text = self::text(2);
+    assert_eq!(text.act(Action::WheelUp, 0, 0), 0);
+    assert_eq!(text.act(Action::WheelDown, 0, 0), 3);
 }
 
 #[test]
 fn mouse_moves_thumb_where_it_points() {
     for page in 1..12 {
         for rows in 0..60 {
-            let mut bar = ScrollBar::default();
-            bar.update((0, 0), 0, page, rows);
+            let mut text = Text::new(0, page, rows);
             for row in 0..page {
-                let top = act(&mut bar, Action::Press, 0, row);
+                let top = text.act(Action::Press, 9, row + 2);
                 assert!(top <= rows.saturating_sub(page));
                 let is_bar = rows >= 2 * page && page > 1;
-                assert!(!is_bar || bar.draw()[row] == '┃', "{page} {rows} {row}");
+                assert!(!is_bar || text.draw()[row] == '┃', "{page} {rows} {row}");
             }
         }
     }

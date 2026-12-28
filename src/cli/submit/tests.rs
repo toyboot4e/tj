@@ -11,70 +11,63 @@ const FORM: &str = "<input name='csrf_token' value='t'><div id='select-lang'>\
     <div id='select-lang-abc300_a'><select><option value='1'>C++ (GCC)</option>\
     <option value='2'>C++ (Clang)</option></select></div></div>";
 
-#[test]
-fn language_queries() {
-    let find = |query: &str| {
-        let languages = [("cpp", "C++17"), ("cpp23", "C++23"), ("rust", "Rust")]
-            .map(|(id, name)| yukicoder::Language {
-                id: id.into(),
-                name: name.into(),
-                ver: String::new(),
-            })
-            .into();
-        find_language(languages, query).ok().map(|l| l.id)
-    };
-    assert_eq!(find("cpp").as_deref(), Some("cpp"));
-    assert_eq!(find("c++23").as_deref(), Some("cpp23"));
-    assert_eq!(find("RUST").as_deref(), Some("rust"));
-    assert_eq!(find("c++"), None);
-    assert_eq!(find(""), None);
-    assert_eq!(find("java"), None);
-}
-
-#[test]
-fn submits_without_asking() {
+/// Submits to yukicoder with a language, and returns the ID of the one that is sent.
+fn submit_to_yukicoder(query: &str) -> Option<String> {
     let session = Session {
         atcoder: None,
         yukicoder: Some("x".into()),
     };
-    let client = Client::fake(session, |url| {
-        let page = match url {
+    let (client, requests) = Client::recording(session, |_, url| {
+        let body = match url {
             "https://yukicoder.me/api/v1/languages" => {
-                r#"[{"Id": "cpp", "Name": "C++", "Ver": "1"}]"#
+                r#"[{"Id": "cpp", "Name": "C++17", "Ver": "1"},
+                    {"Id": "cpp23", "Name": "C++23", "Ver": "1"},
+                    {"Id": "rust", "Name": "Rust", "Ver": "1"}]"#
             }
             "https://yukicoder.me/api/v1/problems/no/1" => r#"{"ProblemId": 5}"#,
             "https://yukicoder.me/api/v1/problems/5/submit" => "submitted",
-            _ => return None,
+            _ => unreachable!("{url}"),
         };
-        Some(page.to_owned())
+        Response {
+            status: 200,
+            location: None,
+            body: body.into(),
+        }
     });
     let file = files::temporary(b"x").unwrap();
     let submit = Submit {
         file: Some(file.path().to_owned()),
         url: Some("https://yukicoder.me/problems/no/1".into()),
-        language: Some("cpp".into()),
+        language: Some(query.into()),
         no_watch: false,
         test: false,
         command: None,
         yes: true,
     };
-    assert!(submit.run(&client).unwrap());
+    let result = submit.run(&client);
+    let submission = requests
+        .try_iter()
+        .find(|request| request.method() == "POST");
+    assert_eq!(
+        result.is_ok_and(|is_accepted| is_accepted),
+        submission.is_some()
+    );
+    let body = String::from_utf8(submission?.into_body()).unwrap();
+    let (_, language) = body.split_once("name=\"lang\"\r\n\r\n").unwrap();
+    Some(language.lines().next().unwrap().to_owned())
 }
 
 #[test]
-fn extensions_match_languages() {
-    let names = [
-        "C23 (GCC 14.2.0)",
-        "C++23 (GCC 15.2.0)",
-        "Java24 (OpenJDK 24.0.2)",
-        "JavaScript (Deno 2.4.5)",
-        "Go 1.18 (gccgo 15.2.0)",
-        "Django",
-    ];
-    for (extension, expected) in [("cpp", names[1]), ("java", names[2]), ("go", names[4])] {
-        let known = ATCODER_LANGUAGES.iter().find(|(e, _)| *e == extension);
-        let found = matching(names.to_vec(), known.unwrap().1, |name| ("", name));
-        assert_eq!(found, [expected], "{extension}");
+fn language_queries() {
+    for (query, expected) in [
+        ("cpp", Some("cpp")),
+        ("c++23", Some("cpp23")),
+        ("RUST", Some("rust")),
+        ("c++", None),
+        ("", None),
+        ("java", None),
+    ] {
+        assert_eq!(submit_to_yukicoder(query).as_deref(), expected, "{query}");
     }
 }
 

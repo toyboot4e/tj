@@ -4,17 +4,12 @@ use console::Key;
 use insta::assert_snapshot;
 
 use super::{
-    CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Cells, Layout, Phase, ScrollBar,
-    Status, Table, Title, View, mark_rank, paint, rating_color,
+    CTRL_B, CTRL_D, CTRL_E, CTRL_F, CTRL_Q, CTRL_U, CTRL_Y, Phase, Status, Table, Title, View,
 };
 use crate::{
     cli::screen::{Action, Mouse},
-    judge::atcoder::{Account, Standings},
+    judge::atcoder::{Account, Row, Standings},
 };
-
-fn text(cells: &Cells) -> String {
-    cells.iter().map(|(text, _)| text.as_str()).collect()
-}
 
 const STANDINGS: &str = r#"{"Fixed": false, "TaskInfo": [
     {"Assignment": "A", "TaskName": "First", "TaskScreenName": "x_a"},
@@ -67,84 +62,8 @@ fn users(view: &mut View, page: usize) -> Vec<&'static str> {
 }
 
 #[test]
-fn formats_row() {
-    let standings = standings();
-    for (is_compact, expected) in [
-        (
-            false,
-            ["4", "me", "300.50", "10:05+1", "1:23", "10:05+1", "-2?"],
-        ),
-        (true, ["4", "me", "300.50", "10:05+1", "✓", "+1", "-2?"]),
-    ] {
-        let line = text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[3]));
-        assert_eq!(
-            line.replace('│', " ")
-                .split_whitespace()
-                .collect::<Vec<_>>(),
-            expected
-        );
-    }
-}
-
-#[test]
-fn shows_performances() {
-    let mut standings = standings();
-    assert!(
-        !Layout::new(&standings, false)
-            .header(&standings)
-            .contains("perf")
-    );
-    standings.rows[3].performance = Some(987);
-    for is_compact in [false, true] {
-        let header = Layout::new(&standings, is_compact).header(&standings);
-        let end = header.find("perf").unwrap() + 4;
-        assert!(
-            text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[3]))[..end]
-                .ends_with(" 987")
-        );
-        // The columns stay aligned for users without one.
-        let blank =
-            text(&Layout::new(&standings, is_compact).cells(&standings, &standings.rows[0]));
-        assert_eq!(blank.chars().count(), header.chars().count());
-    }
-}
-
-#[test]
-fn rating_colors() {
-    // The lowest rating of each color on AtCoder.
-    let limits = [-1, 0, 1, 400, 800, 1200, 1600, 2000, 2400, 2800];
-    for pair in limits.windows(2) {
-        assert_ne!(rating_color(pair[0]), rating_color(pair[1]), "{pair:?}");
-        assert_eq!(rating_color(pair[0]), rating_color(pair[1] - 1), "{pair:?}");
-    }
-    assert_eq!(rating_color(0), "");
-    assert_eq!(rating_color(4000), rating_color(2800));
-}
-
-#[test]
-fn painting_keeps_text() {
-    let standings = standings();
-    let mut cells = Layout::new(&standings, false).cells(&standings, &standings.rows[3]);
-    let plain = text(&cells);
-    for code in ["", "1"] {
-        let painted = paint(&cells, code);
-        assert_eq!(console::strip_ansi_codes(&painted), plain);
-    }
-    mark_rank(&mut cells, "★", "33");
-    assert_eq!(text(&cells), plain.replacen(' ', "★", 1));
-    // A rank that fills its column stays.
-    cells[0].0 = "12345 ".into();
-    mark_rank(&mut cells, "★", "33");
-    assert!(text(&cells).starts_with("12345 "));
-}
-
-#[test]
 fn scrolls() {
-    let mut view = View {
-        only_favorites: false,
-        top: 0,
-        bar: ScrollBar::default(),
-    };
+    let mut view = View::new(false);
     let mut press = |key| {
         view.press(&key, &standings(), &account(), 2);
         users(&mut view, 2)
@@ -179,12 +98,9 @@ fn scrolls() {
 
 #[test]
 fn fits_window() {
-    let mut view = View {
-        only_favorites: false,
-        top: 9,
-        bar: ScrollBar::default(),
-    };
+    let mut view = View::new(false);
     let mut standings = standings();
+    view.press(&Key::End, &standings, &account(), 1);
     for size in [(1, 1), (3, 5), (5, 12), (6, 60), (30, 200)] {
         let screen = draw(&mut view, &standings, size);
         assert_eq!(screen.len(), size.0);
@@ -242,42 +158,43 @@ fn shows_updates() {
 fn half_pages() {
     let mut standings = standings();
     let row = standings.rows[0].clone();
-    standings.rows = vec![row; 30];
-    let mut view = View {
-        only_favorites: false,
-        top: 0,
-        bar: ScrollBar::default(),
-    };
+    standings.rows = (1..=30)
+        .map(|rank| Row {
+            rank,
+            ..row.clone()
+        })
+        .collect();
+    let mut view = View::new(false);
     view.press(&Key::Char(CTRL_D), &standings, &account(), 10);
-    assert_eq!(view.top, 5);
+    let screen = draw(&mut view, &standings, (15, 200));
+    let first = console::strip_ansi_codes(&screen[4]).into_owned();
+    assert!(first.starts_with("│    6 first "), "{first}");
 }
 
 #[test]
 fn uses_the_whole_window() {
-    let mut view = View {
-        only_favorites: false,
-        top: 0,
-        bar: ScrollBar::default(),
-    };
     let standings = standings();
-    let table = Layout::new(&standings, false)
-        .header(&standings)
+    let screen = draw(&mut View::new(false), &standings, (6, 200));
+    let table = console::strip_ansi_codes(&screen[1])
+        .trim_end()
         .chars()
         .count();
-    for (width, is_compact) in [(table + 3, false), (table + 2, true)] {
-        let screen = draw(&mut view, &standings, (6, width));
+    for (width, is_compact) in [(table, false), (table - 1, true)] {
+        let screen = draw(&mut View::new(false), &standings, (6, width));
         assert_eq!(screen[2].contains('✓'), is_compact, "{width}");
     }
 
     // The bar is the right border, and its neighbors count too.
-    draw(&mut view, &standings, (7, 200));
-    for (column, is_hit) in [(table + 1, true), (table + 3, true), (table + 4, false)] {
-        let mouse = Mouse {
+    for (column, is_hit) in [(table - 2, true), (table, true), (table + 1, false)] {
+        let mut view = View::new(false);
+        draw(&mut view, &standings, (7, 200));
+        view.handle(Mouse {
             action: Action::Press,
             row: 5,
             column,
-        };
-        assert_eq!(view.bar.handle(mouse).is_some(), is_hit, "{column}");
+        });
+        let is_moved = users(&mut view, 2) != ["first", "friend"];
+        assert_eq!(is_moved, is_hit, "{column}");
     }
 }
 
@@ -308,5 +225,22 @@ fn draws_every_row_without_a_window() {
     │    3 third  │      0           │             │
     │❯   4 me     │ 300.50   10:05+1 │   ✓  +1 -2? │
     ╰─────────────┴──────────────────┴─────────────╯
+    ");
+
+    // Users without a performance and ranks that fill their column keep the others aligned.
+    let mut standings = standings.clone();
+    standings.rows[1].rank = 12345;
+    standings.rows[3].performance = Some(987);
+    let rows: Vec<_> = standings.rows.iter().collect();
+    let lines = Table::new(&standings, &account, 65).draw("title", &rows);
+    assert_snapshot!(console::strip_ansi_codes(&lines.join("\n")), @"
+    ╭─ title ─────┬───────────────────────┬─────────────╮
+    │ rank user   │ points      time perf │   A   B   C │
+    ├─────────────┼───────────────────────┼─────────────┤
+    │    1 first  │      0                │             │
+    │12345 friend │      0                │             │
+    │    3 third  │      0                │             │
+    │❯   4 me     │ 300.50   10:05+1  987 │   ✓  +1 -2? │
+    ╰─────────────┴───────────────────────┴─────────────╯
     ");
 }
