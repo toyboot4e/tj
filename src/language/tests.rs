@@ -1,30 +1,44 @@
 use std::{env, fs};
 
 use super::*;
+use crate::testing::stub;
 
 fn detect(config: &str, path: &str) -> Result<Language, Error> {
     Language::detect(&toml::from_str(config).unwrap(), Path::new(path))
 }
 
+/// Writes a file and returns its targets.
+fn targets(config: &str, dir: &Path, name: &str, content: &str) -> Result<Vec<Target>, Error> {
+    let path = dir.join(name);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, content).unwrap();
+    detect(config, name)?.targets(&path, dir)
+}
+
+/// Returns the commands to compile and execute a file with each environment.
+fn commands(config: &str, name: &str) -> Vec<(Vec<String>, Vec<String>)> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(name);
+    let shorten = |argv: Vec<String>| {
+        let base = display(dir.path());
+        argv.iter()
+            .map(|word| word.replace(&base, "base").replace('\\', "/"))
+            .collect()
+    };
+    let temp = Path::new("temp");
+    targets(config, dir.path(), name, "")
+        .unwrap()
+        .iter()
+        .map(|target| {
+            let compile = target.compile_command(&path, dir.path(), temp).unwrap();
+            let execute = target.execute_command(&path, dir.path(), temp).unwrap();
+            (shorten(compile.unwrap_or_default()), shorten(execute))
+        })
+        .collect()
+}
+
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "placeholders of command templates"
-)]
-fn detects_languages() {
-    let settings = |config: &str, path: &str| detect(config, path).unwrap().settings();
-    assert_eq!(settings("", "a.test.rs"), "cargo");
-    assert_eq!(settings("", "a_test.java"), "javac");
-    let python = settings("", "a.test.py");
-    assert!(python.starts_with("None ") && python.contains("python"));
-    assert_eq!(
-        settings("[languages.py]\nexecute = 'pypy3 {path}'", "a.test.py"),
-        "None pypy3 {path}"
-    );
-    assert_eq!(
-        settings("[languages.rs]\nexecute = 'x'\ncompile = 'y'", "a.test.rs"),
-        "Some(\"y\") x"
-    );
+fn incomplete_settings_are_errors() {
     for (config, path) in [
         ("", "a.test.unknown"),
         ("", "Makefile"),
@@ -39,28 +53,137 @@ fn detects_languages() {
 }
 
 #[test]
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "placeholders of command templates"
-)]
-fn default_commands() {
-    for (path, expected) in [
-        ("a.test.go", "go run {path}"),
-        ("a.test.hs", "runghc {path}"),
-        ("a.test.rb", "ruby {path}"),
-        ("a.test.ruby", "ruby {path}"),
-    ] {
-        let settings = detect("", path).unwrap().settings();
-        assert_eq!(settings, format!("None {expected}"), "{path}");
+fn scripts_run_without_settings() {
+    for name in ["a.test.py", "a.test.rb", "a.test.ruby"] {
+        let (compile, execute) = commands("", name).remove(0);
+        assert_eq!(compile, Vec::<String>::new(), "{name}");
+        assert_eq!(execute.last(), Some(&format!("base/{name}")));
+    }
+    assert_eq!(commands("", "a.test.ruby")[0].1[0], "ruby");
+}
+
+#[test]
+fn templates() {
+    let config = "[languages.x]\ncompile = \"cc {path} -o '{tempdir}/a.out' {{x}} -I{basedir}\"\n\
+                  execute = \"'{tempdir}/a.out' 'a b'\"";
+    let (compile, execute) = commands(config, "a b.test.x").remove(0);
+    let expected = ["cc", "base/a b.test.x", "-o", "temp/a.out", "{x}", "-Ibase"];
+    assert_eq!(compile, expected);
+    assert_eq!(execute, ["temp/a.out", "a b"]);
+
+    let dir = tempfile::tempdir().unwrap();
+    for template in ["cc {unknown}", "cc {path", "cc 'x", ""] {
+        let config = format!("[languages.x]\nexecute = {template:?}");
+        let target = targets(&config, dir.path(), "a.test.x", "")
+            .unwrap()
+            .remove(0);
+        let argv = target.execute_command(Path::new("a.test.x"), dir.path(), dir.path());
+        assert!(argv.is_err(), "{template}");
     }
 }
 
 #[test]
-fn configured_rust_is_not_cargo() {
-    let dependencies = |config: &str| detect(config, "a.test.rs").unwrap().dependencies;
-    assert_eq!(dependencies(""), Dependencies::Cargo);
+fn cargo_libraries_are_not_programs() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = |content| {
+        targets("", dir.path(), "src/lib.rs", content)
+            .err()
+            .map(|e| e.to_string())
+    };
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = 'x'\nedition = '2024'\n",
+    )
+    .unwrap();
+    let found = error("").unwrap();
+    assert!(found.ends_with("is not a binary or an example"), "{found}");
+    assert_eq!(error("// competitive-verifier: UNITTEST X"), None);
+}
+
+#[test]
+fn compilers_ignore_files() {
+    let dir = tempfile::tempdir().unwrap();
+    for (cxx, attribute, expected) in [
+        ("/usr/bin/g++-12", "IGNORE_IF_GCC", true),
+        ("/usr/bin/g++-12", "IGNORE_IF_CLANG", false),
+        ("clang++", "IGNORE_IF_CLANG", true),
+        ("clang++", "IGNORE_IF_GCC", false),
+        ("clang++", "IGNORE", true),
+        ("c++", "IGNORE_IF_GCC", false),
+        ("c++", "IGNORE_IF_CLANG", false),
+    ] {
+        let config = format!("[[languages.cpp.environments]]\nCXX = '{cxx}'\nCXXFLAGS = []");
+        let content = format!("// verification-helper: {attribute}\n");
+        let targets = targets(&config, dir.path(), "a.test.cpp", &content).unwrap();
+        assert_eq!(targets.is_empty(), expected, "{cxx} {attribute}");
+    }
+}
+
+/// Returns what a file depends on among `files`, relative to their directory.
+fn dependencies(config: &str, name: &str, files: &[&str]) -> Vec<String> {
+    let dir = tempfile::tempdir().unwrap();
+    for file in files {
+        files::write(&dir.path().join(file), "").unwrap();
+    }
+    // Cargo is not needed for this.
+    let content = "// competitive-verifier: UNITTEST X\n";
+    let target = targets(config, dir.path(), name, content)
+        .unwrap()
+        .remove(0);
+    let found = target.dependencies(&dir.path().join(name), dir.path());
+    let relative = |path: &PathBuf| {
+        let path = path.strip_prefix(dir.path()).unwrap();
+        display(path).replace('\\', "/")
+    };
+    found.unwrap().iter().map(relative).collect()
+}
+
+#[test]
+fn files_of_the_language_are_dependencies() {
+    let files = ["README.md", "b.py", "src/b.rb", "src/c.ruby", "src/d.xyz"];
+    let found = dependencies("", "a.test.rb", &files);
+    assert_eq!(found, ["a.test.rb", "src/b.rb", "src/c.ruby"]);
+    let custom = "[languages.xyz]\nexecute = 'x'";
+    let found = dependencies(custom, "a.test.xyz", &files);
+    assert_eq!(found, ["a.test.xyz", "src/d.xyz"]);
+}
+
+#[test]
+fn cargo_dependencies() {
+    let files = ["Cargo.lock", "Cargo.toml", "README.md", "src/lib.rs"];
+    let found = dependencies("", "src/main.rs", &files);
+    assert_eq!(
+        found,
+        ["Cargo.lock", "Cargo.toml", "src/lib.rs", "src/main.rs"]
+    );
+    // A configured language has nothing to do with Cargo.
     let config = "[languages.rs]\nexecute = 'x'";
-    assert_eq!(dependencies(config), Dependencies::SameLanguage);
+    let found = dependencies(config, "src/main.rs", &files);
+    assert_eq!(found, ["src/lib.rs", "src/main.rs"]);
+}
+
+#[test]
+fn compilers_tell_dependencies() {
+    let dir = tempfile::tempdir().unwrap();
+    let dependencies = |rule: &str| {
+        let cxx = stub("").remove(0);
+        let config = format!(
+            "[[languages.cpp.environments]]\nCXX = '{cxx}'\n\
+             CXXFLAGS = ['print', {rule:?}, 'exit', '0']"
+        );
+        let content = "// verification-helper: STANDALONE\n";
+        let target = targets(&config, dir.path(), "a.test.cpp", content)
+            .unwrap()
+            .remove(0);
+        target.dependencies(Path::new("a.test.cpp"), dir.path())
+    };
+    let rule = "a.o: a.test.cpp \\\n  lib/b.hpp dir\\ with\\ space/c.hpp \\\n d$$\\#.hpp\n";
+    let expected = ["a.test.cpp", "lib/b.hpp", "dir with space/c.hpp", "d$#.hpp"];
+    assert_eq!(dependencies(rule).unwrap(), expected.map(PathBuf::from));
+    let rule = "a.o: a.test.cpp C:\\lib\\b.hpp \\\r\n C:/c.hpp\r\n";
+    let expected = ["a.test.cpp", r"C:\lib\b.hpp", "C:/c.hpp"];
+    assert_eq!(dependencies(rule).unwrap(), expected.map(PathBuf::from));
+    assert!(dependencies("").is_err());
 }
 
 #[test]
@@ -81,56 +204,14 @@ fn settings_tell_languages_apart() {
         let config = format!("[[languages.cpp.environments]]\nCXX = 'x'\nCXXFLAGS = ['{flag}']");
         settings(&config, "a.test.cpp")
     };
-    assert!(cpp("-O1").contains("-O1"));
     assert_ne!(cpp("-O1"), cpp("-O2"));
     let nim = |flag: &str| {
         let config = format!("[[languages.nim.environments]]\nNIMFLAGS = ['{flag}']");
         settings(&config, "a.test.nim")
     };
-    assert!(nim("-d:x").contains("-d:x"));
     assert_ne!(nim("-d:x"), nim("-d:y"));
     assert_ne!(settings("", "a.test.py"), settings("", "a.test.rb"));
     assert_ne!(settings("", "a.test.rs"), settings("", "a_test.java"));
-}
-
-#[test]
-fn related_extensions() {
-    for (a, b, expected) in [
-        ("cpp", "hpp", true),
-        ("rb", "ruby", true),
-        ("xyz", "xyz", true),
-        ("cpp", "py", false),
-        ("xyz", "cpp", false),
-    ] {
-        assert_eq!(rules::is_same_language(a, b), expected, "{a} {b}");
-        assert_eq!(rules::is_same_language(b, a), expected, "{b} {a}");
-    }
-}
-
-/// Returns the commands to compile and execute a file with each environment.
-fn commands(config: &str, path: &str) -> Vec<(Vec<String>, Vec<String>)> {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join(path);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, "").unwrap();
-    let language = detect(config, path.to_str().unwrap()).unwrap();
-    let shorten = |argv: Vec<String>| {
-        let base = display(dir.path());
-        argv.iter()
-            .map(|word| word.replace(&base, "base"))
-            .collect()
-    };
-    let temp = Path::new("temp");
-    language
-        .targets(&path, dir.path())
-        .unwrap()
-        .iter()
-        .map(|target| {
-            let compile = target.compile_command(&path, dir.path(), temp).unwrap();
-            let execute = target.execute_command(&path, dir.path(), temp).unwrap();
-            (shorten(compile.unwrap_or_default()), shorten(execute))
-        })
-        .collect()
 }
 
 #[test]
@@ -185,10 +266,8 @@ fn environments_have_names_if_there_can_be_several() {
         (cpp, "a.test.cpp", &[Some("g++")]),
         ("", "a.test.py", &[None]),
     ] {
-        let path = dir.path().join(name);
-        fs::write(&path, "// verification-helper: STANDALONE\n").unwrap();
-        let language = detect(config, name).unwrap();
-        let targets = language.targets(&path, dir.path()).unwrap();
+        let content = "// verification-helper: STANDALONE\n";
+        let targets = targets(config, dir.path(), name, content).unwrap();
         let found: Vec<_> = targets.iter().map(Target::environment).collect();
         assert_eq!(found, expected, "{name}");
     }

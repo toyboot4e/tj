@@ -145,6 +145,3 @@ impl CargoTarget {
         ]
     }
 }
-
-#[cfg(test)]
-mod tests;

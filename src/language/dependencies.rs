@@ -49,6 +49,3 @@ impl Dependencies {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

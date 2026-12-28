@@ -234,6 +234,3 @@ fn parse_make_rule(rule: &str) -> Result<Vec<PathBuf>, language::Error> {
     }
     Ok(found)
 }
-
-#[cfg(test)]
-mod tests;

@@ -121,6 +121,3 @@ fn format_word(
     result.push_str(rest);
     Ok(result)
 }
-
-#[cfg(test)]
-mod tests;
