@@ -1,10 +1,23 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
-use crate::session::Session;
+use crate::{judge, session::Session};
 
 fn problem(path: &str) -> Option<Problem> {
-    Problem::from_path(&path.split('/').collect::<Vec<_>>())
+    let problem = judge::Problem::from_url(&format!("https://codeforces.com/{path}"));
+    match problem.ok()? {
+        judge::Problem::Codeforces(problem) => Some(problem),
+        problem => unreachable!("{problem:?}"),
+    }
+}
+
+/// Creates a client that gets the same response from the API to each request.
+fn client(response: &str) -> Client {
+    let response = response.to_owned();
+    Client::fake(Session::default(), move |url| {
+        assert!(url.starts_with("https://codeforces.com/api/"), "{url}");
+        Some(response.clone())
+    })
 }
 
 #[test]
@@ -25,7 +38,7 @@ fn urls() {
     for path in [
         "contest/1900",
         "contest/x/problem/A",
-        "contest/1900/problem/A?",
+        "contest/1900/problem/A.",
         "contest/1900/problem/",
         "blog/entry/1",
     ] {
@@ -35,10 +48,10 @@ fn urls() {
 
 #[test]
 fn contests() {
-    let body = br#"{"status": "OK", "result": {"contest": {"id": 1900, "name": "Round"},
+    let body = r#"{"status": "OK", "result": {"contest": {"id": 1900, "name": "Round"},
         "problems": [{"index": "F1", "name": "Easy"}], "rows": []}}"#;
-    let id = ContestId::from_path(&["contest", "1900"]).unwrap();
-    let (contest, tasks) = id.with_problems(parse(body).unwrap());
+    let id = judge::ContestId::parse("1900").unwrap();
+    let (contest, tasks) = id.fetch(&client(body)).unwrap();
     assert_eq!((&*contest.id, &*contest.title), ("1900", "Round"));
     assert_eq!(contest.url, "https://codeforces.com/contest/1900");
     assert_eq!((&*tasks[0].id, &*tasks[0].label), ("1900F1", "F1"));
@@ -50,14 +63,16 @@ fn contests() {
 
 #[test]
 fn api_errors() {
-    let error = parse::<Standings>(br#"{"status": "FAILED", "comment": "not found"}"#);
+    let fetch = |response| submissions(&client(response), "me");
+    let error = fetch(r#"{"status": "FAILED", "comment": "not found"}"#);
     assert!(matches!(error, Err(Error::Refused(comment)) if comment == "not found"));
-    let error = parse::<Standings>(b"<html>");
-    assert!(matches!(error, Err(Error::Unexpected(_))));
+    assert!(matches!(fetch("<html>"), Err(Error::Unexpected(_))));
 }
 
-fn submission(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> Submission {
-    serde_json::from_str(&submission_json(id, index, verdict, testset)).unwrap()
+/// Creates a client that gets the given submissions.
+fn submitted(submissions: &[String]) -> Client {
+    let submissions = submissions.join(", ");
+    client(&format!(r#"{{"status": "OK", "result": [{submissions}]}}"#))
 }
 
 fn submission_json(id: u64, index: &str, verdict: Option<&str>, testset: &str) -> String {
@@ -94,7 +109,8 @@ fn verdicts() {
             "compilation error",
         ),
     ] {
-        let submission = submission(1, "A", verdict, testset);
+        let client = submitted(&[submission_json(1, "A", verdict, testset)]);
+        let submission = submissions(&client, "me").unwrap().remove(0);
         assert_eq!(submission.is_judged(), is_judged, "{expected}");
         assert_eq!(submission.is_accepted(), verdict == Some("OK"));
         assert_eq!(
@@ -107,10 +123,14 @@ fn verdicts() {
 #[test]
 fn selects_new_submission_to_problem() {
     let problem = problem("contest/1900/problem/A").unwrap();
-    let submissions: Vec<_> = [(4, "B"), (3, "A"), (2, "A")]
-        .map(|(id, index)| submission(id, index, Some("OK"), "TESTS"))
-        .into();
-    let id = |newer_than| select(submissions.clone(), newer_than).map(|s| s.id);
+    let client = submitted(
+        &[(4, "B"), (3, "A"), (2, "A")]
+            .map(|(id, index)| submission_json(id, index, Some("OK"), "TESTS")),
+    );
+    let id = |newer_than| {
+        let submission = wait_for_verdict(&client, "me", newer_than, Duration::ZERO);
+        submission.ok().map(|submission| submission.id)
+    };
     assert_eq!(id(None), Some(4));
     assert_eq!(id(Some((&problem, 2))), Some(3));
     assert_eq!(id(Some((&problem, 3))), None);
@@ -144,7 +164,6 @@ fn gives_up_waiting() {
         assert_eq!(wait().unwrap().id, 3);
     }
 
-    let client = client(r#"{"status": "OK", "result": []}"#.to_owned());
-    let outcome = wait_for_verdict(&client, "me", None, Duration::ZERO);
+    let outcome = wait_for_verdict(&submitted(&[]), "me", None, Duration::ZERO);
     assert!(matches!(outcome, Err(Error::NoSubmissions(_))));
 }

@@ -3,9 +3,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::*;
 use crate::session::Session;
 
+/// Creates a client that gets the page at any URL.
+fn serve(html: &str) -> Client {
+    let html = html.to_owned();
+    Client::fake(session(), move |_| Some(html.clone()))
+}
+
+fn problem() -> Problem {
+    Problem {
+        contest: "abc300".into(),
+        task: "abc300_a".into(),
+    }
+}
+
 fn samples(statement: &str) -> Vec<(String, String)> {
-    parse_samples(&format!("<div id='task-statement'>{statement}</div>"))
-        .unwrap()
+    let page = format!("<div id='task-statement'>{statement}</div>");
+    let cases = problem().samples(&serve(&page)).unwrap();
+    cases
         .into_iter()
         .map(|c| {
             (
@@ -59,16 +73,19 @@ fn old_layouts() {
 
 #[test]
 fn no_samples() {
-    assert!(parse_samples("<div id='task-statement'><pre>1</pre></div>").is_err());
-    assert!(parse_samples("<h3>Sample Input 1</h3><pre>1</pre>").is_err());
+    for page in [
+        "<div id='task-statement'><pre>1</pre></div>",
+        "<h3>Sample Input 1</h3><pre>1</pre>",
+    ] {
+        assert!(problem().samples(&serve(page)).is_err(), "{page}");
+    }
 }
 
 #[test]
 fn contest_pages() {
-    assert_eq!(
-        parse_title("<title>AtCoder Beginner Contest 300 - AtCoder</title>").unwrap(),
-        "AtCoder Beginner Contest 300"
-    );
+    let client = serve("<title>AtCoder Beginner Contest 300 - AtCoder</title>");
+    let title = contest(&client, "abc300").unwrap().title;
+    assert_eq!(title, "AtCoder Beginner Contest 300");
     let row = |href: &str| {
         format!(
             "<div id='main-div'><table><tbody><tr>\
@@ -76,9 +93,9 @@ fn contest_pages() {
              <td>2 sec</td></tr></tbody></table></div>"
         )
     };
-    let tasks = parse_tasks(&row("/contests/abc300/tasks/abc300_a")).unwrap();
+    let tasks = |href: &str| tasks(&serve(&row(href)), "abc300");
     assert_eq!(
-        tasks,
+        tasks("/contests/abc300/tasks/abc300_a").unwrap(),
         [Task {
             id: "abc300_a".into(),
             label: "A".into(),
@@ -86,7 +103,7 @@ fn contest_pages() {
             url: "https://atcoder.jp/contests/abc300/tasks/abc300_a".into(),
         }]
     );
-    assert!(parse_tasks(&row("/contests/abc300/tasks/..")).is_err());
+    assert!(tasks("/contests/abc300/tasks/..").is_err());
 }
 
 fn submissions_page(status: &str) -> String {
@@ -129,9 +146,14 @@ fn verdicts() {
         (&waiting("AC"), None, None, "AC"),
     ] {
         let page = submissions_page(status);
-        let submissions = parse_submissions(&page).unwrap();
-        let submission = &submissions[0];
-        assert_eq!(submissions[1].task(), "B - Old");
+        let mut shown = vec![];
+        let result = wait_for_verdict(&serve(&page), "abc300", Duration::ZERO, |submissions| {
+            shown = submissions.to_vec();
+            Ok(())
+        });
+        let submission = &shown[0];
+        assert_eq!(shown[1].task(), "B - Old");
+        assert_eq!(result.is_ok(), submission.is_judged(), "{expected}");
         assert_eq!(submission.is_judged(), !status.contains("waiting-judge"));
         assert_eq!(submission.is_accepted(), status == JUDGED, "{expected}");
         assert_eq!(submission.verdict(), verdict, "{expected}");
@@ -146,10 +168,11 @@ fn verdicts() {
 #[test]
 fn no_submissions() {
     let filters = "<table><tbody><tr><td>Task</td></tr></tbody></table>";
-    assert_eq!(parse_submissions(filters).unwrap(), []);
+    let wait = |page: &str| wait_for_verdict(&serve(page), "abc300", Duration::ZERO, |_| Ok(()));
+    assert!(matches!(wait(filters), Err(Error::NoSubmissions(_))));
     let broken = "<table><tbody><tr><td class='submission-score'>0</td></tr></tbody></table>";
     assert!(matches!(
-        parse_submissions(broken),
+        wait(broken),
         Err(Error::MalformedSubmission("time"))
     ));
 }
@@ -190,11 +213,7 @@ fn downloads() {
         tasks(&client, "../x"),
         Err(Error::InvalidContest(_))
     ));
-    let problem = Problem {
-        contest: "abc300".into(),
-        task: "abc300_a".into(),
-    };
-    let samples = problem.samples(&client).unwrap();
+    let samples = problem().samples(&client).unwrap();
     assert_eq!(
         (&*samples[0].input, &*samples[0].output),
         (&b"1\n"[..], &b"2\n"[..])

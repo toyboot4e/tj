@@ -1,19 +1,29 @@
-use std::collections::HashMap;
-
-use super::{Contest, Predictor, positive, predictor};
+use super::{Predictor, predictor};
 use crate::{
     http::Client,
     judge::atcoder::{Row, Standings},
     session::Session,
 };
 
-fn contest(kind: &str, start_time: i64, rated_range: (i32, i32)) -> Contest {
-    Contest {
-        id: "x".into(),
-        kind: kind.into(),
-        start_time,
-        rated_range,
-    }
+/// Fetches the predictor of a contest with the given details and average performances.
+fn fetch(
+    kind: &str,
+    start_time: i64,
+    rated_range: (i32, i32),
+    averages: &str,
+) -> Option<Predictor> {
+    let contest = serde_json::json!({
+        "contestScreenName": "x", "contestType": kind, "startTime": start_time,
+        "ratedrange": rated_range,
+    });
+    let averages = averages.to_owned();
+    let client = Client::fake(Session::default(), move |url| match url {
+        "https://data.ac-predictor.com/contest-details.json" => Some(format!("[{contest}]")),
+        "https://data.ac-predictor.com/aperfs/x.json" => Some(averages.clone()),
+        _ => None,
+    });
+    assert!(predictor(&client, "unknown").unwrap().is_none());
+    predictor(&client, "x").unwrap()
 }
 
 /// Creates standings from the name, the rank, whether it is rated, and the number of submissions.
@@ -40,8 +50,8 @@ fn predict(predictor: &Predictor, users: &[(&str, u32, bool, u32)]) -> Vec<Optio
 
 #[test]
 fn predicts() {
-    let averages: HashMap<_, _> = [("a".into(), 1600.0), ("b".into(), 1600.0)].into();
-    let abc = Predictor::new(&contest("algorithm", 0, (-10000, 1999)), averages.clone());
+    let averages = r#"{"a": 1600, "b": 1600.0}"#;
+    let abc = fetch("algorithm", 0, (-10000, 1999), averages).unwrap();
     // Half of a win against two equal users is the middle.
     let tie = [("a", 1, true, 1), ("b", 1, true, 1)];
     assert_eq!(predict(&abc, &tie), [Some(1600); 2]);
@@ -60,12 +70,11 @@ fn predicts() {
     assert_eq!(predict(&abc, &unrated), expected);
     assert_eq!(predict(&abc, &[("x", 1, false, 1)]), [None]);
 
-    let strong = [("a".into(), 3000.0)].into();
-    let capped = Predictor::new(&contest("algorithm", 0, (-10000, 1999)), strong);
+    let capped = fetch("algorithm", 0, (-10000, 1999), r#"{"a": 3000}"#).unwrap();
     assert_eq!(predict(&capped, &[("a", 1, true, 1)]), [Some(2400)]);
 
     // Rated users without a submission don't count in heuristic contests.
-    let ahc = Predictor::new(&contest("heuristic", 0, (-10000, 10000)), averages);
+    let ahc = fetch("heuristic", 0, (-10000, 10000), averages).unwrap();
     let idle = [("a", 1, true, 1), ("b", 2, true, 0)];
     assert_eq!(predict(&ahc, &idle), [Some(1600), None]);
 }
@@ -81,36 +90,29 @@ fn newcomers() {
         ("algorithm", 1_761_955_200 + day, (-10000, 1999), 1200),
         ("heuristic", 1_761_955_200 + day, (-10000, 10000), 1000),
     ] {
-        let predictor = Predictor::new(&contest(kind, start, range), HashMap::new());
+        let predictor = fetch(kind, start, range, "{}").unwrap();
         let performance = predict(&predictor, &[("new", 1, true, 1)]);
         assert_eq!(performance, [Some(expected)], "{kind} {start} {range:?}");
     }
-    let div1 = Predictor::new(&contest("algorithm", 0, (1600, 2999)), HashMap::new());
-    assert_eq!(predict(&div1, &[("new", 1, true, 1)]), [Some(positive(0))]);
 }
 
 #[test]
-fn shows_positive_performances() {
-    assert_eq!([400, 1234].map(positive), [400, 1234]);
-    assert_eq!([0, -400, -2048].map(positive), [147, 54, 1]);
+fn performances_are_positive() {
+    let predict_against = |average: &str| {
+        let averages = format!(r#"{{"a": {average}, "b": {average}}}"#);
+        let predictor = fetch("algorithm", 0, (-10000, 1999), &averages).unwrap();
+        predict(&predictor, &[("a", 1, true, 1), ("b", 1, true, 1)])[0]
+    };
+    assert_eq!(predict_against("400"), Some(400));
+    assert_eq!(predict_against("0"), Some(147));
+    assert_eq!(predict_against("-400"), Some(54));
+
+    // Newcomers count as 0 in contests that are only for strong users.
+    let div1 = fetch("algorithm", 0, (1600, 2999), "{}").unwrap();
+    assert_eq!(predict(&div1, &[("new", 1, true, 1)]), [Some(147)]);
 }
 
 #[test]
-fn asks_only_for_rated_contests() {
-    let client = Client::fake(Session::default(), |url| {
-        Some(match url.rsplit('/').next()? {
-            "contest-details.json" => r#"[
-                {"contestScreenName": "abc1", "contestType": "algorithm", "startTime": 0,
-                 "ratedrange": [-10000, 1999]},
-                {"contestScreenName": "unrated", "contestType": "algorithm", "startTime": 0,
-                 "ratedrange": [1, 0]}]"#
-                .to_owned(),
-            "abc1.json" => r#"{"a": 1600, "b": -12.5}"#.to_owned(),
-            _ => return None,
-        })
-    });
-    let found = predictor(&client, "abc1").unwrap().unwrap();
-    assert_eq!(found.averages["b"], -12.5);
-    assert!(predictor(&client, "unrated").unwrap().is_none());
-    assert!(predictor(&client, "private").unwrap().is_none());
+fn unrated_contests_have_no_predictor() {
+    assert!(fetch("algorithm", 0, (1, 0), "{}").is_none());
 }

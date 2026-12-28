@@ -3,16 +3,17 @@ use std::io::Write as _;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::*;
-use crate::session::Session;
+use crate::{http::Response, session::Session};
 
 #[test]
 fn samples() {
-    let cases = parse_samples(
-        "<pre>x</pre><div class='sample'><h5>サンプル1</h5><div class='paragraph'>\
-         <h6>入力</h6><pre>1 2\n</pre><h6>出力</h6><pre>3\n</pre>\
-         <p>note</p><pre>y</pre></div></div>",
-    )
-    .unwrap();
+    let client = Client::fake(Session::default(), |_| {
+        let html = "<pre>x</pre><div class='sample'><h5>サンプル1</h5><div class='paragraph'>\
+            <h6>入力</h6><pre>1 2\n</pre><h6>出力</h6><pre>3\n</pre>\
+            <p>note</p><pre>y</pre></div></div>";
+        Some(html.to_owned())
+    });
+    let cases = Problem::Id(1).samples(&client).unwrap();
     assert_eq!(cases.len(), 1);
     assert_eq!(cases[0].input, b"1 2\n");
     assert_eq!(cases[0].output, b"3\n");
@@ -32,7 +33,13 @@ fn zip_archive() {
         zip.start_file(name, SimpleFileOptions::default()).unwrap();
         zip.write_all(name.as_bytes()).unwrap();
     }
-    let cases = parse_zip(zip.finish().unwrap().get_ref()).unwrap();
+    let zip = zip.finish().unwrap().into_inner();
+    let client = Client::fake_with(session("x"), move |_, _| Response {
+        status: 200,
+        location: None,
+        body: zip.clone(),
+    });
+    let cases = Problem::Number(9000).system_cases(&client).unwrap();
     assert_eq!(
         cases,
         [Case {
@@ -41,26 +48,42 @@ fn zip_archive() {
             output: b"test_out/a.txt".to_vec(),
         }]
     );
-    assert!(parse_zip(b"not a zip").is_err());
+}
+
+fn session(key: &str) -> Session {
+    Session {
+        atcoder: None,
+        yukicoder: Some(key.to_owned()),
+    }
 }
 
 #[test]
-fn multipart_body() {
-    let (content_type, body) = multipart(&[("lang", b"cpp"), ("source", b"tj-boundary")]);
-    assert_eq!(content_type, "multipart/form-data; boundary=tj-boundaryx");
-    assert_eq!(
-        String::from_utf8(body).unwrap(),
-        "--tj-boundaryx\r\nContent-Disposition: form-data; name=\"lang\"\r\n\r\ncpp\r\n\
-         --tj-boundaryx\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\n\
-         tj-boundary\r\n--tj-boundaryx--\r\n"
-    );
+fn sends_any_code() {
+    for code in ["int main() {}\n", "tj-boundary", "--tj-boundary--\r\n--"] {
+        let (client, requests) = Client::recording(session("x"), |_, _| Response {
+            status: 200,
+            location: None,
+            body: br#"{"ProblemId": 5}"#.to_vec(),
+        });
+        let problem = Problem::Id(5);
+        problem.submit(&client, "cpp", code.as_bytes()).unwrap();
+        let request = requests.try_iter().last().unwrap();
+        let content_type = request.headers()["content-type"].to_str().unwrap();
+        let boundary = content_type
+            .strip_prefix("multipart/form-data; boundary=")
+            .unwrap();
+        let body = str::from_utf8(request.body()).unwrap();
+        let parts: Vec<_> = body.split(&format!("--{boundary}")).collect();
+        let field = |name: &str, value: &str| {
+            format!("\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+        };
+        let expected = ["", &field("lang", "cpp"), &field("source", code), "--\r\n"];
+        assert_eq!(parts, expected);
+    }
 }
 
 fn client(key: Option<&str>) -> Client {
-    let session = Session {
-        atcoder: None,
-        yukicoder: key.map(str::to_owned),
-    };
+    let session = key.map_or_default(session);
     Client::fake(session, |url| {
         let page = match url {
             "https://yukicoder.me/problems/no/9000" => {

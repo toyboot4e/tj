@@ -34,8 +34,7 @@ fn parts_do_not_depend_on_the_spelling() {
         );
     }
     // Other versions and systems must agree.
-    assert_eq!(name(&Path::new("a").join("b")), "a/b");
-    assert_eq!(part(Path::new("a/b"), 100), 61);
+    assert_eq!(part(&Path::new("a").join("b"), 100), 61);
 }
 
 #[test]

@@ -413,6 +413,3 @@ fn params_header(params: &BTreeMap<String, toml::Value>) -> Result<String, Error
         })
         .collect()
 }
-
-#[cfg(test)]
-mod tests;

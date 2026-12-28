@@ -8,6 +8,7 @@ mod contest;
 #[cfg(unix)]
 mod demo;
 mod doctor;
+mod library_checker;
 mod live;
 mod manual;
 #[cfg(unix)]

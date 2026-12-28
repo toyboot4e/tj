@@ -1,45 +1,64 @@
+use std::sync::{Arc, Mutex};
+
 use super::*;
+use crate::session::Session;
+
+/// Returns the first page that the samples of a problem need.
+fn first_page(url: &str) -> Option<String> {
+    let requests = Arc::new(Mutex::new(vec![]));
+    let log = Arc::clone(&requests);
+    let client = Client::fake(Session::default(), move |url| {
+        log.lock().unwrap().push(url.to_owned());
+        None
+    });
+    let format = Format::new(DEFAULT_FORMAT).unwrap();
+    let problem = Problem::from_url(url).unwrap();
+    let result = problem.download(&client, Kind::Sample, Path::new("unused"), &format);
+    assert!(result.is_err(), "{url}");
+    let requests = requests.lock().unwrap();
+    requests.first().cloned()
+}
 
 #[test]
 fn urls() {
     for (url, expected) in [
         (
             "https://atcoder.jp/contests/abc300/tasks/abc300_a?lang=en",
-            "AtCoder(Problem { contest: \"abc300\", task: \"abc300_a\" })",
+            "https://atcoder.jp/contests/abc300/tasks/abc300_a",
         ),
         (
             "http://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=DSL_1_A&lang=jp",
-            "Aoj(Id(\"DSL_1_A\"))",
+            "https://judgedat.u-aizu.ac.jp/testcases/samples/DSL_1_A",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/problems/0423",
-            "Aoj(Id(\"0423\"))",
+            "https://judgedat.u-aizu.ac.jp/testcases/samples/0423",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/courses/library/4/CGL/3/CGL_3_B",
-            "Aoj(Id(\"CGL_3_B\"))",
+            "https://judgedat.u-aizu.ac.jp/testcases/samples/CGL_3_B",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/challenges/sources/JAG/Prelim/2881",
-            "Aoj(Id(\"2881\"))",
+            "https://judgedat.u-aizu.ac.jp/testcases/samples/2881",
         ),
         (
             "https://onlinejudge.u-aizu.ac.jp/services/room.html#RitsCamp19Day2/problems/a",
-            "Aoj(Arena { arena: \"RitsCamp19Day2\", letter: 'A' })",
+            "https://judgeapi.u-aizu.ac.jp/arenas/RitsCamp19Day2/problems",
         ),
         (
             "https://yukicoder.me/problems/no/499",
-            "Yukicoder(Number(499))",
+            "https://yukicoder.me/problems/no/499",
         ),
-        ("https://yukicoder.me/problems/1476", "Yukicoder(Id(1476))"),
         (
-            "https://judge.yosupo.jp/problem/unionfind",
-            "LibraryChecker(Problem { id: \"unionfind\" })",
+            "https://yukicoder.me/problems/1476",
+            "https://yukicoder.me/problems/1476",
         ),
     ] {
-        let problem = Problem::from_url(url).unwrap();
-        assert_eq!(format!("{problem:?}"), expected);
+        assert_eq!(first_page(url).as_deref(), Some(expected), "{url}");
     }
+    let problem = Problem::from_url("https://judge.yosupo.jp/problem/unionfind").unwrap();
+    assert!(matches!(problem, Problem::LibraryChecker(problem) if problem.id == "unionfind"));
     for url in [
         "",
         "ftp://atcoder.jp/contests/abc300/tasks/abc300_a",
@@ -71,59 +90,4 @@ fn urls() {
 fn contest_urls_need_valid_ids() {
     assert!(ContestId::parse("https://atcoder.jp/contests/abc300/tasks").is_ok());
     assert!(ContestId::parse("https://atcoder.jp/contests/a.b").is_err());
-}
-
-#[test]
-fn cache_needs_checker_of_library_checker() {
-    let dir = tempfile::tempdir().unwrap();
-    let aoj = Problem::from_url("https://onlinejudge.u-aizu.ac.jp/problems/0423").unwrap();
-    let library_checker = Problem::from_url("https://judge.yosupo.jp/problem/aplusb").unwrap();
-    let is_cached = |problem| super::is_cached(dir.path(), problem);
-    assert!(!is_cached(&aoj) && !is_cached(&library_checker));
-    files::create_dir(&dir.path().join(TEST_DIR)).unwrap();
-    assert!(is_cached(&aoj) && !is_cached(&library_checker));
-    files::write(&dir.path().join(TEST_DIR).join(CHECKER), "").unwrap();
-    assert!(is_cached(&library_checker));
-}
-
-#[test]
-fn only_missing_directories_need_no_deletion() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a");
-    remove_dir_if_exists(&path).unwrap();
-    files::write(&path, "").unwrap();
-    assert!(remove_dir_if_exists(&path).is_err());
-}
-
-#[test]
-fn partial_downloads_are_discarded() {
-    let root = tempfile::tempdir().unwrap();
-    let dir = cache_dir(root.path(), "https://example.com");
-    let failed = fill(&dir, |dir| {
-        files::write(&dir.join("stale"), "")?;
-        Err(Error::NoCases)
-    });
-    assert!(matches!(failed, Err(Error::NoCases)));
-    assert!(!dir.exists());
-
-    fill(&dir, |dir| Ok(files::write(&dir.join("a"), "")?)).unwrap();
-    assert!(dir.join("a").exists());
-    assert!(!dir.join("stale").exists());
-
-    fill(&dir, |_| Ok(())).unwrap();
-    assert!(!dir.join("a").exists());
-}
-
-#[test]
-fn problems_need_cases() {
-    let dir = tempfile::tempdir().unwrap();
-    let format = Format::new(DEFAULT_FORMAT).unwrap();
-    assert!(write_cases(dir.path(), &format, &[]).is_err());
-    let case = Case {
-        name: "a".into(),
-        input: b"1".into(),
-        output: b"2".into(),
-    };
-    write_cases(dir.path(), &format, &[case]).unwrap();
-    assert_eq!(fs::read(dir.path().join("a.out")).unwrap(), b"2");
 }

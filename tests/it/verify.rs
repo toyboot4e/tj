@@ -396,6 +396,30 @@ fn main() {{
 }
 
 #[test]
+fn failed_downloads_leave_nothing() {
+    let next = solution(2).replace("TEST", "NEXT");
+    let project = project(&[("a.test.steps", &next)]);
+    let data = "https://judgedat.u-aizu.ac.jp/testcases/NEXT";
+    let verify = |pages: &[(&str, &str)]| {
+        let output = project.offline(&["verify"], pages).output().unwrap();
+        crate::project::stderr(&output)
+    };
+    let header = format!("{data}/header");
+    let stderr = verify(&[(&header, r#"{"headers": []}"#)]);
+    assert!(stderr.contains("no test cases found"), "{stderr}");
+
+    let header = (&*header, r#"{"headers": [{"serial": 1, "name": "a"}]}"#);
+    let input = (&*format!("{data}/1/in"), "21\n");
+    let stderr = verify(&[header, input]);
+    assert!(stderr.contains("1/out returned 404"), "{stderr}");
+    assert!(stderr.contains("1 failed"), "{stderr}");
+
+    let stderr = verify(&[header, input, (&*format!("{data}/1/out"), "42\n")]);
+    assert!(stderr.contains("download:"), "{stderr}");
+    assert!(stderr.contains("1 verified,"), "{stderr}");
+}
+
+#[test]
 fn downloads_ahead() {
     let next = solution(2).replace("TEST", "NEXT");
     let library_checker = solution(2).replace(URL, "https://judge.yosupo.jp/problem/aplusb");
@@ -669,6 +693,12 @@ fn library_checker_changes_test_cases() {
     write_library_checker(&project, 2);
     let stderr = verify();
     assert!(stderr.contains("1 verified,"), "{stderr}");
+
+    let checker = "../home/.cache/tj/library-checker-problems/math/times/checker.cpp";
+    project.write(checker, "#include \"params.h\"\nint main() { return 1; }\n");
+    let stderr = verify();
+    assert!(stderr.contains("generate: 1 cases"), "{stderr}");
+    assert!(stderr.contains("1 failed"), "{stderr}");
 }
 
 #[test]

@@ -1,26 +1,15 @@
 use super::*;
 use crate::session::Session;
 
-#[test]
-fn samples_in_statement() {
-    let cases = parse_samples(
-        "<h3>Input</h3><pre>N</pre>\
-         <h3>Sample Input 1</h3>\n<pre>\n1 &lt; 2\n</pre>\
-         <h3>Sample Output 1</h3>\n<pre>3</pre>",
-    )
-    .unwrap();
-    assert_eq!(cases.len(), 1);
-    assert_eq!(cases[0].input, b"1 < 2\n");
-    assert_eq!(cases[0].output, b"3\n");
-}
-
 /// A client for a problem whose page and test cases are the given ones.
 fn client(samples: &'static str) -> Client {
     Client::fake(Session::default(), move |url| {
         let page = match url {
             "https://judgedat.u-aizu.ac.jp/testcases/samples/A" => samples,
             "https://judgeapi.u-aizu.ac.jp/resources/descriptions/ja/A" => {
-                r#"{"html": "<h3>入力例</h3><pre>5</pre><h3>出力例</h3><pre>6</pre>"}"#
+                "{\"html\": \"<h3>Input</h3><pre>N</pre>\
+                    <h3>入力例</h3>\\n<pre>\\n5 &lt; 6\\n</pre>\
+                    <h3>出力例</h3><pre>6</pre>\"}"
             }
             "https://judgeapi.u-aizu.ac.jp/arenas/Camp/problems" => {
                 r#"[{"id": "B", "problemId": "X"}, {"id": "C", "problemId": "A"}]"#
@@ -57,7 +46,7 @@ fn downloads() {
     );
     assert_eq!(
         problem.samples(&client("[]")).unwrap(),
-        [case("sample-1", "5\n", "6\n")]
+        [case("sample-1", "5 < 6\n", "6\n")]
     );
     assert_eq!(
         problem.system_cases(&client("[]")).unwrap(),
@@ -82,7 +71,7 @@ fn arenas() {
     );
     assert_eq!(
         problem('C').samples(&client).unwrap(),
-        [case("sample-1", "5\n", "6\n")]
+        [case("sample-1", "5 < 6\n", "6\n")]
     );
     let error = problem('D').samples(&client).unwrap_err();
     assert_eq!(error.to_string(), "problem D not found in arena Camp");

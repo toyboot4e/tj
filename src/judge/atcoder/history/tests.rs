@@ -23,13 +23,15 @@ fn server(submissions: Vec<PastSubmission>) -> (Client, Arc<Mutex<Vec<i64>>>) {
     let requests = Arc::new(Mutex::new(vec![]));
     let log = Arc::clone(&requests);
     let client = Client::fake(Session::default(), move |url| {
-        let from = url.strip_prefix(&format!("{API}?user=Me&from_second="))?;
+        let from = url.strip_prefix(
+            "https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions?user=Me&from_second=",
+        )?;
         let from = from.parse().ok()?;
         log.lock().unwrap().push(from);
         let page: Vec<_> = submissions
             .iter()
             .filter(|s| s.epoch_second >= from)
-            .take(ATCODER_PROBLEMS_PAGE)
+            .take(500)
             .collect();
         serde_json::to_string(&page).ok()
     });
@@ -67,9 +69,12 @@ fn asks_only_for_latest_submissions() {
 #[test]
 fn ignores_broken_cache() {
     let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("me.json"), "{").unwrap();
     let all = vec![submission(1, DAY, "AC")];
     let (client, _) = server(all.clone());
+    history(&client, "Me", 0, dir.path()).unwrap();
+    let files = files::walk(dir.path()).unwrap();
+    assert_eq!(files.len(), 1);
+    fs::write(&files[0], "{").unwrap();
     assert_eq!(history(&client, "Me", 0, dir.path()).unwrap(), all);
 }
 

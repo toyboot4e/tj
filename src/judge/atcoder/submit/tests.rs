@@ -1,5 +1,3 @@
-use std::sync::{Arc, Mutex};
-
 use super::*;
 use crate::{http::Response, session::Session};
 
@@ -23,13 +21,6 @@ fn language() -> Language {
     }
 }
 
-fn form() -> Form {
-    Form {
-        token: "a+b=".into(),
-        languages: vec![language()],
-    }
-}
-
 fn session() -> Session {
     Session {
         atcoder: Some("x".into()),
@@ -37,16 +28,37 @@ fn session() -> Session {
     }
 }
 
+/// Fetches the submission page of a task with the given content.
+fn fetch(html: &str, task: &str) -> Result<Page, Error> {
+    let html = html.to_owned();
+    let expected = format!("https://atcoder.jp/contests/abc300/submit?taskScreenName={task}");
+    let client = Client::fake(session(), move |url| {
+        (url == expected).then(|| html.clone())
+    });
+    let problem = Problem {
+        task: task.into(),
+        ..problem()
+    };
+    problem.submission_page(&client)
+}
+
+fn form() -> Form {
+    match fetch(FORM, "abc300_a").unwrap() {
+        Page::Form(form) => form,
+        Page::Captcha => unreachable!("this has no captcha"),
+    }
+}
+
 #[test]
 fn parses_forms() {
-    assert_eq!(parse_page(FORM, "abc300_a").unwrap(), Page::Form(form()));
+    assert_eq!(form().languages, [language()]);
     for (html, task) in [
         (FORM, "abc300_c"),
         (&FORM.replace("a+b=", ""), "abc300_a"),
         (&FORM.replace("6017", ""), "abc300_a"),
         ("", "abc300_a"),
     ] {
-        let error = parse_page(html, task).unwrap_err();
+        let error = fetch(html, task).unwrap_err();
         assert!(matches!(error, Error::MalformedForm(_)), "{error}");
     }
 }
@@ -57,16 +69,28 @@ fn leaves_captchas_alone() {
         "<div class='cf-turnstile' data-sitekey='x'></div>",
         "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js'></script>",
     ] {
-        let page = parse_page(&format!("{FORM}{captcha}"), "abc300_a").unwrap();
+        let page = fetch(&format!("{FORM}{captcha}"), "abc300_a").unwrap();
         assert_eq!(page, Page::Captcha);
     }
 }
 
 #[test]
 fn encodes_code() {
-    let body = problem().body(&form(), &language(), "a + b & あ\n");
+    let (client, requests) = Client::recording(session(), |_, _| Response {
+        status: 302,
+        location: Some("/contests/abc300/submissions/me".into()),
+        body: vec![],
+    });
+    problem()
+        .submit(&client, &form(), &language(), "a + b & あ\n")
+        .unwrap();
+    let request = requests.recv().unwrap();
     assert_eq!(
-        body,
+        request.headers()["content-type"],
+        "application/x-www-form-urlencoded"
+    );
+    assert_eq!(
+        str::from_utf8(request.body()).unwrap(),
         "data.TaskScreenName=abc300_a&data.LanguageId=6017\
          &sourceCode=a+%2B+b+%26+%E3%81%82%0A&csrf_token=a%2Bb%3D"
     );
@@ -85,33 +109,27 @@ fn submits_once() {
         // The server may have taken it before it failed.
         (500, None, false, false),
     ] {
-        let requests = Arc::new(Mutex::new(vec![]));
-        let log = Arc::clone(&requests);
-        let client = Client::fake_with(session(), move |method, url| {
-            log.lock().unwrap().push(format!("{method} {url}"));
-            Response {
-                status,
-                location: location.map(str::to_owned),
-                body: vec![],
-            }
+        let (client, requests) = Client::recording(session(), move |_, _| Response {
+            status,
+            location: location.map(str::to_owned),
+            body: vec![],
         });
         let result = problem().submit(&client, &form(), &language(), "x");
         assert_eq!(result.is_ok(), is_submitted, "{status} {location:?}");
         let refused = matches!(result, Err(Error::Refused));
         assert_eq!(refused, is_refused, "{status} {location:?}");
-        let expected = ["POST https://atcoder.jp/contests/abc300/submit"];
-        assert_eq!(*requests.lock().unwrap(), expected);
+        let requests: Vec<_> = requests.try_iter().collect();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].method(), "POST");
+        assert_eq!(
+            requests[0].uri(),
+            "https://atcoder.jp/contests/abc300/submit"
+        );
     }
 }
 
 #[test]
 fn page_needs_login() {
-    let client = Client::fake(session(), |url| {
-        let expected = "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a";
-        (url == expected).then(|| FORM.to_owned())
-    });
-    let page = problem().submission_page(&client).unwrap();
-    assert_eq!(page, Page::Form(form()));
     let client = Client::fake(Session::default(), |_| Some(FORM.to_owned()));
     let error = problem().submission_page(&client).unwrap_err();
     assert!(matches!(error, Error::NotLoggedIn), "{error}");
