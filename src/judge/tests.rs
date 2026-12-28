@@ -91,3 +91,12 @@ fn contest_urls_need_valid_ids() {
     assert!(ContestId::parse("https://atcoder.jp/contests/abc300/tasks").is_ok());
     assert!(ContestId::parse("https://atcoder.jp/contests/a.b").is_err());
 }
+
+#[test]
+fn only_missing_directories_need_no_deletion() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a");
+    remove_dir_if_exists(&path).unwrap();
+    files::write(&path, "").unwrap();
+    assert!(remove_dir_if_exists(&path).is_err());
+}

@@ -173,6 +173,23 @@ fn only_independent_checkers_are_shared() {
 }
 
 #[test]
+fn shared_checkers_stay_as_they_are() {
+    let project = project();
+    let files = [("checker.cpp", "int main() {}\n")];
+    write_problem(&project, "a", &files, &EXAMPLE);
+    write_problem(&project, "b", &files, &EXAMPLE);
+    download(&project, "a", &[]).unwrap();
+    let mut saved = fs::read_dir(project.path("home/.cache/tj/library-checker-checkers")).unwrap();
+    let saved = saved.next().unwrap().unwrap().path();
+    let link = project.path("link");
+    fs::hard_link(&saved, &link).unwrap();
+    download(&project, "b", &[]).unwrap();
+    // Other runs may be using the program, so it is still the same file.
+    fs::write(&link, "x").unwrap();
+    assert_eq!(fs::read(&saved).unwrap(), b"x");
+}
+
+#[test]
 fn repositories_get_old() {
     let project = project();
     write_problem(&project, "double", &[], &EXAMPLE);

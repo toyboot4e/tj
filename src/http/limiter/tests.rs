@@ -25,3 +25,13 @@ fn quiet_hosts_save_up_no_requests() {
     limiter.wait("a");
     assert!(start.elapsed() >= INTERVAL);
 }
+
+#[test]
+fn hosts_have_their_intervals() {
+    assert_eq!(interval("codeforces.com"), Duration::from_secs(2));
+    assert_eq!(
+        interval("judgedat.u-aizu.ac.jp"),
+        Duration::from_millis(100)
+    );
+    assert_eq!(interval("example.com"), Duration::from_secs(1));
+}

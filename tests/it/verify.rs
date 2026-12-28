@@ -390,9 +390,10 @@ fn main() {{
 "
     );
     project.write("src/bin/ok.rs", &source);
+    project.write("examples/ok.rs", &source);
     project.write("examples/wrong.rs", &source.replace("* 2", "* 3"));
     let stderr = project.fail(&["verify"]);
-    assert!(stderr.contains("1 verified, 1 failed"), "{stderr}");
+    assert!(stderr.contains("2 verified, 1 failed"), "{stderr}");
 }
 
 #[test]

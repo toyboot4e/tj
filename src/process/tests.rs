@@ -85,11 +85,11 @@ fn quotes_arguments() {
     assert!(split(" ").is_err());
 }
 
-#[cfg(windows)]
 #[test]
 fn splits_windows_paths() {
+    let split = |command: &str| shlex::split(&escape(command, true)).unwrap();
     assert_eq!(
-        split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#).unwrap(),
+        split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#),
         [r".\a.exe", r"C:\a b\c", r"d\e", r"it's\f"]
     );
 }
@@ -106,6 +106,14 @@ fn takes_variables_from_env() {
     assert_eq!(output(&stub("write B=1")).unwrap(), "B=1");
 }
 
+#[cfg(unix)]
+#[test]
+fn leaves_other_uses_of_env_alone() {
+    let output = |command: &str| output(&split(command).unwrap()).unwrap();
+    assert_eq!(output("env -i A=1 env"), "A=1\n");
+    assert!(output("env A=1").lines().any(|line| line == "A=1"));
+}
+
 #[test]
 fn runs_shell() {
     let output = shell("echo a&& echo \"b c\"").output().unwrap();
@@ -119,4 +127,13 @@ fn failures_are_errors() {
     assert!(output(&stub("exit 1")).is_err());
     assert!(run(&stub("exit 1")).is_err());
     assert!(run_logged(&stub("exit 1"), &|_| {}).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn is_no_orphan_itself() {
+    let list = "10 1 ?? 00:03 tj test\n11 1 ?? 00:01 tj doctor\n";
+    let orphans = platform::find_orphans(list, 11);
+    let pids: Vec<_> = orphans.iter().map(|orphan| orphan.pid).collect();
+    assert_eq!(pids, [10]);
 }
