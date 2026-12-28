@@ -1,4 +1,6 @@
-use std::{string::FromUtf8Error, thread, time::Duration};
+#[cfg(test)]
+use std::sync::mpsc;
+use std::{io::Read as _, string::FromUtf8Error, thread, time::Duration};
 
 use serde::de::DeserializeOwned;
 use thiserror::Error;
@@ -109,9 +111,37 @@ impl Client {
         session: Session,
         respond: impl Fn(&str, &str) -> Response + Send + Sync + 'static,
     ) -> Self {
+        Self::answering(session, move |request| {
+            respond(request.method().as_str(), &request.uri().to_string())
+        })
+    }
+
+    /// Does the same as [`Client::fake_with`], and passes on the requests as they are sent.
+    #[cfg(test)]
+    pub(crate) fn recording(
+        session: Session,
+        respond: impl Fn(&str, &str) -> Response + Send + Sync + 'static,
+    ) -> (Self, mpsc::Receiver<Request<Vec<u8>>>) {
+        let (sender, requests) = mpsc::channel();
+        let client = Self::answering(session, move |request| {
+            let response = respond(request.method().as_str(), &request.uri().to_string());
+            // The test may not look at the requests.
+            let _ = sender.send(request);
+            response
+        });
+        (client, requests)
+    }
+
+    fn answering(
+        session: Session,
+        respond: impl Fn(Request<Vec<u8>>) -> Response + Send + Sync + 'static,
+    ) -> Self {
         let answer = move |request: Request<ureq::SendBody<'_>>,
                            _: ureq::middleware::MiddlewareNext<'_>| {
-            let response = respond(request.method().as_str(), &request.uri().to_string());
+            let (parts, body) = request.into_parts();
+            let mut content = vec![];
+            body.into_reader().read_to_end(&mut content)?;
+            let response = respond(Request::from_parts(parts, content));
             let mut builder = ureq::http::Response::builder().status(response.status);
             if let Some(location) = response.location {
                 builder = builder.header("location", location);

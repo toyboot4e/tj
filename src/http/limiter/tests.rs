@@ -1,16 +1,27 @@
 use super::*;
 
+const INTERVAL: Duration = Duration::from_millis(50);
+const LONG: Duration = Duration::from_secs(10);
+
 #[test]
 fn spaces_requests_to_each_host() {
-    let limiter = Limiter::new(interval);
-    let now = Instant::now();
-    for host in HOSTS {
-        assert_eq!(limiter.reserve(host.name, now), Duration::ZERO);
-        assert_eq!(limiter.reserve(host.name, now), host.interval);
-        assert_eq!(limiter.reserve(host.name, now), host.interval * 2);
-        let later = now + host.interval * 9;
-        assert_eq!(limiter.reserve(host.name, later), Duration::ZERO);
+    let limiter = Limiter::new(|host| if host == "slow" { LONG } else { INTERVAL });
+    let start = Instant::now();
+    limiter.wait("slow");
+    for _ in 0..3 {
+        limiter.wait("fast");
     }
-    assert_eq!(limiter.reserve("example.com", now), Duration::ZERO);
-    assert_eq!(limiter.reserve("example.com", now), DEFAULT_INTERVAL);
+    assert!(start.elapsed() >= INTERVAL * 2);
+    assert!(start.elapsed() < LONG);
+}
+
+#[test]
+fn quiet_hosts_save_up_no_requests() {
+    let limiter = Limiter::new(|_| INTERVAL);
+    limiter.wait("a");
+    thread::sleep(INTERVAL * 3);
+    let start = Instant::now();
+    limiter.wait("a");
+    limiter.wait("a");
+    assert!(start.elapsed() >= INTERVAL);
 }

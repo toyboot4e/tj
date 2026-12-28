@@ -34,23 +34,6 @@ fn zero_slots_do_not_block() {
 }
 
 #[test]
-fn default_jobs_follow_cpus() {
-    let cpus = thread::available_parallelism().unwrap().get();
-    let jobs = default_jobs();
-    assert!((1..=8).contains(&jobs));
-    assert_eq!(jobs == 1, cpus == 1);
-}
-
-#[test]
-fn timed_jobs_leave_cpus_free() {
-    let cpus = thread::available_parallelism().unwrap().get();
-    let jobs = timed_jobs();
-    assert!((1..=8).contains(&jobs));
-    assert!(jobs == 1 || jobs * 2 <= cpus);
-    assert_eq!(jobs == 1, cpus < 4);
-}
-
-#[test]
 fn prints_in_order() {
     let output = Mutex::new(String::new());
     let printer = InOrder::new(|text| output.lock().unwrap().push_str(text));

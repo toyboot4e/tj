@@ -1,5 +1,5 @@
 use std::{
-    io::{BufRead as _, BufReader, Read as _, Write as _},
+    io::{BufRead as _, BufReader, Write as _},
     net::TcpListener,
     sync::mpsc,
     thread,
@@ -8,31 +8,56 @@ use std::{
 
 use super::*;
 
+/// Creates a client that redirects each request to `/moved` of `example.com`.
+fn redirected(session: Session) -> (Client, mpsc::Receiver<Request<Vec<u8>>>) {
+    Client::recording(session, |_, url| Response {
+        status: if url.ends_with("/moved") { 200 } else { 302 },
+        location: Some("https://example.com/moved".into()),
+        body: vec![],
+    })
+}
+
+/// Returns the headers of a request that have credentials.
+fn credentials_of(request: &Request<Vec<u8>>) -> Vec<String> {
+    let find = |name: &str| {
+        let value = request.headers().get(name)?.to_str().unwrap();
+        Some(format!("{name}: {value}"))
+    };
+    ["cookie", "authorization"]
+        .into_iter()
+        .filter_map(find)
+        .collect()
+}
+
 #[test]
 fn credentials_stay_on_their_host() {
     let session = Session {
         atcoder: Some("a".into()),
         yukicoder: Some("y".into()),
     };
-    let header = |url: &str| credentials(&session, &Url::parse(url).unwrap());
-    assert_eq!(
-        header("https://atcoder.jp/contests/abc001"),
-        Some(("Cookie", "REVEL_SESSION=a".into()))
-    );
-    assert_eq!(
-        header("https://yukicoder.me/api"),
-        Some(("Authorization", "Bearer y".into()))
-    );
-    for url in [
-        "http://atcoder.jp/",
-        "https://atcoder.jp.example.com/",
-        "https://example.com/?https://atcoder.jp",
-        "https://yukicoder.me@example.com/",
+    let (client, requests) = redirected(session);
+    for (url, expected) in [
+        (
+            "https://atcoder.jp/contests/abc001",
+            &["cookie: REVEL_SESSION=a"][..],
+        ),
+        ("https://yukicoder.me/api", &["authorization: Bearer y"]),
+        ("http://atcoder.jp/", &[]),
+        ("https://atcoder.jp.example.com/", &[]),
+        ("https://example.com/?https://atcoder.jp", &[]),
+        ("https://yukicoder.me@example.com/", &[]),
     ] {
-        assert_eq!(header(url), None, "{url}");
+        client.get(url).unwrap();
+        assert_eq!(credentials_of(&requests.recv().unwrap()), expected, "{url}");
+        let redirect = requests.recv().unwrap();
+        assert_eq!(redirect.uri(), "https://example.com/moved");
+        assert_eq!(credentials_of(&redirect), Vec::<String>::new(), "{url}");
     }
-    let url = Url::parse("https://atcoder.jp/").unwrap();
-    assert_eq!(credentials(&Session::default(), &url), None);
+
+    let (client, requests) = redirected(Session::default());
+    client.get("https://atcoder.jp/").unwrap();
+    let request = requests.recv().unwrap();
+    assert_eq!(credentials_of(&request), Vec::<String>::new());
 }
 
 #[test]
@@ -47,7 +72,12 @@ fn problems_of_servers_are_not_refusals() {
         (500, None),
         (503, None),
     ] {
-        assert_eq!(is_shown(status, &url).ok(), expected, "{status}");
+        let client = Client::fake_with(Session::default(), move |_, _| Response {
+            status,
+            location: None,
+            body: vec![],
+        });
+        assert_eq!(client.shows(&url).ok(), expected, "{status}");
     }
 }
 
@@ -125,7 +155,22 @@ fn spaces_every_request() {
 
 #[test]
 fn user_agent_has_version_and_repository() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let headers: Vec<_> = BufReader::new(stream.try_clone().unwrap())
+            .lines()
+            .map(Result::unwrap)
+            .take_while(|line| !line.is_empty())
+            .collect();
+        write!(stream, "HTTP/1.1 {OK}").unwrap();
+        headers
+    });
+    let client = Client::new(Session::default());
+    client.get(&format!("http://127.0.0.1:{port}/")).unwrap();
     let version = env!("CARGO_PKG_VERSION");
-    let expected = format!("tj/{version} (+https://github.com/toyboot4e/tj)");
-    assert_eq!(USER_AGENT, expected);
+    let expected = format!("user-agent: tj/{version} (+https://github.com/toyboot4e/tj)");
+    let headers = server.join().unwrap();
+    assert!(headers.contains(&expected), "{headers:?}");
 }
