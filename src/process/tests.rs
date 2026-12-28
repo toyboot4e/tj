@@ -61,10 +61,11 @@ fn finds_programs() {
     assert_eq!(which("no-such-program"), None);
 
     let dir = tempfile::tempdir().unwrap();
-    assert!(!platform::is_executable(dir.path()));
+    let find = |path: &Path| which(path.to_str().unwrap());
+    assert_eq!(find(dir.path()), None);
     let file = dir.path().join("a");
     std::fs::write(&file, "").unwrap();
-    assert!(!platform::is_executable(&file));
+    assert_eq!(find(&file), None);
 }
 
 #[test]
@@ -84,31 +85,25 @@ fn quotes_arguments() {
     assert!(split(" ").is_err());
 }
 
+#[cfg(windows)]
 #[test]
 fn splits_windows_paths() {
-    let split = |command: &str| shlex::split(&escape(command, true)).unwrap();
     assert_eq!(
-        split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#),
+        split(r#".\a.exe "C:\a b\c" 'd\e' "it's\f""#).unwrap(),
         [r".\a.exe", r"C:\a b\c", r"d\e", r"it's\f"]
     );
 }
 
 #[test]
 fn takes_variables_from_env() {
-    let check = |command: &str, variables: &[(&str, &str)], rest: &[&str]| {
-        let argv = split(command).unwrap();
-        let (actual, program) = split_env(&argv);
-        assert_eq!(actual, variables);
-        assert_eq!(program, rest);
+    let command = if cfg!(windows) {
+        "env A=1 B=x=y cmd /c 'echo %A% %B% C=2'"
+    } else {
+        "env A=1 B=x=y sh -c 'echo $A $B C=2'"
     };
-    check(
-        "env A=1 B=x=y c D=2",
-        &[("A", "1"), ("B", "x=y")],
-        &["c", "D=2"],
-    );
-    check("env -i a", &[], &["env", "-i", "a"]);
-    check("env A=1", &[], &["env", "A=1"]);
-    check("a B=1", &[], &["a", "B=1"]);
+    let printed = output(&split(command).unwrap()).unwrap();
+    assert_eq!(printed.trim_end(), "1 x=y C=2");
+    assert_eq!(output(&stub("write B=1")).unwrap(), "B=1");
 }
 
 #[test]
@@ -124,25 +119,4 @@ fn failures_are_errors() {
     assert!(output(&stub("exit 1")).is_err());
     assert!(run(&stub("exit 1")).is_err());
     assert!(run_logged(&stub("exit 1"), &|_| {}).is_err());
-}
-
-#[cfg(unix)]
-#[test]
-fn orphans_have_neither_terminal_nor_parent() {
-    let list = "
-    1     0 ??       34-05:36:35 /sbin/launchd
-  PID  PPID TT           ELAPSED COMMAND
-  700     1 ?              10:00 /usr/lib/systemd/systemd --user
-   10     1 ??          02:10:26 tj standings --contest abc300
-   11   700 ?              00:03 /usr/bin/tj test -i
-   12     1 ttys001        00:03 tj test
-   13    12 ??             00:03 tj test
-   14     1 ??             00:03 vim tj
-   15     1 ??             00:01 tj doctor
-";
-    let orphans = platform::find_orphans(list, 15);
-    let pids: Vec<_> = orphans.iter().map(|orphan| orphan.pid).collect();
-    assert_eq!(pids, [10, 11]);
-    assert_eq!(orphans[0].elapsed, "02:10:26");
-    assert_eq!(orphans[0].command, "tj standings --contest abc300");
 }

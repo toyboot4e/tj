@@ -179,15 +179,74 @@ fn names_browser() {
     }
 }
 
+#[test]
+fn clipboard_fits_session() {
+    let linux = &["wl-copy", "xclip", "xsel"][..];
+    let both = &["WAYLAND_DISPLAY", "DISPLAY"][..];
+    for (installed, variables, expected) in [
+        (linux, both, Some("wl-copy")),
+        (linux, &["WAYLAND_DISPLAY"], Some("wl-copy")),
+        (linux, &["DISPLAY"], Some("xclip")),
+        // Wayland sessions run programs for X11 too.
+        (&["xclip"], both, Some("xclip")),
+        (&["xsel"], &["DISPLAY"], Some("xsel")),
+        (&["xclip"], &["WAYLAND_DISPLAY"], None),
+        // Such as over SSH.
+        (linux, &[], None),
+        (&["pbcopy"], &[], Some("pbcopy")),
+        (&["powershell.exe"], &[], Some("powershell.exe")),
+        (&[], both, None),
+    ] {
+        let project = project(&[]);
+        for name in installed {
+            let name = name.trim_end_matches(EXE_SUFFIX);
+            project.copy_stub(&format!("bin/{name}{EXE_SUFFIX}"));
+        }
+        let output = project
+            .command_in(&project.work(), &["doctor"])
+            .env("PATH", project.path("bin"))
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
+            .envs(variables.iter().map(|&variable| (variable, "x")))
+            .output()
+            .unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        let expected = expected.map_or_else(
+            || "no clipboard command".to_owned(),
+            |name| format!("clipboard: {name} ("),
+        );
+        assert!(
+            text.contains(&expected),
+            "{installed:?} {variables:?}\n{text}"
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn finds_orphans() {
     let project = project(&[]);
     assert!(project.succeed(&["doctor"]).contains("no orphaned"));
-    project.write("../home/processes", "42 1 ?? 02:10:26 tj test -i\n");
+    let processes = "
+    1     0 ??       34-05:36:35 /sbin/launchd
+  PID  PPID TT           ELAPSED COMMAND
+  700     1 ?              10:00 /usr/lib/systemd/systemd --user
+   10     1 ??          02:10:26 tj standings --contest abc300
+   11   700 ?              00:03 /usr/bin/tj test -i
+   12     1 ttys001        00:03 tj test
+   13    12 ??             00:03 tj test
+   14     1 ??             00:03 vim tj
+";
+    project.write("../home/processes", processes);
     let found = problems(&project);
+    let [standings, test] = &*found else {
+        unreachable!("{found:?}");
+    };
+    for part in ["tj standings --contest abc300", "02:10:26", "kill 10"] {
+        assert!(standings.contains(part), "{standings}");
+    }
     assert!(
-        matches!(&*found, [line] if line.contains("tj test -i") && line.contains("kill 42")),
-        "{found:?}"
+        test.contains("tj test -i") && test.contains("kill 11"),
+        "{test}"
     );
 }

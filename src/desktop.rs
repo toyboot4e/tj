@@ -177,20 +177,9 @@ fn default_browser(opener: &str) -> Option<String> {
 }
 
 fn find(candidates: &[Candidate]) -> Option<&'static [&'static str]> {
-    choose(
-        candidates,
-        |name| which(name).is_some(),
-        |variable| env::var_os(variable).is_some_and(|value| !value.is_empty()),
-    )
-}
-
-fn choose(
-    candidates: &[Candidate],
-    is_installed: impl Fn(&str) -> bool,
-    is_set: impl Fn(&str) -> bool,
-) -> Option<&'static [&'static str]> {
+    let is_set = |variable| env::var_os(variable).is_some_and(|value| !value.is_empty());
     let candidate = candidates.iter().find(|candidate| {
-        candidate.variable.is_none_or(&is_set) && is_installed(candidate.argv[0])
+        candidate.variable.is_none_or(is_set) && which(candidate.argv[0]).is_some()
     })?;
     Some(candidate.argv)
 }
@@ -203,6 +192,3 @@ fn check(program: &str, status: io::Result<ExitStatus>) -> Result<(), Error> {
         Err(source) => Err(Error::Start { program, source }),
     }
 }
-
-#[cfg(test)]
-mod tests;
