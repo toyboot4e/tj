@@ -110,7 +110,10 @@ fn takes_variables_from_env() {
 #[test]
 fn leaves_other_uses_of_env_alone() {
     let output = |command: &str| output(&split(command).unwrap()).unwrap();
-    assert_eq!(output("env -i A=1 env"), "A=1\n");
+    // `-i` clears `PATH`, and the default one lacks `env` in the sandbox of Nix.
+    let env = which("env").unwrap();
+    let command = format!("env -i A=1 '{}'", env.display());
+    assert_eq!(output(&command), "A=1\n");
     assert!(output("env A=1").lines().any(|line| line == "A=1"));
 }
 
