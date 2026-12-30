@@ -18,6 +18,10 @@ fn downloads_samples() {
             "https://yukicoder.me/problems/no/9000",
             "stub print 'Hello World!'",
         ),
+        (
+            "https://www.share-oj.net/problems/433c733e-fde7-423c-993e-f2db4f0a93a7",
+            "stub print 'Cat Is Cute'",
+        ),
     ] {
         let project = Project::new(&[]);
         project.succeed(&["download", url]);

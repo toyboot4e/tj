@@ -23,6 +23,7 @@ pub mod atcoder;
 pub mod codeforces;
 mod downloads;
 pub mod library_checker;
+pub mod shareoj;
 pub mod yukicoder;
 
 pub use downloads::{Downloads, Judge};
@@ -39,6 +40,8 @@ pub enum Error {
     CodeforcesSamples,
     #[error("Codeforces doesn't publish its system test cases")]
     CodeforcesSystemCases,
+    #[error("ShareOJ doesn't publish its system test cases")]
+    ShareOjSystemCases,
     #[error("no test cases found")]
     NoCases,
     #[error(transparent)]
@@ -51,6 +54,8 @@ pub enum Error {
     Yukicoder(#[from] yukicoder::Error),
     #[error(transparent)]
     LibraryChecker(#[from] library_checker::Error),
+    #[error(transparent)]
+    ShareOj(#[from] shareoj::Error),
     #[error(transparent)]
     Case(#[from] case::Error),
     #[error(transparent)]
@@ -71,6 +76,7 @@ pub enum Problem {
     Codeforces(codeforces::Problem),
     Yukicoder(yukicoder::Problem),
     LibraryChecker(library_checker::Problem),
+    ShareOj(shareoj::Problem),
 }
 
 /// A contest on AtCoder or Codeforces.
@@ -203,6 +209,7 @@ impl Problem {
             "judge.yosupo.jp" | "old.yosupo.jp" => {
                 library_checker::Problem::from_path(&path).map(Self::LibraryChecker)
             }
+            "www.share-oj.net" => shareoj::Problem::from_path(&path).map(Self::ShareOj),
             _ => None,
         };
         problem.ok_or_else(|| Error::UnsupportedUrl(url.to_owned()))
@@ -229,6 +236,8 @@ impl Problem {
             (Self::Codeforces(_), Kind::System) => return Err(Error::CodeforcesSystemCases),
             (Self::Yukicoder(problem), Kind::Sample) => problem.samples(client)?,
             (Self::Yukicoder(problem), Kind::System) => problem.system_cases(client)?,
+            (Self::ShareOj(problem), Kind::Sample) => problem.samples(client)?,
+            (Self::ShareOj(_), Kind::System) => return Err(Error::ShareOjSystemCases),
             (Self::LibraryChecker(problem), _) => return Ok(problem.generate(kind, dir, format)?),
         };
         write_cases(dir, format, &cases)
@@ -268,7 +277,7 @@ impl Cache {
     /// Fails if the URL is not supported or the download fails.
     pub fn problem(client: &Client, url: &str) -> Result<PathBuf, Error> {
         let problem = Problem::from_url(url)?;
-        let kind = if matches!(problem, Problem::AtCoder(_)) {
+        let kind = if matches!(problem, Problem::AtCoder(_) | Problem::ShareOj(_)) {
             Kind::Sample
         } else {
             Kind::System

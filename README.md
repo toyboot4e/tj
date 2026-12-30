@@ -123,6 +123,7 @@ Options:
 | yukicoder         | ✅       | with an API key     | ✅                  | –            |
 | Aizu Online Judge | ✅       | ✅                  | through the browser | –            |
 | Library Checker   | ✅       | generated locally   | through the browser | –            |
+| ShareOJ           | ✅       | not published       | through the browser | –            |
 | Codeforces        | `listen` | not published       | through the browser | `watch`      |
 | Others            | `listen` | –                   | –                   | –            |
 
@@ -176,7 +177,7 @@ Set `codeforces_handle` in `config.toml` to omit the handle. `submit` then waits
 
 ### Other judges
 
-For yukicoder, Aizu Online Judge and Library Checker, download by URL:
+For yukicoder, Aizu Online Judge, Library Checker and ShareOJ, download by URL:
 
 ```sh
 tj download https://yukicoder.me/problems/no/9000
@@ -246,7 +247,7 @@ Files and test cases run in parallel on half of the CPUs, up to 8, with the outp
 
 A file that doesn't compile gets `CE`. Languages without a separate step to compile, such as Go by default, get `RE` instead.
 
-AtCoder problems are tested only with samples.
+AtCoder and ShareOJ problems are tested only with samples.
 
 [`examples`](examples) has a library to try this on, and solutions that get WA, TLE and CE.
 
@@ -524,6 +525,7 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 | `yukicoder.me` | 1s |
 | `judgeapi.u-aizu.ac.jp` | 1s |
 | `judgedat.u-aizu.ac.jp` | 100ms |
+| `api.share-oj.net` | 1s |
 | `kenkoooo.com` | 2s |
 | Others | 1s |
 

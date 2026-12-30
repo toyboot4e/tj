@@ -513,10 +513,15 @@ impl Verifier<'_> {
 
     /// Returns the directory of a problem, downloading its test cases if needed.
     fn problem(&self, url: &str, reporter: Reporter<'_>) -> Result<PathBuf, Error> {
-        if matches!(Problem::from_url(url), Ok(Problem::AtCoder(_))) {
-            reporter.log(
-                "warning: AtCoder doesn't publish system test cases, so only samples are used\n",
-            );
+        let judge = match Problem::from_url(url) {
+            Ok(Problem::AtCoder(_)) => Some("AtCoder"),
+            Ok(Problem::ShareOj(_)) => Some("ShareOJ"),
+            _ => None,
+        };
+        if let Some(judge) = judge {
+            reporter.log(&format!(
+                "warning: {judge} doesn't publish system test cases, so only samples are used\n"
+            ));
         }
         self.downloads.get(url).map_err(|source| Error::Problem {
             url: url.to_owned(),

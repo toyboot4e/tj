@@ -15,10 +15,11 @@ pub enum Judge {
     AtCoder,
     Aoj,
     Yukicoder,
+    ShareOj,
 }
 
 impl Judge {
-    pub const ALL: [Self; 3] = [Self::AtCoder, Self::Aoj, Self::Yukicoder];
+    pub const ALL: [Self; 4] = [Self::AtCoder, Self::Aoj, Self::Yukicoder, Self::ShareOj];
 
     /// Returns `None` if the test cases don't come over HTTP.
     #[must_use]
@@ -27,6 +28,7 @@ impl Judge {
             Problem::AtCoder(_) => Some(Self::AtCoder),
             Problem::Aoj(_) => Some(Self::Aoj),
             Problem::Yukicoder(_) => Some(Self::Yukicoder),
+            Problem::ShareOj(_) => Some(Self::ShareOj),
             Problem::Codeforces(_) | Problem::LibraryChecker(_) => None,
         }
     }

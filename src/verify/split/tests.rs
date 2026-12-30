@@ -52,5 +52,9 @@ fn files_of_a_judge_stay_together() {
     };
     assert_eq!(parts("https://onlinejudge.u-aizu.ac.jp/problems/"), 1);
     assert_eq!(parts("https://yukicoder.me/problems/no/"), 1);
+    assert_eq!(
+        parts("https://www.share-oj.net/problems/000000000000000000000"),
+        1
+    );
     assert!(parts("https://judge.yosupo.jp/problem/") > 1);
 }

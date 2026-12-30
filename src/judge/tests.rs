@@ -54,6 +54,14 @@ fn urls() {
             "https://yukicoder.me/problems/1476",
             "https://yukicoder.me/problems/1476",
         ),
+        (
+            "https://www.share-oj.net/problems/0000000000000000000010",
+            "https://api.share-oj.net/problems/00000000-0000-0000-0000-00000000003e/samples",
+        ),
+        (
+            "https://www.share-oj.net/contests/0000000000000000000010/A",
+            "https://api.share-oj.net/contests/00000000-0000-0000-0000-00000000003e",
+        ),
     ] {
         assert_eq!(first_page(url).as_deref(), Some(expected), "{url}");
     }
@@ -78,6 +86,9 @@ fn urls() {
         "https://onlinejudge.u-aizu.ac.jp/services/room.html#a.b/problems/A",
         "https://yukicoder.me/problems/no/x",
         "https://yukicoder.me/contests/276",
+        "https://www.share-oj.net/problems/new",
+        "https://www.share-oj.net/contests/0000000000000000000010",
+        "https://www.share-oj.net/contests/0000000000000000000010/watch",
         "https://judge.yosupo.jp/problem/..%2f",
         "https://judge.yosupo.jp/submission/1",
         "https://example.com/problem/unionfind",

@@ -52,6 +52,10 @@ pub const HOSTS: &[Host] = &[
         name: "judgedat.u-aizu.ac.jp",
         interval: Duration::from_millis(100),
     },
+    Host {
+        name: "api.share-oj.net",
+        interval: Duration::from_secs(1),
+    },
     // The API of AtCoder Problems asks to sleep for more than one second.
     Host {
         name: "kenkoooo.com",

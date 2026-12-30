@@ -149,6 +149,7 @@ impl Submit {
             }
             Problem::Aoj(problem) => hand_over(&problem.url(), &file, &code)?,
             Problem::LibraryChecker(problem) => hand_over(&problem.url(), &file, &code)?,
+            Problem::ShareOj(problem) => hand_over(&problem.url(), &file, &code)?,
         }
         Ok(true)
     }

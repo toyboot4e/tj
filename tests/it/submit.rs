@@ -57,9 +57,13 @@ fn hands_code_over_to_browser() {
     let args = ["main.cpp", "-u", url, "--no-watch"];
     assert!(submit(&project, &args).status.success());
 
-    let url = "https://judge.yosupo.jp/problem/aplusb";
-    assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
-    assert_eq!(read("opened"), url);
+    for url in [
+        "https://judge.yosupo.jp/problem/aplusb",
+        "https://www.share-oj.net/problems/0000000000000000000010",
+    ] {
+        assert!(submit(&project, &["main.cpp", "-u", url]).status.success());
+        assert_eq!(read("opened"), url);
+    }
 }
 
 #[test]
