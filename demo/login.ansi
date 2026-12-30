@@ -17,3 +17,4 @@ $ # Checks whether the saved credentials work
 $ tj session
 ✅ atcoder: logged in
 💡 yukicoder: not logged in
+💡 shareoj: not logged in

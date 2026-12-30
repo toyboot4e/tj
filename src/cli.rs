@@ -147,7 +147,7 @@ enum Command {
     /// Check your logins, settings, contest directory, programs and orphaned processes
     Doctor,
 
-    /// Save a session cookie (AtCoder) or an API key (yukicoder)
+    /// Save a session cookie (AtCoder), an API key (yukicoder) or a login (ShareOJ)
     Login(account::Login),
     /// Delete saved credentials
     Logout(account::Logout),
@@ -253,13 +253,13 @@ impl Cli {
             Command::TestReactive(args) => args.run(),
             Command::GenerateInput(args) => args.run(),
             Command::GenerateOutput(args) => args.run().map(|()| true),
-            Command::Submit(args) => args.run(&client()?),
+            Command::Submit(args) => args.run(&mut client()?),
             Command::Watch(args) => args.run(&client()?),
             Command::Standings(args) => args.run(&client()?).map(|()| true),
             Command::History(args) => args.run(&client()?, now).map(|()| true),
             Command::Login(args) => args.run(client()?),
             Command::Logout(args) => args.run().map(|()| true),
-            Command::Session => account::show_session(&client()?),
+            Command::Session => account::show_session(&mut client()?),
             Command::New(args) => args.run(&client()?).map(|()| true),
             Command::Add(args) => args.run(&client()?).map(|()| true),
             Command::Contest(args) => args.run(&client()?).map(|()| true),

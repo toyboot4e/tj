@@ -223,6 +223,61 @@ fn saves_only_working_credentials() {
     assert_eq!(std::fs::read_to_string(&session).unwrap(), saved);
 }
 
+const SHAREOJ_ME: (&str, &str) = ("https://api.share-oj.net/auth/me", "{}");
+const SHAREOJ_TOKENS: &str = r#"{"access_token": "new", "expires_in": 3600"#;
+
+#[test]
+fn shareoj_saves_tokens_instead_of_the_password() {
+    let project = Project::new(&[("account", "me@example.com\n pass word\n")]);
+    let login = |pages: &[(&str, &str)]| {
+        let account = std::fs::File::open(project.work().join("account")).unwrap();
+        let mut command = project.offline(&["login", "shareoj"], pages);
+        command.stdin(account).output().unwrap()
+    };
+    let session = project.path("home/.local/share/tj/session.json");
+    let tokens = format!(r#"{SHAREOJ_TOKENS}, "refresh_token": "refresh"}}"#);
+    let page = ("https://api.share-oj.net/auth/login", &*tokens);
+    let output = login(&[page]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("rejected"), "{}", stderr(&output));
+    assert!(!session.exists());
+
+    let output = login(&[page, SHAREOJ_ME]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let saved = std::fs::read_to_string(&session).unwrap();
+    assert!(saved.contains(r#""access": "new""#), "{saved}");
+    assert!(saved.contains(r#""refresh": "refresh""#), "{saved}");
+    assert!(!saved.contains("pass") && !saved.contains("me@"), "{saved}");
+}
+
+#[test]
+fn shareoj_renews_expired_tokens() {
+    let project = Project::new(&[]);
+    let path = project.path("home/.local/share/tj/session.json");
+    let saved = r#"{"atcoder": null, "yukicoder": "y",
+        "shareoj": {"access": "old", "refresh": "r", "expires_at": 0}}"#;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, saved).unwrap();
+    let tokens = format!("{SHAREOJ_TOKENS}}}");
+    let pages = [
+        ("https://api.share-oj.net/auth/refresh", &*tokens),
+        SHAREOJ_ME,
+        // The other judges are asked too.
+        ("https://atcoder.jp/contests/abc001/submit", ""),
+    ];
+    let output = project.offline(&["session"], &pages).output().unwrap();
+    let stdout = String::from_utf8(output.stdout.clone()).unwrap();
+    assert!(stdout.contains("✅ shareoj: logged in\n"), "{output:?}");
+    let saved = std::fs::read_to_string(&path).unwrap();
+    for field in [
+        r#""access": "new""#,
+        r#""refresh": "r""#,
+        r#""yukicoder": "y""#,
+    ] {
+        assert!(saved.contains(field), "{saved}");
+    }
+}
+
 #[test]
 fn login_sends_no_request_without_credentials() {
     let project = Project::new(&[]);

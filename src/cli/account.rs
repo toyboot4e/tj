@@ -1,11 +1,11 @@
-use std::io::{IsTerminal, stdin};
+use std::io::{IsTerminal, Write as _, stderr, stdin};
 
 use clap::{Args, ValueEnum};
 
 use super::{Error, screen};
 use crate::{
-    http::{self, Client, validate_credential},
-    judge::{atcoder, yukicoder},
+    http::{Client, validate_credential},
+    judge::{self, atcoder, shareoj, yukicoder},
     session::Session,
     style::{BAD, GOOD, NOTE, bold, code_stderr, paint, url},
 };
@@ -15,6 +15,8 @@ enum Service {
     #[value(name = "atcoder")]
     AtCoder,
     Yukicoder,
+    #[value(name = "shareoj")]
+    ShareOj,
 }
 
 #[derive(Debug, Args)]
@@ -31,10 +33,10 @@ pub(super) struct Logout {
 }
 
 impl Login {
-    pub(super) fn run(&self, client: Client) -> Result<bool, Error> {
+    pub(super) fn run(&self, mut client: Client) -> Result<bool, Error> {
         // Without credentials, the answer needs no request.
-        let is_logged_in =
-            self.service.has_credential(client.session()) && self.service.is_logged_in(&client)?;
+        let is_logged_in = self.service.has_credential(client.session())
+            && self.service.is_logged_in(&mut client)?;
         let status = format!("{}: {}", self.service.name(), status(is_logged_in));
         if is_logged_in {
             eprintln!("{GOOD} {}", paint("1;32", &status));
@@ -46,7 +48,8 @@ impl Login {
             eprintln!("{NOTE} {}\n", bold(&status));
         }
 
-        let prompt = match self.service {
+        let mut session = Session::load_saved()?;
+        match self.service {
             Service::AtCoder => {
                 eprintln!("{}\n", bold("Log in to AtCoder (set REVEL_SESSION)"));
                 eprintln!(
@@ -57,7 +60,7 @@ impl Login {
                              `REVEL_SESSION` cookie\nfrom `Application` (Chrome) or `Storage` \
                              (Firefox).\n";
                 eprintln!("{}", code_stderr(steps));
-                "REVEL_SESSION"
+                session.atcoder = Some(read_credential("REVEL_SESSION")?);
             }
             Service::Yukicoder => {
                 eprintln!("{}\n", bold("Log in to yukicoder (set an API key)"));
@@ -66,16 +69,23 @@ impl Login {
                     url("https://yukicoder.me")
                 );
                 eprintln!("Open your user page, and copy the API key (APIキー) near the bottom.\n");
-                "API key"
+                session.yukicoder = Some(read_credential("API key")?);
             }
-        };
-        let secret = read_secret(prompt)?;
-        validate_credential(&secret)?;
-
-        let mut session = Session::load_saved()?;
-        *self.service.credential(&mut session) = Some(secret);
-        let client = client.with_session(session.clone());
-        if !self.service.is_logged_in(&client)? {
+            Service::ShareOj => {
+                eprintln!("{}\n", bold("Log in to ShareOJ"));
+                eprintln!(
+                    "This needs an account with a password, not one that logs in with Google. tj \
+                     sends the\npassword only to ShareOJ, and saves the tokens that it returns \
+                     instead.\n"
+                );
+                let email = read_line("Email")?.trim().to_owned();
+                let password = read_secret("Password")?;
+                session.shareoj =
+                    shareoj::log_in(&client, &email, &password).map_err(judge::Error::from)?;
+            }
+        }
+        let mut client = client.with_session(session.clone());
+        if !self.service.is_logged_in(&mut client)? {
             eprintln!("{BAD} failed to log in: the judge rejected it");
             return Ok(false);
         }
@@ -90,7 +100,7 @@ impl Logout {
         let mut session = Session::load_saved()?;
         for &service in Service::value_variants() {
             if self.service.is_none_or(|s| s == service) {
-                *service.credential(&mut session) = None;
+                service.forget(&mut session);
             }
         }
         Ok(session.save()?)
@@ -102,6 +112,7 @@ impl Service {
         match self {
             Self::AtCoder => "atcoder",
             Self::Yukicoder => "yukicoder",
+            Self::ShareOj => "shareoj",
         }
     }
 
@@ -109,26 +120,52 @@ impl Service {
         match self {
             Self::AtCoder => session.atcoder.is_some(),
             Self::Yukicoder => session.yukicoder.is_some(),
+            Self::ShareOj => session.shareoj.is_some(),
         }
     }
 
-    const fn credential(self, session: &mut Session) -> &mut Option<String> {
+    fn forget(self, session: &mut Session) {
         match self {
-            Self::AtCoder => &mut session.atcoder,
-            Self::Yukicoder => &mut session.yukicoder,
+            Self::AtCoder => session.atcoder = None,
+            Self::Yukicoder => session.yukicoder = None,
+            Self::ShareOj => session.shareoj = None,
         }
     }
 
-    fn is_logged_in(self, client: &Client) -> Result<bool, http::Error> {
+    fn is_logged_in(self, client: &mut Client) -> Result<bool, Error> {
         match self {
-            Self::AtCoder => atcoder::is_logged_in(client),
-            Self::Yukicoder => yukicoder::is_logged_in(client),
+            Self::AtCoder => Ok(atcoder::is_logged_in(client)?),
+            Self::Yukicoder => Ok(yukicoder::is_logged_in(client)?),
+            Self::ShareOj => is_logged_in_to_shareoj(client),
         }
     }
 }
 
+pub(super) fn is_logged_in_to_shareoj(client: &mut Client) -> Result<bool, Error> {
+    Ok(renew_shareoj(client)? && shareoj::is_logged_in(client)?)
+}
+
+/// Gets and saves a new access token for ShareOJ if the last one expires soon. Returns whether there is
+/// one to use.
+pub(super) fn renew_shareoj(client: &mut Client) -> Result<bool, Error> {
+    let Some(tokens) = &client.session().shareoj else {
+        return Ok(false);
+    };
+    if !tokens.is_expiring() {
+        return Ok(true);
+    }
+    let Some(tokens) = shareoj::refresh(client, tokens).map_err(judge::Error::from)? else {
+        return Ok(false);
+    };
+    client.session_mut().shareoj = Some(tokens.clone());
+    let mut session = Session::load_saved()?;
+    session.shareoj = Some(tokens);
+    session.save()?;
+    Ok(true)
+}
+
 /// Shows the status of each service, and returns whether any of them has working credentials.
-pub(super) fn show_session(client: &Client) -> Result<bool, Error> {
+pub(super) fn show_session(client: &mut Client) -> Result<bool, Error> {
     let mut any = false;
     for &service in Service::value_variants() {
         let is_logged_in = service.is_logged_in(client)?;
@@ -147,19 +184,36 @@ const fn status(is_logged_in: bool) -> &'static str {
     }
 }
 
+/// Reads a secret to send as a header.
+fn read_credential(prompt: &str) -> Result<String, Error> {
+    let secret = read_secret(prompt)?.trim().to_owned();
+    validate_credential(&secret)?;
+    Ok(secret)
+}
+
 fn read_secret(prompt: &str) -> Result<String, Error> {
-    let secret = if stdin().is_terminal() {
-        screen::read_secret(prompt).map_err(Error::Terminal)?
-    } else {
-        let mut line = String::new();
-        stdin().read_line(&mut line).map_err(Error::Stdin)?;
-        line
-    };
-    let secret = secret.trim();
-    if secret.is_empty() {
+    if !stdin().is_terminal() {
+        return read_line(prompt);
+    }
+    let secret = screen::read_secret(prompt).map_err(Error::Terminal)?;
+    if secret.trim().is_empty() {
         return Err(Error::NoSecret);
     }
-    Ok(secret.to_owned())
+    Ok(secret)
+}
+
+/// Reads a line, which can have spaces around it as passwords do.
+fn read_line(prompt: &str) -> Result<String, Error> {
+    if stdin().is_terminal() {
+        write!(stderr(), "{prompt}: ").map_err(Error::Terminal)?;
+    }
+    let mut line = String::new();
+    stdin().read_line(&mut line).map_err(Error::Stdin)?;
+    let line = line.trim_end_matches(['\r', '\n']);
+    if line.trim().is_empty() {
+        return Err(Error::NoSecret);
+    }
+    Ok(line.to_owned())
 }
 
 #[cfg(test)]

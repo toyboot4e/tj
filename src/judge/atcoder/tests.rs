@@ -181,6 +181,7 @@ fn session() -> Session {
     Session {
         atcoder: Some("x".into()),
         yukicoder: None,
+        shareoj: None,
     }
 }
 

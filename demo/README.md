@@ -26,6 +26,7 @@ $ # Checks whether the saved credentials work
 $ tj session
 ✅ atcoder: logged in
 💡 yukicoder: not logged in
+💡 shareoj: not logged in
 ```
 
 ## doctor
@@ -36,6 +37,7 @@ $ tj doctor
 Accounts
   ✅ AtCoder: logged in
   💡 yukicoder: no API key (submission and system test cases need tj login yukicoder)
+  💡 ShareOJ: not logged in (submission without the browser needs tj login shareoj)
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
@@ -65,6 +67,7 @@ $ tj doctor
 Accounts
   ✅ AtCoder: logged in
   💡 yukicoder: no API key (submission and system test cases need tj login yukicoder)
+  💡 ShareOJ: not logged in (submission without the browser needs tj login shareoj)
 Settings
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me

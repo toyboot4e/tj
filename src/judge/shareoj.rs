@@ -1,10 +1,17 @@
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
 use thiserror::Error;
 
 use crate::{
     case::{self, Case, pair_samples},
-    http::{self, Client},
+    http::{self, Client, parse_url},
 };
+
+pub use account::{is_logged_in, log_in, refresh};
+pub use submit::{Language, Submission, Target, languages, wait_for_verdict};
+
+mod account;
+mod submit;
 
 const ORIGIN: &str = "https://www.share-oj.net";
 const API: &str = "https://api.share-oj.net";
@@ -13,6 +20,12 @@ const API: &str = "https://api.share-oj.net";
 pub enum Error {
     #[error("problem {0} not found in the contest, which shows its problems only after it starts")]
     NotInContest(String),
+    #[error("ShareOJ returned {status}: {code}")]
+    Refused { status: u16, code: String },
+    #[error("ShareOJ needs more steps to log in, so log in at {ORIGIN}/login first")]
+    IncompleteLogin,
+    #[error("timed out")]
+    TimedOut,
     #[error(transparent)]
     Http(#[from] http::Error),
     #[error(transparent)]
@@ -36,6 +49,13 @@ pub enum Problem {
 struct Contest {
     status: String,
     problems: Vec<ContestProblem>,
+}
+
+/// The response to requests that ShareOJ refuses.
+#[derive(Deserialize)]
+struct Refusal {
+    /// Such as `submission_rate_limited`.
+    error: String,
 }
 
 #[derive(Deserialize)]
@@ -142,19 +162,48 @@ impl Problem {
             Self::Id(id) => return published_samples(client, &id.uuid()),
             Self::Contest { contest, label } => (contest, label),
         };
-        let url = format!("{API}/contests/{}", contest.uuid());
-        let contest: Contest = client.get_json(&url)?;
-        let id = index(label)
-            .and_then(|index| contest.problems.get(index))
-            .map(|problem| problem.id.as_str())
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| Error::NotInContest(label.clone()))?;
-        if contest.status == "ended" {
-            return published_samples(client, id);
+        let (id, is_ended) = contest_problem(client, *contest, label)?;
+        if is_ended {
+            return published_samples(client, &id);
         }
         // The samples have their own page only after the contest.
-        statement_samples(client, &format!("{url}/problems/{id}"))
+        let contest = contest.uuid();
+        statement_samples(client, &format!("{API}/contests/{contest}/problems/{id}"))
     }
+}
+
+/// Returns the ID of a problem, and whether its contest is over.
+fn contest_problem(client: &Client, contest: Id, label: &str) -> Result<(String, bool), Error> {
+    let Contest { status, problems } =
+        client.get_json(&format!("{API}/contests/{}", contest.uuid()))?;
+    let id = index(label)
+        .and_then(|index| problems.into_iter().nth(index))
+        .map(|problem| problem.id)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| Error::NotInContest(label.to_owned()))?;
+    Ok((id, status == "ended"))
+}
+
+fn post<T: DeserializeOwned>(client: &Client, url: &str, body: &Value) -> Result<T, Error> {
+    let target = parse_url(url)?;
+    let response = client.post(&target, "application/json", body.to_string().as_bytes())?;
+    let status = response.status;
+    if !(200..300).contains(&status) {
+        return Err(match serde_json::from_slice(&response.body) {
+            Ok(Refusal { error: code }) => Error::Refused { status, code },
+            Err(_) => http::Error::Status {
+                url: target,
+                status,
+            }
+            .into(),
+        });
+    }
+    let source = match serde_json::from_slice(&response.body) {
+        Ok(value) => return Ok(value),
+        Err(source) => source,
+    };
+    let url = url.to_owned();
+    Err(http::Error::Unexpected { url, source }.into())
 }
 
 /// Converts `A`, …, `Z`, `AA`, … to an index from zero.

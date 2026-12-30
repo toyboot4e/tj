@@ -3,6 +3,7 @@ $ tj doctor
 [1mAccounts[0m
   ✅ AtCoder: logged in
   💡 yukicoder: no API key (submission and system test cases need [1;36mtj login yukicoder[0m)
+  💡 ShareOJ: not logged in (submission without the browser needs [1;36mtj login shareoj[0m)
 [1mSettings[0m
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me
@@ -32,6 +33,7 @@ $ tj doctor
 [1mAccounts[0m
   ✅ AtCoder: logged in
   💡 yukicoder: no API key (submission and system test cases need [1;36mtj login yukicoder[0m)
+  💡 ShareOJ: not logged in (submission without the browser needs [1;36mtj login shareoj[0m)
 [1mSettings[0m
   ✅ /home/me/.config/tj/config.toml
   ✅ codeforces_handle: me

@@ -81,7 +81,7 @@ pub(super) fn watch(
 }
 
 /// Shows a verdict, and returns whether it is an accepted one.
-fn show(submission: &impl Display, is_accepted: bool) -> bool {
+pub(super) fn show(submission: &impl Display, is_accepted: bool) -> bool {
     let emoji = if is_accepted { GOOD } else { BAD };
     println!("{emoji} {submission}");
     is_accepted

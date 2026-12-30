@@ -82,6 +82,7 @@ fn latest_decides_result() {
         let session = Session {
             atcoder: Some("x".into()),
             yukicoder: None,
+            shareoj: None,
         };
         let count = AtomicUsize::new(0);
         let client = Client::fake(session, move |_| {

@@ -23,7 +23,7 @@ Competitive programming tools in one binary
     <td width="50%" valign="top">
       <picture><img src="demo/submit.svg" alt="tj submit building and testing the code, submitting it, and showing that it is accepted" width="100%"></picture><br>
       🚀 <b><a href="#solving-problems"><code>tj submit</code></a></b><br>
-      Tests the code and submits it to yukicoder and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
+      Tests the code and submits it to yukicoder, ShareOJ and running contests of AtCoder. Elsewhere, copies the code and opens the submission page.
     </td>
   </tr>
   <tr>
@@ -80,7 +80,7 @@ Usage: tj <COMMAND>
 Commands:
   demo             Show what other commands look like, without running them
   doctor           Check your logins, settings, contest directory, programs and orphaned processes
-  login            Save a session cookie (AtCoder) or an API key (yukicoder)
+  login            Save a session cookie (AtCoder), an API key (yukicoder) or a login (ShareOJ)
   logout           Delete saved credentials
   session          Check whether the saved credentials work
   new              Create a directory for a contest of AtCoder or Codeforces [alias: n]
@@ -123,14 +123,14 @@ Options:
 | yukicoder         | ✅       | with an API key     | ✅                  | –            |
 | Aizu Online Judge | ✅       | ✅                  | through the browser | –            |
 | Library Checker   | ✅       | generated locally   | through the browser | –            |
-| ShareOJ           | ✅       | not published       | through the browser | –            |
+| ShareOJ           | ✅       | not published       | with a password     | `submit`     |
 | Codeforces        | `listen` | not published       | through the browser | `watch`      |
 | Others            | `listen` | –                   | –                   | –            |
 
 >Used only on macOS. Not tested against the real thing:
 >
 >- Linux, and Windows apart from the tests under Wine
->- Submitting to AtCoder without the browser, yukicoder and Codeforces
+>- Submitting to AtCoder without the browser, yukicoder, Codeforces and ShareOJ
 >- `listen` with the real extension
 >- System test cases of yukicoder
 
@@ -187,6 +187,8 @@ For the rest and Codeforces gyms, `tj listen` outside of a contest directory sav
 
 System test cases of yukicoder and submitting there need an API key, from `tj login yukicoder` or `$YUKICODER_TOKEN`.
 
+`tj login shareoj` asks for your email address and password, and saves only the tokens that ShareOJ returns, which last for 30 days. `tj submit` then submits there and waits for the verdict. Without a login, or with an account that logs in with Google and has no password, it copies the code and opens the problem instead.
+
 ### Running test cases
 
 - `tj test` runs them in parallel on half of the CPUs, up to 8. Use `-j 1` if a time is close to the limit.
@@ -218,6 +220,9 @@ codeforces_handle = "<your handle>"
 [atcoder_languages]                   # by extension, for `tj submit`
 cpp = "C++23 (GCC"
 py = "PyPy"
+
+[shareoj_languages]
+cpp = "C++23 (GCC"
 ```
 
 Templates go to `templates/<name>/template.json` there. They and `contest.acc.json` are compatible with `acc`.
@@ -533,7 +538,7 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 - `tj verify` downloads the test cases of later files while it runs earlier ones.
 - The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when it needs them 24 hours after the last time, or needs a problem that is not there.
 - `tj submit` sends only what you ask for, once. If AtCoder asks for a CAPTCHA, it leaves that to you in the browser.
-- While waiting for a verdict, `tj` checks every 5s on AtCoder and every 3s on Codeforces, for up to 30 minutes.
+- While waiting for a verdict, `tj` checks every 5s on AtCoder, every 3s on Codeforces and every 3s on ShareOJ, for up to 30 minutes.
 - `tj standings` updates the standings every 60s while it is open, for up to 6 hours.
 - `tj standings` gets the data for performances from the server of ac-predictor once, when it starts, with up to two requests.
 - `tj history` sends AtCoder Problems one request for every 500 submissions, so usually one each time you run it. It keeps the submissions, and asks only for those since 48 hours before the last one.

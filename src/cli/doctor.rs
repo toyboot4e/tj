@@ -4,6 +4,7 @@ use console::style;
 
 use super::{
     Error,
+    account::is_logged_in_to_shareoj,
     contest::{Settings, templates_dir},
     current_dir,
 };
@@ -11,7 +12,7 @@ use crate::{
     config::Config,
     desktop::{Browser, Clipboard},
     error::Chain,
-    http::{self, Client},
+    http::Client,
     judge::{Problem, atcoder, yukicoder},
     paths,
     process::{git, orphans, which},
@@ -54,7 +55,7 @@ pub(super) fn run(client: impl FnOnce() -> Result<Client, Error>) -> bool {
     let mut report = Report::default();
     section("Accounts");
     match client() {
-        Ok(client) => check_accounts(&mut report, &client),
+        Ok(mut client) => check_accounts(&mut report, &mut client),
         Err(e) => report.problem(Chain(&e)),
     }
     section("Settings");
@@ -67,15 +68,14 @@ pub(super) fn run(client: impl FnOnce() -> Result<Client, Error>) -> bool {
     !report.has_problem
 }
 
-fn check_accounts(report: &mut Report, client: &Client) {
-    let session = client.session();
-    if session.atcoder.is_some() {
+fn check_accounts(report: &mut Report, client: &mut Client) {
+    if client.session().atcoder.is_some() {
         let rejected = "AtCoder: REVEL_SESSION is no longer valid. Run `tj login` again";
         check_login(report, "AtCoder", atcoder::is_logged_in(client), rejected);
     } else {
         note("AtCoder: not logged in (running contests and `tj watch` need `tj login`)");
     }
-    if session.yukicoder.is_some() {
+    if client.session().yukicoder.is_some() {
         let rejected = "yukicoder: the API key doesn't work. Run `tj login yukicoder` again, or \
                         update $YUKICODER_TOKEN if it is set";
         let result = yukicoder::is_logged_in(client);
@@ -83,9 +83,21 @@ fn check_accounts(report: &mut Report, client: &Client) {
     } else {
         note("yukicoder: no API key (submission and system test cases need `tj login yukicoder`)");
     }
+    if client.session().shareoj.is_some() {
+        let rejected = "ShareOJ: the login is no longer valid. Run `tj login shareoj` again";
+        let result = is_logged_in_to_shareoj(client);
+        check_login(report, "ShareOJ", result, rejected);
+    } else {
+        note("ShareOJ: not logged in (submission without the browser needs `tj login shareoj`)");
+    }
 }
 
-fn check_login(report: &mut Report, name: &str, result: Result<bool, http::Error>, rejected: &str) {
+fn check_login<E: std::error::Error + 'static>(
+    report: &mut Report,
+    name: &str,
+    result: Result<bool, E>,
+    rejected: &str,
+) {
     match result {
         Ok(true) => good(format_args!("{name}: logged in")),
         Ok(false) => report.problem(rejected),

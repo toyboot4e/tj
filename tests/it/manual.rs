@@ -38,6 +38,12 @@ fn yukicoder_logs_in() {
 }
 
 #[test]
+#[ignore = "asks for a password of ShareOJ"]
+fn shareoj_logs_in() {
+    logs_in("shareoj");
+}
+
+#[test]
 #[ignore = "asks to choose tasks"]
 fn chooses_tasks() {
     let project = Project::new(&[]);
@@ -117,6 +123,17 @@ fn yukicoder_submits() {
     let args = ["submit", "main.py", "-u", url, "-l", "python3"];
     succeed(command(&project, &project.work(), &args));
     confirm("Is the submission on yukicoder accepted?");
+}
+
+#[test]
+#[ignore = "submits to ShareOJ"]
+fn shareoj_submits() {
+    let project = Project::new(&[("main.py", &unique("print('Cat Is Cute')"))]);
+    let url = "https://www.share-oj.net/problems/433c733e-fde7-423c-993e-f2db4f0a93a7";
+    let args = ["submit", "main.py", "-u", url, "-l", "python314"];
+    let verdict = verdict(command(&project, &project.work(), &args));
+    assert!(verdict.contains("AC"), "{verdict}");
+    confirm("Does it match the page, with the time and the memory?");
 }
 
 #[test]

@@ -167,6 +167,11 @@ impl Client {
         Self { session, ..self }
     }
 
+    /// Returns the credentials, to replace some of them.
+    pub const fn session_mut(&mut self) -> &mut Session {
+        &mut self.session
+    }
+
     #[must_use]
     pub const fn session(&self) -> &Session {
         &self.session
@@ -338,6 +343,11 @@ fn credentials(session: &Session, url: &Url) -> Option<(&'static str, String)> {
         "yukicoder.me" => Some((
             "Authorization",
             format!("Bearer {}", session.yukicoder.as_ref()?),
+        )),
+        // The other pages are public, and logging in must work with an old token.
+        "api.share-oj.net" if url.path().starts_with("/my/") || url.path() == "/auth/me" => Some((
+            "Authorization",
+            format!("Bearer {}", session.shareoj.as_ref()?.access),
         )),
         _ => None,
     }

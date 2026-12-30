@@ -3,7 +3,8 @@
 use tj::etiquette::{
     AOJ_CONNECTIONS, ATCODER_POLL_INTERVAL, ATCODER_PROBLEMS_OVERLAP, ATCODER_PROBLEMS_PAGE,
     ATCODER_STANDINGS_INTERVAL, ATCODER_STANDINGS_TIMEOUT, CODEFORCES_POLL_INTERVAL,
-    DEFAULT_INTERVAL, HOSTS, LIBRARY_CHECKER_INTERVAL, POLL_TIMEOUT, USER_AGENT,
+    DEFAULT_INTERVAL, HOSTS, LIBRARY_CHECKER_INTERVAL, POLL_TIMEOUT, SHAREOJ_POLL_INTERVAL,
+    USER_AGENT,
 };
 
 fn main() {
@@ -28,8 +29,9 @@ fn main() {
          that to you in the browser."
     );
     println!(
-        "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder and \
-         every {CODEFORCES_POLL_INTERVAL:?} on Codeforces, for up to {} minutes.",
+        "- While waiting for a verdict, `tj` checks every {ATCODER_POLL_INTERVAL:?} on AtCoder, \
+         every {CODEFORCES_POLL_INTERVAL:?} on Codeforces and every {SHAREOJ_POLL_INTERVAL:?} on \
+         ShareOJ, for up to {} minutes.",
         POLL_TIMEOUT.as_secs() / 60
     );
     println!(

@@ -6,6 +6,7 @@ fn fetch(html: &str) -> Result<Account, Error> {
     let session = Session {
         atcoder: Some("x".into()),
         yukicoder: None,
+        shareoj: None,
     };
     let expected = "https://atcoder.jp/settings/fav";
     account(&Client::fake(session, move |url| {

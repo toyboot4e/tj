@@ -34,6 +34,8 @@ pub(super) struct Settings {
     pub(super) codeforces_handle: Option<String>,
     /// The language to submit files as, by their extension. It is an ID or a part of the name.
     pub(super) atcoder_languages: BTreeMap<String, String>,
+    /// The same for ShareOJ.
+    pub(super) shareoj_languages: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -46,6 +48,7 @@ impl Default for Settings {
             template: None,
             codeforces_handle: None,
             atcoder_languages: BTreeMap::new(),
+            shareoj_languages: BTreeMap::new(),
         }
     }
 }

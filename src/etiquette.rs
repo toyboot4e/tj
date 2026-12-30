@@ -9,7 +9,7 @@
 //! | Concurrency | up to [`AOJ_CONNECTIONS`] requests at the same time for the test cases of Aizu Online Judge, otherwise one for each judge |
 //! | Downloading ahead | `tj verify` downloads the test cases of later files while it runs earlier ones |
 //! | Submitting | only what the user asks for, once. If AtCoder asks for a CAPTCHA, `tj` leaves it to the browser |
-//! | Polling for verdicts | [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
+//! | Polling for verdicts | [`ATCODER_POLL_INTERVAL`], [`CODEFORCES_POLL_INTERVAL`], [`SHAREOJ_POLL_INTERVAL`], [`POLL_TIMEOUT`] |
 //! | Polling for standings | `tj standings` until it quits: [`ATCODER_STANDINGS_INTERVAL`], [`ATCODER_STANDINGS_TIMEOUT`] |
 //! | Other polling | none |
 //! | Retries | none |
@@ -74,6 +74,8 @@ pub const AOJ_CONNECTIONS: usize = 4;
 pub const ATCODER_POLL_INTERVAL: Duration = Duration::from_secs(5);
 /// The time between looks at the submissions of a Codeforces user.
 pub const CODEFORCES_POLL_INTERVAL: Duration = Duration::from_secs(3);
+/// The time between looks at a submission to ShareOJ, whose website does the same.
+pub const SHAREOJ_POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// How long to wait for a verdict.
 pub const POLL_TIMEOUT: Duration = Duration::from_mins(30);
 

@@ -54,6 +54,7 @@ fn session(key: &str) -> Session {
     Session {
         atcoder: None,
         yukicoder: Some(key.to_owned()),
+        shareoj: None,
     }
 }
 

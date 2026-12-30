@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     io::{self, IsTerminal as _},
     path::{Path, PathBuf},
 };
@@ -8,19 +9,21 @@ use dialoguer::theme::ColorfulTheme;
 
 use super::{
     Error,
+    account::renew_shareoj,
     cases::test_dir,
     contest::Settings,
     current_dir,
-    watch::{watch, watch_atcoder},
+    watch::{show, watch, watch_atcoder},
 };
 use crate::{
     case::{DEFAULT_FORMAT, Format},
     config::Config,
     desktop::{Browser, Clipboard},
     error::Chain,
+    etiquette::POLL_TIMEOUT,
     files,
     http::Client,
-    judge::{self, Problem, atcoder, codeforces, yukicoder},
+    judge::{self, Problem, atcoder, codeforces, shareoj, yukicoder},
     language::Language,
     parallel, process, project,
     runner::{self, Runner},
@@ -40,6 +43,9 @@ const ATCODER_LANGUAGES: &[(&str, &str)] = &[
     ("rs", "Rust"),
 ];
 
+/// What replaces some of [`ATCODER_LANGUAGES`] on ShareOJ.
+const SHAREOJ_LANGUAGES: &[(&str, &str)] = &[("java", "Java (")];
+
 #[derive(Debug, Args)]
 pub(super) struct Submit {
     /// Source file [default: from the template of the task]
@@ -49,11 +55,11 @@ pub(super) struct Submit {
     #[arg(short, long)]
     url: Option<String>,
 
-    /// Language ID or a part of its name, for AtCoder and yukicoder
+    /// Language ID or a part of its name, for AtCoder, yukicoder and ShareOJ
     #[arg(short, long)]
     language: Option<String>,
 
-    /// Don't wait for the verdict on AtCoder or Codeforces
+    /// Don't wait for the verdict on AtCoder, Codeforces or ShareOJ
     #[arg(long)]
     no_watch: bool,
 
@@ -72,7 +78,7 @@ pub(super) struct Submit {
 }
 
 impl Submit {
-    pub(super) fn run(self, client: &Client) -> Result<bool, Error> {
+    pub(super) fn run(self, client: &mut Client) -> Result<bool, Error> {
         let (url, file) = match (self.url, self.file) {
             (Some(url), Some(file)) => (url, file),
             (url, file) => {
@@ -149,7 +155,14 @@ impl Submit {
             }
             Problem::Aoj(problem) => hand_over(&problem.url(), &file, &code)?,
             Problem::LibraryChecker(problem) => hand_over(&problem.url(), &file, &code)?,
-            Problem::ShareOj(problem) => hand_over(&problem.url(), &file, &code)?,
+            Problem::ShareOj(problem) => {
+                let options = Options {
+                    language: self.language,
+                    is_confirmed,
+                    is_watched: !self.no_watch,
+                };
+                return submit_to_shareoj(client, problem, &file, &code, options);
+            }
         }
         Ok(true)
     }
@@ -251,6 +264,53 @@ fn submit_to_atcoder(
     Ok(true)
 }
 
+/// Submits and waits for the verdict, or leaves it to the browser without a login.
+fn submit_to_shareoj(
+    client: &mut Client,
+    problem: &shareoj::Problem,
+    file: &Path,
+    code: &[u8],
+    options: Options,
+) -> Result<bool, Error> {
+    if !renew_shareoj(client)? {
+        if client.session().shareoj.is_some() {
+            let text = "the login to ShareOJ is no longer valid. Run `tj login shareoj` again";
+            eprintln!("{} {}", style::warning(), style::code_stderr(text));
+        }
+        hand_over(&problem.url(), file, code)?;
+        return Ok(true);
+    }
+    let text = str::from_utf8(code).map_err(|_| Error::NotUtf8(file.to_owned()))?;
+    let target = problem.target(client).map_err(judge::Error::from)?;
+    let language = shareoj_language(shareoj::languages(client)?, file, options.language)?;
+    eprintln!(
+        "submit {} as {} to:\n{}",
+        file.display(),
+        language.name,
+        style::url(&problem.url())
+    );
+    if !options.is_confirmed && !confirm()? {
+        return Ok(false);
+    }
+    let submission = target.submit(client, &language.id, text).map_err(|e| {
+        if !matches!(e, shareoj::Error::Refused { .. }) {
+            eprintln!(
+                "{} ShareOJ may have got it, so look before you submit again:\n{}",
+                style::warning(),
+                style::url(&problem.url())
+            );
+        }
+        judge::Error::from(e)
+    })?;
+    eprintln!("🚀 submitted:\n{}", style::url(&submission.url()));
+    if !options.is_watched {
+        return Ok(true);
+    }
+    let submission =
+        shareoj::wait_for_verdict(client, submission, POLL_TIMEOUT).map_err(judge::Error::from)?;
+    Ok(show(&submission, submission.is_accepted()))
+}
+
 /// Returns the form if `tj` can submit by itself, and otherwise tells why not.
 fn atcoder_form(client: &Client, problem: &atcoder::Problem) -> Option<atcoder::Form> {
     // Nothing changes for those who never log in.
@@ -282,33 +342,70 @@ fn atcoder_language(
     file: &Path,
     option: Option<String>,
 ) -> Result<atcoder::Language, Error> {
-    let extension = file.extension().and_then(|extension| extension.to_str());
-    let extension = extension.unwrap_or_default();
     let query = match option {
         Some(query) => query,
-        None => Settings::load()?
-            .atcoder_languages
-            .remove(extension)
-            .unwrap_or_else(|| {
-                let known = ATCODER_LANGUAGES.iter().find(|(e, _)| *e == extension);
-                known.map_or_else(String::new, |(_, name)| (*name).to_owned())
-            }),
+        None => query_for(file, Settings::load()?.atcoder_languages, &[]),
     };
-    let mut matches = matching(form.languages.clone(), &query, |l| (&l.id, &l.name));
+    choose_language(
+        form.languages.clone(),
+        &query,
+        |l| (&l.id, &l.name),
+        "atcoder_languages",
+    )
+}
+
+/// Does the same as [`atcoder_language`] for ShareOJ.
+fn shareoj_language(
+    languages: Vec<shareoj::Language>,
+    file: &Path,
+    option: Option<String>,
+) -> Result<shareoj::Language, Error> {
+    let query = match option {
+        Some(query) => query,
+        None => query_for(file, Settings::load()?.shareoj_languages, SHAREOJ_LANGUAGES),
+    };
+    choose_language(languages, &query, |l| (&l.id, &l.name), "shareoj_languages")
+}
+
+/// Returns what the name of the language has to contain, from the settings or the extension.
+fn query_for(
+    file: &Path,
+    mut settings: BTreeMap<String, String>,
+    names: &[(&str, &str)],
+) -> String {
+    let extension = file.extension().and_then(|extension| extension.to_str());
+    let extension = extension.unwrap_or_default();
+    settings.remove(extension).unwrap_or_else(|| {
+        let mut known = names.iter().chain(ATCODER_LANGUAGES);
+        let known = known.find(|(e, _)| *e == extension);
+        known.map_or_else(String::new, |(_, name)| (*name).to_owned())
+    })
+}
+
+/// Returns the only match, or asks. `setting` can choose it instead.
+fn choose_language<T>(
+    languages: Vec<T>,
+    query: &str,
+    key: impl Fn(&T) -> (&str, &str),
+    setting: &str,
+) -> Result<T, Error> {
+    let mut matches = matching(languages, query, &key);
     if matches.len() == 1 {
         return Ok(matches.remove(0));
     }
-    let names: Vec<_> = matches.iter().map(|l| l.name.as_str()).collect();
+    let names: Vec<_> = matches.iter().map(|language| key(language).1).collect();
     if !names.is_empty() && io::stdin().is_terminal() && io::stderr().is_terminal() {
         let chosen = dialoguer::Select::with_theme(&ColorfulTheme::default())
-            .with_prompt("Language (`atcoder_languages` in config.toml can choose it)")
+            .with_prompt(format!(
+                "Language (`{setting}` in config.toml can choose it)"
+            ))
             .items(&names)
             .default(0)
             .interact()?;
         return Ok(matches.swap_remove(chosen));
     }
-    for language in &matches {
-        eprintln!("{}\t{}", language.id, language.name);
+    for (id, name) in matches.iter().map(key) {
+        eprintln!("{id}\t{name}");
     }
     Err(Error::AmbiguousLanguage)
 }

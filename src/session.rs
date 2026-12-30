@@ -30,6 +30,17 @@ pub struct Session {
     pub atcoder: Option<String>,
     /// An API key or a token for submission.
     pub yukicoder: Option<String>,
+    pub shareoj: Option<ShareOjTokens>,
+}
+
+/// What a login to ShareOJ returns.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShareOjTokens {
+    pub access: String,
+    /// Gets a new access token, for 30 days after the login.
+    pub refresh: String,
+    /// When the access token expires, in seconds since the Unix epoch.
+    pub expires_at: u64,
 }
 
 impl Session {

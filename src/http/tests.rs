@@ -7,6 +7,7 @@ use std::{
 };
 
 use super::*;
+use crate::session::ShareOjTokens;
 
 /// Creates a client that redirects each request to `/moved` of `example.com`.
 fn redirected(session: Session) -> (Client, mpsc::Receiver<Request<Vec<u8>>>) {
@@ -34,6 +35,11 @@ fn credentials_stay_on_their_host() {
     let session = Session {
         atcoder: Some("a".into()),
         yukicoder: Some("y".into()),
+        shareoj: Some(ShareOjTokens {
+            access: "s".into(),
+            refresh: "r".into(),
+            expires_at: u64::MAX,
+        }),
     };
     let (client, requests) = redirected(session);
     for (url, expected) in [
@@ -42,6 +48,17 @@ fn credentials_stay_on_their_host() {
             &["cookie: REVEL_SESSION=a"][..],
         ),
         ("https://yukicoder.me/api", &["authorization: Bearer y"]),
+        (
+            "https://api.share-oj.net/my/submissions",
+            &["authorization: Bearer s"],
+        ),
+        (
+            "https://api.share-oj.net/auth/me",
+            &["authorization: Bearer s"],
+        ),
+        ("https://api.share-oj.net/auth/refresh", &[]),
+        ("https://api.share-oj.net/problems", &[]),
+        ("https://www.share-oj.net/my/submissions", &[]),
         ("http://atcoder.jp/", &[]),
         ("https://atcoder.jp.example.com/", &[]),
         ("https://example.com/?https://atcoder.jp", &[]),
