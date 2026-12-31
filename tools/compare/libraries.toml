@@ -2,7 +2,7 @@
 
 [libraries.maspypy]
 url = "https://github.com/maspypy/library"
-rev = "c32048359ddeba8050cfe734de9848f4f7c3f821"
+rev = "8156415080e3c1bd9b7a8668be898829efa1853d"
 verify = [
   "test/1_mytest/31bit_modint.test.cpp",
   "test/2_library_checker/sample/many_aplusb.test.cpp",
