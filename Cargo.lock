@@ -1413,11 +1413,13 @@ dependencies = [
 name = "tj"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "clap",
  "console",
  "ctrlc",
  "dialoguer",
  "dunce",
+ "getrandom 0.4.4",
  "idna_adapter",
  "insta",
  "proptest",

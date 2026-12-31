@@ -14,10 +14,10 @@ fn unique(code: &str) -> String {
 }
 
 /// Logs in and out without touching the saved credentials.
-fn logs_in(service: &str) {
+fn logs_in(service: &str, options: &[&str]) {
     let project = Project::new(&[]);
     let run = |args: &[&str]| isolated_command(&project, &project.work(), args);
-    succeed(run(&["login", service]));
+    succeed(run(&[&["login", service], options].concat()));
     let session = succeed(run(&["session"]));
     assert!(session.contains(&format!("{service}: logged in")));
     succeed(run(&["logout", service]));
@@ -28,19 +28,25 @@ fn logs_in(service: &str) {
 #[test]
 #[ignore = "asks for a cookie of AtCoder"]
 fn atcoder_logs_in() {
-    logs_in("atcoder");
+    logs_in("atcoder", &[]);
 }
 
 #[test]
 #[ignore = "asks for an API key of yukicoder"]
 fn yukicoder_logs_in() {
-    logs_in("yukicoder");
+    logs_in("yukicoder", &[]);
 }
 
 #[test]
 #[ignore = "asks for a password of ShareOJ"]
 fn shareoj_logs_in() {
-    logs_in("shareoj");
+    logs_in("shareoj", &[]);
+}
+
+#[test]
+#[ignore = "logs in to ShareOJ with Google in the browser"]
+fn shareoj_logs_in_with_google() {
+    logs_in("shareoj", &["--google"]);
 }
 
 #[test]

@@ -1,4 +1,9 @@
-use std::path::PathBuf;
+use std::{
+    io::{BufRead as _, BufReader, Write as _},
+    net::TcpStream,
+    path::PathBuf,
+    process::Stdio,
+};
 
 use crate::project::{Project, stderr};
 
@@ -248,6 +253,45 @@ fn shareoj_saves_tokens_instead_of_the_password() {
     assert!(saved.contains(r#""access": "new""#), "{saved}");
     assert!(saved.contains(r#""refresh": "refresh""#), "{saved}");
     assert!(!saved.contains("pass") && !saved.contains("me@"), "{saved}");
+}
+
+#[test]
+fn shareoj_logs_in_with_google() {
+    let project = Project::new(&[]);
+    let tokens = format!(r#"{SHAREOJ_TOKENS}, "refresh_token": "refresh"}}"#);
+    let exchange = "https://www.share-oj.net/api/auth/cli/exchange";
+    let mut login = project
+        .offline(
+            &["login", "shareoj", "--google"],
+            &[(exchange, &*tokens), SHAREOJ_ME],
+        )
+        .env("BROWSER", "")
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(login.stderr.take().unwrap()).lines();
+    let url = lines
+        .find_map(|line| Some(line.unwrap().split_once("/auth/google?")?.1.to_owned()))
+        .unwrap();
+    let parameter = |name: &str| {
+        let mut pairs = url.split('&').filter_map(|pair| pair.split_once('='));
+        pairs.find(|(key, _)| *key == name).unwrap().1
+    };
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{}", parameter("cli_port"))).unwrap();
+    let state = parameter("cli_state");
+    write!(
+        stream,
+        "GET /callback?state={state}&ticket=t HTTP/1.1\r\n\r\n"
+    )
+    .unwrap();
+    let rest: Vec<_> = lines.map(Result::unwrap).collect();
+    assert!(login.wait().unwrap().success(), "{rest:?}");
+    let saved = project.path("home/.local/share/tj/session.json");
+    let saved = std::fs::read_to_string(saved).unwrap();
+    assert!(saved.contains(r#""access": "new""#), "{saved}");
+
+    let message = project.fail(&["login", "--google"]);
+    assert!(message.contains("only for shareoj"), "{message}");
 }
 
 #[test]

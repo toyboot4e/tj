@@ -41,7 +41,7 @@ pub fn log_in(
     password: &str,
 ) -> Result<Option<ShareOjTokens>, Error> {
     let body = json!({ "username": email, "password": password });
-    tokens(client, "login", &body, None)
+    tokens(client, &format!("{API}/auth/login"), &body, None)
 }
 
 /// Gets a new access token, and returns `None` if the login is no longer valid.
@@ -51,7 +51,8 @@ pub fn log_in(
 /// Fails if ShareOJ cannot be reached or has a problem.
 pub fn refresh(client: &Client, tokens: &ShareOjTokens) -> Result<Option<ShareOjTokens>, Error> {
     let body = json!({ "refresh_token": tokens.refresh });
-    self::tokens(client, "refresh", &body, Some(&tokens.refresh))
+    let url = format!("{API}/auth/refresh");
+    self::tokens(client, &url, &body, Some(&tokens.refresh))
 }
 
 /// Tells whether the client has an access token that works.
@@ -65,13 +66,13 @@ pub fn is_logged_in(client: &Client) -> Result<bool, http::Error> {
 }
 
 /// `refresh` is the token to keep if the response has no other one.
-fn tokens(
+pub(super) fn tokens(
     client: &Client,
-    action: &str,
+    url: &str,
     body: &Value,
     refresh: Option<&str>,
 ) -> Result<Option<ShareOjTokens>, Error> {
-    let login: Login = match post(client, &format!("{API}/auth/{action}"), body) {
+    let login: Login = match post(client, url, body) {
         Ok(login) => login,
         Err(Error::Refused { status: 401, .. }) => return Ok(None),
         Err(e) => return Err(e),

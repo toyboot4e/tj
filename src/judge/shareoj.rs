@@ -1,3 +1,5 @@
+use std::io;
+
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use thiserror::Error;
@@ -8,9 +10,11 @@ use crate::{
 };
 
 pub use account::{is_logged_in, log_in, refresh};
+pub use google::GoogleLogin;
 pub use submit::{Language, Submission, Target, languages, wait_for_verdict};
 
 mod account;
+mod google;
 mod submit;
 
 const ORIGIN: &str = "https://www.share-oj.net";
@@ -24,6 +28,12 @@ pub enum Error {
     Refused { status: u16, code: String },
     #[error("ShareOJ needs more steps to log in, so log in at {ORIGIN}/login first")]
     IncompleteLogin,
+    #[error("the login with Google failed or was canceled in the browser")]
+    GoogleLogin,
+    #[error("failed to wait for the browser")]
+    Listen(#[source] io::Error),
+    #[error("failed to get random bytes")]
+    Random(#[source] getrandom::Error),
     #[error("timed out")]
     TimedOut,
     #[error(transparent)]

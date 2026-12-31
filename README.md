@@ -123,7 +123,7 @@ Options:
 | yukicoder         | ✅       | with an API key     | ✅                  | –            |
 | Aizu Online Judge | ✅       | ✅                  | through the browser | –            |
 | Library Checker   | ✅       | generated locally   | through the browser | –            |
-| ShareOJ           | ✅       | not published       | with a password     | `submit`     |
+| ShareOJ           | ✅       | not published       | ✅                  | `submit`     |
 | Codeforces        | `listen` | not published       | through the browser | `watch`      |
 | Others            | `listen` | –                   | –                   | –            |
 
@@ -187,7 +187,7 @@ For the rest and Codeforces gyms, `tj listen` outside of a contest directory sav
 
 System test cases of yukicoder and submitting there need an API key, from `tj login yukicoder` or `$YUKICODER_TOKEN`.
 
-`tj login shareoj` asks for your email address and password, and saves only the tokens that ShareOJ returns, which last for 30 days. `tj submit` then submits there and waits for the verdict. Without a login, or with an account that logs in with Google and has no password, it copies the code and opens the problem instead.
+`tj login shareoj` asks for your email address and password. For an account that logs in with Google, `tj login shareoj --google` opens the browser instead, which must be on the same computer. Both save only the tokens that ShareOJ returns, which last for 30 days. `tj submit` then submits there and waits for the verdict. Without a login, it copies the code and opens the problem instead.
 
 ### Running test cases
 

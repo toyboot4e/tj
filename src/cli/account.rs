@@ -1,13 +1,18 @@
-use std::io::{IsTerminal, Write as _, stderr, stdin};
+use std::{
+    io::{IsTerminal, Write as _, stderr, stdin},
+    thread,
+};
 
 use clap::{Args, ValueEnum};
 
 use super::{Error, screen};
 use crate::{
+    desktop::Browser,
+    error::Chain,
     http::{Client, validate_credential},
     judge::{self, atcoder, shareoj, yukicoder},
-    session::Session,
-    style::{BAD, GOOD, NOTE, bold, code_stderr, paint, url},
+    session::{Session, ShareOjTokens},
+    style::{self, BAD, GOOD, NOTE, bold, code_stderr, paint, url},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -23,6 +28,9 @@ enum Service {
 pub(super) struct Login {
     #[arg(value_enum, default_value = "atcoder")]
     service: Service,
+    /// Log in to ShareOJ with a Google account, in the browser
+    #[arg(long)]
+    google: bool,
 }
 
 #[derive(Debug, Args)]
@@ -34,6 +42,9 @@ pub(super) struct Logout {
 
 impl Login {
     pub(super) fn run(&self, mut client: Client) -> Result<bool, Error> {
+        if self.google && self.service != Service::ShareOj {
+            return Err(Error::GoogleElsewhere);
+        }
         // Without credentials, the answer needs no request.
         let is_logged_in = self.service.has_credential(client.session())
             && self.service.is_logged_in(&mut client)?;
@@ -71,13 +82,16 @@ impl Login {
                 eprintln!("Open your user page, and copy the API key (APIキー) near the bottom.\n");
                 session.yukicoder = Some(read_credential("API key")?);
             }
+            Service::ShareOj if self.google => {
+                eprintln!("{}\n", bold("Log in to ShareOJ with Google"));
+                session.shareoj = log_in_with_google(&client)?;
+            }
             Service::ShareOj => {
                 eprintln!("{}\n", bold("Log in to ShareOJ"));
-                eprintln!(
-                    "This needs an account with a password, not one that logs in with Google. tj \
-                     sends the\npassword only to ShareOJ, and saves the tokens that it returns \
-                     instead.\n"
-                );
+                let steps = "If you log in with Google, use `tj login shareoj --google` instead.\n\n\
+                             tj sends the password only to ShareOJ, and saves the tokens that it \
+                             returns instead.\n";
+                eprintln!("{}", code_stderr(steps));
                 let email = read_line("Email")?.trim().to_owned();
                 let password = read_secret("Password")?;
                 session.shareoj =
@@ -139,6 +153,25 @@ impl Service {
             Self::ShareOj => is_logged_in_to_shareoj(client),
         }
     }
+}
+
+fn log_in_with_google(client: &Client) -> Result<Option<ShareOjTokens>, Error> {
+    let login = shareoj::GoogleLogin::start().map_err(judge::Error::from)?;
+    eprintln!(
+        "Log in with a browser on this computer:\n{}\n",
+        url(login.url())
+    );
+    if let Some(browser) = Browser::find() {
+        let page = login.url().to_owned();
+        // Some commands run until the browser is closed.
+        thread::spawn(move || {
+            if let Err(e) = browser.open(&page) {
+                eprintln!("{} {}, so open it yourself", style::warning(), Chain(&e));
+            }
+        });
+    }
+    eprintln!("waiting for the browser. Press Ctrl+C to cancel");
+    Ok(login.finish(client).map_err(judge::Error::from)?)
 }
 
 pub(super) fn is_logged_in_to_shareoj(client: &mut Client) -> Result<bool, Error> {

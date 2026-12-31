@@ -53,6 +53,8 @@ pub enum Error {
     Stdin(#[source] io::Error),
     #[error("--split-index {index} must be less than --split-size {size}")]
     SplitIndex { size: u64, index: u64 },
+    #[error("--google is only for shareoj")]
+    GoogleElsewhere,
     #[error("nothing is given")]
     NoSecret,
     #[error("{} already has test cases", .0.display())]

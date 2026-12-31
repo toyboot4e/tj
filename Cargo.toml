@@ -7,10 +7,12 @@ license = "CC0-1.0"
 repository = "https://github.com/toyboot4e/tj"
 
 [dependencies]
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 console = { version = "0.16", default-features = false }
 dialoguer = { version = "0.12", default-features = false }
 dunce = "1"
+getrandom = "0.4"
 # Later versions make `url` depend on ICU4X, which is about 20 crates.
 idna_adapter = "~1.0"
 # Without the Unicode tables that no pattern needs
