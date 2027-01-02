@@ -535,7 +535,7 @@ Every HTTP request follows [`src/etiquette.rs`](src/etiquette.rs). The spacing i
 | Others | 1s |
 
 - Up to 4 requests for the test cases of Aizu Online Judge can overlap. Other downloads from a judge go one by one.
-- `tj verify` downloads the test cases of later files while it runs earlier ones.
+- `tj verify` downloads the test cases of later files while it runs earlier ones. `tj new` and `tj add` do the same for tasks.
 - The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when it needs them 24 hours after the last time, or needs a problem that is not there.
 - `tj submit` sends only what you ask for, once. If AtCoder asks for a CAPTCHA, it leaves that to you in the browser.
 - While waiting for a verdict, `tj` checks every 5s on AtCoder, every 3s on Codeforces and every 3s on ShareOJ, for up to 30 minutes.

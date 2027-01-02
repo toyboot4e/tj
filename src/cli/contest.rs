@@ -3,6 +3,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io::{self, IsTerminal as _},
     path::{Path, PathBuf},
+    sync::mpsc,
 };
 
 use clap::{Args, ValueEnum};
@@ -16,7 +17,8 @@ use crate::{
     error::Chain,
     files,
     http::Client,
-    judge::{ContestId, Kind, Problem, atcoder, codeforces},
+    judge::{self, ContestId, Fetched, Kind, Problem, atcoder, codeforces},
+    parallel,
     paths::{self, UnknownHome},
     project::{self, Directory, Project, Task, Template, format_name},
     style,
@@ -83,6 +85,9 @@ impl Settings {
         ]
     }
 }
+
+/// The samples of tasks, in the order of the tasks.
+type Samples<'a> = mpsc::Receiver<Result<Fetched<'a>, judge::Error>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ValueEnum)]
 #[serde(rename_all = "lowercase")]
@@ -202,12 +207,33 @@ impl TaskOptions {
         project: &mut Project,
     ) -> Result<(), Error> {
         let choice = self.choice.unwrap_or(settings.task_choice);
-        for index in choose(&project.tasks, choice, self.force)? {
-            let directory = self.create(client, settings, template, root, project, index)?;
-            project.tasks[index].directory = Some(directory);
-            // Save every time, in case a later task fails.
-            project.save(root)?;
-        }
+        let chosen = choose(&project.tasks, choice, self.force)?
+            .into_iter()
+            .map(|index| Ok((index, Problem::from_url(&project.tasks[index].url)?)))
+            .collect::<Result<Vec<_>, Error>>()?;
+        let (sender, samples) = mpsc::channel();
+        let download = || {
+            for (_, problem) in chosen.iter().filter(|(_, p)| self.has_samples(p)) {
+                // Nobody receives them once a task fails.
+                if sender.send(problem.fetch(client, Kind::Sample)).is_err() {
+                    break;
+                }
+            }
+            drop(sender);
+        };
+        // The commands of templates run one by one, as they can use the terminal and share files.
+        let ((), result) = parallel::join(download, || {
+            let samples = samples;
+            for (index, problem) in &chosen {
+                let samples = self.has_samples(problem).then_some(&samples);
+                let directory = self.create(samples, settings, template, root, project, *index)?;
+                project.tasks[*index].directory = Some(directory);
+                // Save every time, in case a later task fails.
+                project.save(root)?;
+            }
+            Ok::<_, Error>(())
+        });
+        result?;
         if project.contest.url.starts_with("https://codeforces.com/") && !self.no_tests {
             let text = format!(
                 "to get samples, run `tj listen` in {} and click Competitive Companion on the \
@@ -219,9 +245,14 @@ impl TaskOptions {
         Ok(())
     }
 
+    /// Tells whether to download samples. `tj listen` receives those of Codeforces instead.
+    const fn has_samples(&self, problem: &Problem) -> bool {
+        !self.no_tests && !matches!(problem, Problem::Codeforces(_))
+    }
+
     fn create(
         &self,
-        client: &Client,
+        samples: Option<&Samples<'_>>,
         settings: &Settings,
         template: Option<&Template>,
         root: &Path,
@@ -246,16 +277,12 @@ impl TaskOptions {
             .and_then(Template::test_dir)
             .unwrap_or(&settings.test_dirname_format);
         let test_dir = (!self.no_tests).then(|| format(test_dir)).transpose()?;
-        let problem = Problem::from_url(&task.url)?;
-        // `tj listen` receives the samples of Codeforces instead.
-        let has_samples = !matches!(problem, Problem::Codeforces(_));
-        if let Some(test_dir) = test_dir.as_ref().filter(|_| has_samples) {
-            let result = problem.download(
-                client,
-                Kind::Sample,
-                &dir.join(test_dir),
-                &Format::new(DEFAULT_FORMAT)?,
-            );
+        // The channel closes early only if the download panics, which `parallel::join` passes on.
+        if let Some(test_dir) = &test_dir
+            && let Some(Ok(fetched)) = samples.map(mpsc::Receiver::recv)
+        {
+            let format = Format::new(DEFAULT_FORMAT)?;
+            let result = fetched.and_then(|cases| cases.save(&dir.join(test_dir), &format));
             // Some tasks, such as interactive ones, have no samples.
             if let Err(e) = result {
                 eprintln!(

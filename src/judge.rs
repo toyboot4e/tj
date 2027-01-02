@@ -227,6 +227,16 @@ impl Problem {
         dir: &Path,
         format: &Format,
     ) -> Result<(), Error> {
+        self.fetch(client, kind)?.save(dir, format)
+    }
+
+    /// Gets the test cases without saving them. Those of Library Checker are generated only when
+    /// they are saved.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the judge doesn't provide this kind of cases, or if they cannot be downloaded.
+    pub fn fetch(&self, client: &Client, kind: Kind) -> Result<Fetched<'_>, Error> {
         let cases = match (self, kind) {
             (Self::AtCoder(problem), Kind::Sample) => problem.samples(client)?,
             (Self::AtCoder(_), Kind::System) => return Err(Error::AtCoderSystemCases),
@@ -238,9 +248,35 @@ impl Problem {
             (Self::Yukicoder(problem), Kind::System) => problem.system_cases(client)?,
             (Self::ShareOj(problem), Kind::Sample) => problem.samples(client)?,
             (Self::ShareOj(_), Kind::System) => return Err(Error::ShareOjSystemCases),
-            (Self::LibraryChecker(problem), _) => return Ok(problem.generate(kind, dir, format)?),
+            (Self::LibraryChecker(problem), _) => {
+                return Ok(Fetched(Source::Generator(problem, kind)));
+            }
         };
-        write_cases(dir, format, &cases)
+        Ok(Fetched(Source::Cases(cases)))
+    }
+}
+
+/// Test cases from [`Problem::fetch`] that are not saved yet.
+#[derive(Debug)]
+pub struct Fetched<'a>(Source<'a>);
+
+#[derive(Debug)]
+enum Source<'a> {
+    Cases(Vec<Case>),
+    Generator(&'a library_checker::Problem, Kind),
+}
+
+impl Fetched<'_> {
+    /// Saves the test cases, and the checker if there is one.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there are no cases, or if they cannot be generated or saved.
+    pub fn save(&self, dir: &Path, format: &Format) -> Result<(), Error> {
+        match &self.0 {
+            Source::Cases(cases) => write_cases(dir, format, cases),
+            Source::Generator(problem, kind) => Ok(problem.generate(*kind, dir, format)?),
+        }
     }
 }
 

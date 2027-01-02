@@ -18,7 +18,10 @@ fn main() {
         "- Up to {AOJ_CONNECTIONS} requests for the test cases of Aizu Online Judge can overlap. \
          Other downloads from a judge go one by one."
     );
-    println!("- `tj verify` downloads the test cases of later files while it runs earlier ones.");
+    println!(
+        "- `tj verify` downloads the test cases of later files while it runs earlier ones. \
+         `tj new` and `tj add` do the same for tasks."
+    );
     println!(
         "- The problems of Library Checker come from GitHub. `tj` clones them once, and pulls when \
          it needs them {} hours after the last time, or needs a problem that is not there.",
